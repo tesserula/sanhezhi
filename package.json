@@ -1,0 +1,11 @@
+{
+  "name": "shanhe-zhi",
+  "private": true,
+  "version": "3.0.0",
+  "description": "山河志 · 三国 | 本地回合制策略游戏",
+  "scripts": {
+    "start": "node serve.js",
+    "build": "node build.js",
+    "test": "node --test tests/*.test.js"
+  }
+}

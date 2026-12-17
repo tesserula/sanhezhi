@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>城邑图录 · 山河志</title>
+<link rel="icon" href="data:image/svg+xml;base64,__ICON__">
+<style>
+@font-face{font-family:Brush;src:url(data:font/woff2;base64,__BRUSH__) format('woff2');font-display:swap}
+*{box-sizing:border-box}
+:root{--paper:#f3f1e7;--ink:#192f2d;--line:#cbc9b9;--muted:#66695e;--cinnabar:#8e3926;--serif:"Songti SC","STSong","Noto Serif CJK SC",serif}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "PingFang SC","Microsoft Yahei",sans-serif}
+header{background:linear-gradient(90deg,rgba(10,27,26,.93),rgba(18,31,30,.48) 42%,transparent 78%),linear-gradient(0deg,#09161580,transparent 60%),url(data:image/webp;base64,__SKY__) 50% 46%/cover;color:#f7efd6}
+.wrap{width:min(92%,1600px);margin:auto}
+header .wrap{padding:29px 0 37px}
+header a{color:inherit}
+a{color:var(--ink);text-decoration:none}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #b07841;outline-offset:4px}
+.logo{display:flex;align-items:center;justify-content:space-between}
+.logo>span{font:28px Brush,"Kaiti SC",var(--serif);color:#efd298;display:flex;align-items:center;gap:10px}
+.logo i{background:#9b3424;font:12px var(--serif);border:1px solid #d58965;padding:2px 3px;writing-mode:vertical-rl;letter-spacing:1px;color:#ffe4ba}
+.logo>a{padding:7px 16px;background:#162723ab;border:1px solid #dac69785;font:16px var(--serif)}
+.logo>a:hover{background:#122725}
+h1{font:clamp(44px,5.8vw,79px)/1.14 Brush,"Kaiti SC",var(--serif);margin:26px 0 11px;letter-spacing:.085em}
+header p{font:17px/1.64 var(--serif);margin:0;color:#f5ead3;letter-spacing:.06em;text-shadow:0 1px 4px #131712}
+nav{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+nav .wrap,.options,.search{display:flex;align-items:center;justify-content:space-between;gap:30px}
+.options{gap:25px}
+button,input,select{background:transparent;color:inherit;font:inherit;border:none}
+button,select,summary{cursor:pointer}
+button{padding:21px 1px 19px;border-bottom:3px solid transparent;font:600 18px var(--serif);letter-spacing:.032em;white-space:nowrap}
+button.active{border-color:var(--cinnabar);color:var(--cinnabar)}
+button:hover,summary:hover,.join a:hover,.hot a:hover{color:var(--cinnabar)}
+button small{font:14px Georgia,serif;letter-spacing:.03em;margin-left:7px}
+.search{gap:10px}
+select,input{border:1px solid #bcbfb2;padding:8px 13px;border-radius:3px;background:#faf9f2;font-size:15px;height:40px}
+input{width:clamp(214px,21vw,320px);padding-left:36px}
+label{position:relative}
+label svg{position:absolute;left:10px;top:10px;opacity:.68;width:20px;height:20px}
+#ledger{padding:18px 0 22px;display:flex;align-items:baseline;gap:28px}
+#ledger span{color:var(--cinnabar);font:600 18px var(--serif);white-space:nowrap}
+#ledger p,footer{margin:0;color:var(--muted);font-size:14px}
+#atlas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(326px,100%),1fr));column-gap:26px;row-gap:31px;align-items:start}
+article{min-width:0}
+.picture{display:block;position:relative;overflow:hidden;background:#b5b6a1;aspect-ratio:608/376;box-shadow:0 1px 4px #3d352121}
+.picture img{display:block;width:100%;height:100%;transition:transform .6s}
+.picture:hover img{transform:scale(1.048)}
+.picture span{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:end;justify-content:space-between;padding:33px 17px 11px;color:#fff9e9;background:linear-gradient(0deg,#0e1a19ce,transparent);font:16px var(--serif);letter-spacing:.08em}
+.picture em{font:14px Georgia,serif;letter-spacing:.045em;color:#fff6e3}
+h2{font:600 29px/1.22 var(--serif);margin:0;letter-spacing:.025em}
+h2 a:hover{color:var(--cinnabar)}
+.heading{display:flex;align-items:center;justify-content:space-between;margin:14px 0 5px;gap:5px}
+.heading>span{color:var(--muted);font-size:13px}
+.heading .key{color:var(--cinnabar)}
+.desc{color:var(--muted);margin:0;font-size:14px}
+.desc b{font-weight:500;color:#293e38}
+.join{display:flex;gap:15px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);margin-top:6px}
+.join a{color:#335856;font-weight:500}
+.join a:first-child{color:var(--cinnabar)}
+details{margin:0;padding:0}
+summary{color:var(--muted);font-size:14px;padding:8px 0 0}
+.intro{font:16px/1.8 var(--serif);margin:7px 0}
+.hot{display:flex;column-gap:15px;flex-wrap:wrap}
+.hot a{color:#49615b;font:15px/2 var(--serif);text-decoration:underline;text-decoration-color:#828f785c;text-underline-offset:4px}
+footer{padding:26px 1px 38px;border-top:1px solid var(--line);margin-top:35px}
+#none{min-height:24vh}
+@media(max-width:966px){nav .wrap{display:grid;gap:12px;padding-bottom:13px}.search{width:100%}.search label,input{width:100%}.options{justify-content:flex-start}button{padding:13px 0 7px}#atlas{grid-template-columns:repeat(2,minmax(0,1fr));gap:25px 15px}#ledger{gap:12px}}
+@media(max-width:630px){.wrap{width:91%}#atlas{grid-template-columns:1fr}.logo>a{font-size:14px;padding:6px 10px}.options{gap:0;justify-content:space-between}.options button{font-size:16px;letter-spacing:0}button small{font-size:13px;margin-left:4px}header .wrap{padding:18px 0 24px}header p{font-size:15px;letter-spacing:0}header{background-position:57% 42%}input,select{padding-right:6px;font-size:14px}select{max-width:105px}#ledger{display:block}#ledger p{margin-top:6px}}
+@media(max-width:355px){button small{display:none}}
+@media(prefers-reduced-motion:reduce){.picture:hover img{transform:none}}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="logo"><span>山河志<i>三国</i></span><a id="allMap" target="_blank" rel="noopener">天下舆图　↗</a></div>
+<h1>城邑图录</h1>
+<p>十三州，二百二十九座城关。<br>入成都逛西市，溯长江看三峡。</p>
+</div></header>
+<nav><div class="wrap">
+<div class="options" aria-label="图录分类"><button type="button" data-tab="cities">全部城邑<small>229</small></button><button type="button" data-tab="key">重点城关<small>30</small></button><button type="button" data-tab="sites">山川古道<small>36</small></button></div>
+<div class="search"><select id="region" aria-label="地域或地貌"></select><label><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6.75"/><path d="M15 15l6 6"/></svg><input id="query" type="search" aria-label="检索地名" placeholder="搜索古今地名、宫苑或城门"></label></div>
+</div></nav>
+<main class="wrap">
+<div id="ledger"><span id="count" aria-live="polite"></span><p id="note"></p></div>
+<div id="atlas"></div><div id="none" hidden>没有匹配的地点。可清空检索词，或切换地域与分类。</div>
+<footer>图中坐标为游戏定位点。地形取自现代高程，多数城垣与院落为推演。面积、门数及区名按场景统计。点实景图可在新标签页打开三维观景，按 Esc 回到战役。离线使用请保留本文件与上层「山河志.html」的相对位置。</footer>
+</main>
+<script id="records" type="application/json">__CATALOG__</script>
+<script src="catalog-ui.js"></script>
+<template id="font-license">__LICENSE__</template>
+</body></html>
