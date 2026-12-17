@@ -58,3 +58,12 @@ node tests/catalog.cjs
 - `cities.cjs` 连续渲染各城与山川，检查 WebGL、缓存和近景切换。`CYCLES` 控制遍历城关的轮数。
 - `catalog.cjs` 测试图录筛选、缩略图、城市与山川跳转、窄屏和战役进度，兼顾在线与离线入口。
 
+验证 Pages 项目子路径时，先在本地将 `dist/` 挂载到 `/sanhezhi/`。可在项目根目录执行以下命令，再在测试终端设置 `export GAME_URL=http://127.0.0.1:4188/sanhezhi/`。网址末尾保留斜线。
+
+```sh
+npm run build:pages
+mkdir -p .map-cache/preview
+ln -sfn "$PWD/dist" .map-cache/preview/sanhezhi
+python3 -m http.server 4188 --bind 127.0.0.1 --directory .map-cache/preview
+```
+

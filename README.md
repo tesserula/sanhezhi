@@ -61,6 +61,26 @@ npm start
 - `game.js` 管理战役，`ui.js` 管理界面和输入。`scene/geography.js` 负责地理数据，`scene/plans.js` 与 `scene/districts.js` 定义城图，`terrain.js` 和 `scene/` 其他模块绘制三维场景。
 - `npm test` 涵盖战役模拟、投影、道路、河流、地形缓存、城制和观景点。重建地形、录制实机、生成图录和浏览器验证见[开发工具说明](tools/README.md)。
 
+## GitHub Pages
+
+使用 Node.js 20 及以上版本和 Git 即可。推送到 `main` 不会自动发布。**私有仓库的 Pages 站点通常仍可公开访问**，并且需要支持私有仓库 Pages 的 GitHub 方案。详情见 [GitHub 发布源与可见性说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+
+### 只在本地预览
+
+```sh
+npm run build:pages
+python3 -m http.server 4188 --bind 127.0.0.1 --directory dist
+```
+
+在浏览器打开 [本机预览](http://127.0.0.1:4188/)。`dist/` 包含游戏、城邑图录和许可文件。每次构建都会重新生成此目录。站点使用相对路径，支持 `/sanhezhi/` 等项目子目录。离线单文件仍由 `npm run build` 独立生成。
+
+### 确定要上线时
+
+1. 确认 `git remote get-url origin` 指向目标仓库，工作区中的游戏与图录均为待发布版本。若修改了城图或观景点，先按[开发工具说明](tools/README.md)更新图录。
+2. 运行 `npm run deploy`。命令先执行测试，再从当前工作区构建站点并推送到 `origin/gh-pages`。该分支专用于站点产物。发布不会切换工作分支、修改暂存区或更改 GitHub 设置。
+3. 首次发布时在仓库 **Settings → Pages → Build and deployment** 选择 **Deploy from a branch**，指定 **gh-pages** 和 **/ (root)** 后保存。构建完成后，从 Pages 设置页的 **Visit site** 打开站点。图录位于站点下的 `docs/城邑图录.html`。
+4. 此后每次手动运行 `npm run deploy` 更新站点。内容相同时跳过推送。已开启 Pages 的仓库在发布分支更新后会重新部署。
+
 ## 美术与署名
 
 [美术制作记录](docs/art-direction.md)　·　[地理数据及实景材质来源](data/NOTICE.txt)　·　[Three.js 的 MIT 许可](vendor/THREE-LICENSE.txt)　·　[马善政毛笔楷书字体子集的 SIL 开放字体许可](assets/OFL.txt)

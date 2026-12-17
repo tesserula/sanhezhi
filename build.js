@@ -12,7 +12,7 @@ function uri(file) {
   if(!type)throw new Error('请给资源指定文件类型 '+file);
   return `data:${type};base64,${load(file).toString('base64')}`;
 }
-const textures=['meadow','stone','cliff','twig','pine','roof','cumulus','horizon','rock_06','grass_path_2','aerial_ground_rock','rough_wood'];
+const textures=require('./tools/textures.json');
 const assets=Object.fromEntries(textures.map(k=>[k,uri(`assets/${k}.webp`)]));
 for(const key of ['slope','biome'])assets[key]=uri(`data/${key}.webp`);
 const relief=load('data/terrain.bin').toString('base64');

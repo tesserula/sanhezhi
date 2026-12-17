@@ -8,13 +8,14 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 
 async function check(browser,packed){
+  const base=new URL(process.env.GAME_URL||'http://127.0.0.1:4173/');
   const page=await browser.newPage({viewport:{width:1280,height:760},acceptDownloads:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.stack||e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))});
   page.on('request',request=>{
     const u=new URL(request.url());
-    if(u.protocol.startsWith('http')&&(packed||u.hostname!=='127.0.0.1'))errors.push(u.href);
+    if(u.protocol.startsWith('http')&&(packed||!u.href.startsWith(base.href)))errors.push(u.href);
   });
   page.setDefaultTimeout(24000);
   // Keep the monthly AI replay test independent of the time of the run.
@@ -22,7 +23,7 @@ async function check(browser,packed){
   const click=async action=>page.locator(`[data-act="${action}"]:visible`).last().click();
   const read=async()=>page.evaluate(()=>JSON.stringify(s));
   const ready=async()=>page.waitForSelector('#world.is3d .town.selected:visible');
-  const address=packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:'http://127.0.0.1:4173/';
+  const address=packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:base.href;
   await page.goto(address);await ready();
   const initial=await read();assert.equal(JSON.parse(initial).selected,8);
   const old=await page.evaluate(()=>terrain.ctx.view.width);

@@ -14,7 +14,8 @@ const root=path.join(__dirname,'..');
    p.on('response',r=>{if(r.status()>=400)errors.push(r.url().slice(0,170))});
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,280))});
    p.on('request',r=>{if(local&&/^http/.test(r.url()))errors.push(r.url())});
-   const base=local?pathToFileURL(path.join(root,'docs/城邑图录.html')).href:'http://127.0.0.1:4173/docs/城邑图录.html';
+   const base=local?pathToFileURL(path.join(root,'docs/城邑图录.html')).href:
+     new URL('docs/城邑图录.html',process.env.GAME_URL||'http://127.0.0.1:4173/').href;
    await p.goto(base);await p.waitForSelector('article');
    const cards=p.locator('article'),query=p.locator('#query');
    assert.equal(await cards.count(),229);
