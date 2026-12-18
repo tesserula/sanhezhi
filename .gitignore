@@ -8,3 +8,4 @@ raw/
 .venv/
 .map-cache/
 /dist/
+/docs/douyin-shorts/

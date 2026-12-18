@@ -3,7 +3,7 @@
 (function(root){
   'use strict';
   const {W,H,clamp,mix,coordinates}=HanWorld;
-  const realm=['#48d29a','#75aaff','#f26245'];
+  const realm=Han.palette.map(c=>'#'+c.slice(1).match(/../g).map(v=>Math.round(68+parseInt(v,16)*.73).toString(16)).join(''));
   function relief(geo,width){
     const canvas=document.createElement('canvas'),height=Math.round(width*H/W);
     canvas.width=width;canvas.height=height;
@@ -87,6 +87,27 @@
         g.globalAlpha=brightness;g.lineWidth=2.65;g.strokeStyle='rgba(56,37,19,.6)';g.stroke();
         g.lineWidth=1.45;g.strokeStyle='#ffe9ab';g.setLineDash([5.1,4.35]);g.stroke();
         g.setLineDash([]);g.globalAlpha=1;
+      }
+      // Campaign armies follow the surveyed road, including bends and passes.
+      // The moving column and its standard have their own projection in columns.js.
+      if(width>5&&ctx.game.routes?.length){
+        g.save();
+        for(const army of ctx.game.routes){
+          const line=geo.track(army.from,army.to);
+          if(!line||!line.contains(view.x,view.z,reach))continue;
+          g.beginPath();
+          let started=false;
+          for(const p of line.pts){
+            if(!inSight(p,reach)){started=false;continue}
+            const q=project(p);
+            if(q.distance<ctx.cam.near){started=false;continue}
+            if(started)g.lineTo(q.x,q.y);else g.moveTo(q.x,q.y);
+            started=true;
+          }
+          g.lineWidth=4.6;g.strokeStyle='#191511bf';g.stroke();
+          g.lineWidth=2.2;g.strokeStyle=realm[army.f];g.stroke();
+        }
+        g.restore();
       }
       const used=new Set();
       function caption(name,p,kind,angle=0,size=14,spread=4){
@@ -188,7 +209,7 @@
     }
     function panels(){
       const base=host.getBoundingClientRect();
-      blocked=[...host.querySelectorAll('#layers,#orient,.minimap,#zoom,#bottom,#ranges,#scale-readout')].map(el=>{
+      blocked=[...host.querySelectorAll('#layers,#orient,.minimap,#zoom,#bottom,#realm-bar,#ranges,#scale-readout')].map(el=>{
         const p=el.getBoundingClientRect();
         return [p.left-base.left,p.top-base.top,p.right-base.left,p.bottom-base.top];
       }).filter(b=>b[2]>b[0]);
@@ -200,12 +221,11 @@
       mini=host.querySelector('.minimap canvas');
       if(!mini)return;
       mini.onpointerdown=e=>{
-        if(document.body.classList.contains('marching'))return;
         e.stopPropagation();e.preventDefault();
         const box=mini.getBoundingClientRect(),x=(e.clientX-box.left)*W/box.width,z=(e.clientY-box.top)*H/box.height;
         const target=geo.nearest(x,z);
         const pick=Math.hypot(target.x-x,target.z-z)<45;
-        if(pick)select(target.id);
+        if(pick)root.liveSelect(target.id);
         glide({x:pick?target.x:x,z:pick?target.z:z,width:Math.max(320,Math.min(view.width,680)),elevation:1.06,yaw:0},540);
       };
     }

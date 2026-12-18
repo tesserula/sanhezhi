@@ -11,7 +11,7 @@ const fs=require('node:fs'),path=require('node:path');
     const page=await browser.newPage({viewport:{width:832,height:468}});
     page.on('pageerror',e=>errors.push(String(e)));
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    await page.waitForSelector('#world.is3d');
+    await page.waitForSelector('body.playing #world.is3d');
     const encoded=await page.evaluate(()=>{
       sight();
       const atlas=document.createElement('canvas'),ctx=terrain.ctx,g=atlas.getContext('2d');

@@ -7,7 +7,7 @@
 - 山脊和谷底来自[实测与合成高程](https://registry.opendata.aws/terrain-tiles/)。近景在坡面叠加岩层细纹、林木、坡脚碎石与水线。区域植被配色参考 [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/)。
 - 岩面、土地和木料采用 [Poly Haven](https://polyhaven.com/license) 的 CC0 材质。天空使用其两幅无地景的全景图。原作者与素材链接在[署名清单](../data/NOTICE.txt)中。水面表现附近山体和物体的倒影。城内街市、车船与人物在三维场景中绘制。
 - 其他图像包括肖像、图标和枝叶、石材、瓦、草等表面纹理，由内置图像生成工具制作并转成 WebP。兼容舆图由 `scene/atlas.js` 依据同一地图绘制。早期的 `atlas.webp` 已停用。
-- [一分钟实机](山河志-三维实机.mp4) 由同一游戏引擎按镜头路径输出 1,800 帧，1920 × 1080，30 帧每秒，H.264，无声。[截图](实机/)和[城邑图录](城邑图录.html)均来自运行中的三维场景。按 H 可进入观景，按 P 保存无界面画面。
+- [一分钟实机](山河志-三维实机.mp4) 由同一游戏引擎按镜头路径输出 1,800 帧，1920 × 1080，30 帧每秒，H.264，无声。[截图](screenshots/)和[城邑图录](城邑图录.html)均来自运行中的三维场景。按 H 可进入观景，按 P 保存无界面画面。
 
 ## 原始图像生成记录
 

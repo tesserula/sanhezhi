@@ -2,7 +2,7 @@
   "name": "shanhe-zhi",
   "private": true,
   "version": "3.0.0",
-  "description": "山河志 · 三国 | 本地回合制策略游戏",
+  "description": "山河志 · 三国 | 实时城邑经营与三国战略游戏",
   "scripts": {
     "start": "node serve.js",
     "build": "node build.js",

@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const Han=require('../game.js'),world=require('../scene/geography.js'),plans=require('../scene/plans.js');
-const campaign=Han.create(0,13),geo=world.create();
+const campaign=Han.create(),geo=world.create();
 const original=JSON.stringify(campaign);
 const near=(a,b,tolerance,message)=>assert.ok(Math.abs(a-b)<=tolerance,message+' '+a+' / '+b);
 const locate=(t,x,z)=>({x:t.x+x*t.co+z*t.si,z:t.z+z*t.co-x*t.si});
@@ -13,7 +13,7 @@ test('舆图与政略、兰伯特投影和城名一致',()=>{
   assert.equal(new Set(geo.towns.map(t=>t.region)).size,13);
   for(const t of geo.towns){
     const c=campaign.cities[t.id];
-    assert.equal(t.name,c.name);assert.equal(t.f,c.f);
+    assert.equal(t.name,c.name);assert.equal(Han.scenario(campaign.scenarioId).owners[t.id],c.f);
     near(t.x,c.x*geo.W/100,1e-8,t.name);
     near(t.z,c.y*geo.H/100,1e-8,t.name);
     const p=world.project(t.lon,t.lat);

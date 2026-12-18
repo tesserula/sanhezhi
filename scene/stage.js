@@ -12,7 +12,6 @@
     if(!context)throw new Error('此设备未启用 WebGL 2');
     const renderer=new T.WebGLRenderer({canvas,context,antialias:true,powerPreference:'high-performance',alpha:false});
     container.prepend(canvas);
-    const quality=Math.min(devicePixelRatio||1,1.9);
     const {tex,ready}=HanArt.assets(renderer);
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.01,5200);
     scene.background=new T.Color(0x8fa7af);
@@ -23,7 +22,7 @@
     renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;
     renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.needsUpdate=true;
     const shadow=sun.shadow;sun.castShadow=true;
-    const shadowSize=Math.min(renderer.capabilities.maxTextureSize,innerWidth<650?2048:4096);
+    const shadowSize=Math.min(renderer.capabilities.maxTextureSize,1024);
     shadow.mapSize.set(shadowSize,shadowSize);
     const uniforms={clock:{value:0},winter:{value:0},summer:{value:0},autumn:{value:0},political:{value:0},lamps:{value:0},night:{value:0}};
     const mat=HanArt.crafts(tex,uniforms);
@@ -38,7 +37,7 @@
       const x=container.clientWidth,y=container.clientHeight;
       if(!x||!y||(!force&&x===w&&y===h))return false;
       w=x;h=y;aspect=w/h;
-      renderer.setPixelRatio(Math.min(quality,Math.sqrt(4700000/(w*h))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,ctx.scenic?1.9:1.24,Math.sqrt(4700000/(w*h))));
       renderer.setSize(w,h,false);projectionDirty=true;
       return true;
     }
@@ -147,11 +146,12 @@
     }
     function setGame(s){
       ctx.game=s;
-      lighting.set(Han.turnDate(s).season,0);
+      if(!ctx.scenic)lighting.cycle(s.season,s.hour??8,s.speed);
+      ctx.standards?.sync();
       landscape.regions.draw(s.cities);
       mirror.invalidate(true);
     }
-    const finish=root.HanFinish?.create(ctx);
+    let finish;
     canvas.addEventListener('webglcontextlost',()=>{
       finish?.frame.dispose();mirror.dispose();mirror.invalidate(true);shadow.dispose();
     });
@@ -159,11 +159,15 @@
       if(context.isContextLost())return;
       if(projectionDirty)compose();
       uniforms.clock.value=t;
+      lighting.update();
       landscape.update();
       ctx.updateObjects?.(t);
       lighting.fit();
-      mirror.refresh(t);
-      if(finish&&view.width<62)finish.render();else {renderer.render(scene,cam);ctx.lastScene=null}
+      if(ctx.scenic){
+        mirror.refresh(t);
+        if(view.width<62)finish??=root.HanFinish?.create(ctx);
+      }else if(uniforms.mirrorAmount)uniforms.mirrorAmount.value=0;
+      if(ctx.scenic&&finish&&view.width<62)finish.render();else {renderer.render(scene,cam);ctx.lastScene=null}
     }
     Object.assign(ctx,{resize,compose,bounds,reset,render,project,delta,unproject,setGame,
       size:()=>({w,h,aspect,scale}),stats:()=>({...(ctx.lastScene||renderer.info.render),...renderer.info.memory})});

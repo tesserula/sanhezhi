@@ -11,6 +11,7 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
 <title>山河志 · 三国</title>
 <link rel="icon" href="assets/seal.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="live-realm.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
@@ -32,6 +33,10 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
   <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="list" viewBox="0 0 24 24"><path d="M6 4H3v4h3M6 4v14c0 3 3 3 3 0v-2h12v2q0 2-2 2H8M5 4h12a1 1 0 0 1 1 1v11M9 8h6m-6 4h6"/></symbol>
   <symbol id="map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zm6-2v15M15 6v15"/></symbol>
+  <symbol id="civic" viewBox="0 0 24 24"><path d="M4 4q2 1 3 1h10q1 0 3-1M7 5q-1 4-5 5l4 1h12l4-1q-4-1-5-5M5 11v9m14-9v9M3 20h18m-12 0v-6h6v6M12 3v2"/></symbol>
+  <symbol id="grain" viewBox="0 0 24 24"><path d="M12 22V9c-3-2-2-5 0-7q4 4 0 7m0 10c-5 0-7-2-8-6 4 0 7 2 8 6m0-6q-6 0-7-6 6 0 7 6m0 6c5 0 7-2 8-6-4 0-7 2-8 6m0-6q6 0 7-6-6 0-7 6"/></symbol>
+  <symbol id="bazaar" viewBox="0 0 24 24"><path d="m2 10 3-6h14l3 6M2 10q2 5 5 0 2 5 5 0 2 5 5 0 2 5 5 0M4 13v7h16v-7M4 16h16M9 4l-2 6m5-6v6m3-6 2 6"/></symbol>
+  <symbol id="dismantle" viewBox="0 0 24 24"><path d="M3 20 14 9l2 2L5 22Zm8-16 3-2 5 5-2 2 5 5-3 3-5-5-2 2-5-5 2-3Z"/></symbol>
   <symbol id="army" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 4h2l.6 2a7 7 0 0 1 5.2 6l2.2 3H3l2.1-3a7 7 0 0 1 5.3-6zM5 16h4v5l-6-2zm10 0h4l2 3-6 2z"/></symbol>
   <symbol id="flag" viewBox="0 0 24 24"><path d="M5 22V3m0 1q4-2 8 0t7 0v10q-4 2-8 0t-7 0"/></symbol>
   <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q6-2 10 1 4-3 10-1V5q-5-2-10 1v14"/></symbol>
@@ -63,11 +68,11 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
     <aside id="city" aria-label="城池详情"></aside>
   </main>
 </div>
-<section id="journey" aria-label="三军行进" hidden></section>
 <dialog id="dialog" aria-labelledby="dlgTitle"></dialog>
 <div id="tip" role="tooltip"></div>
 <noscript>请启用 JavaScript 以运行《山河志》。</noscript>
 <script src="data/gazetteer.js"></script>
+<script src="data/campaigns.js"></script>
 <script src="game.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="scene/geography.js"></script>
@@ -85,13 +90,26 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
 <script src="scene/forests.js"></script>
 <script src="scene/banks.js"></script>
 <script src="scene/traffic.js"></script>
-<script src="scene/forces.js"></script>
 <script src="scene/atlas.js"></script>
-<script src="scene/march.js"></script>
+<script src="scene/columns.js"></script>
 <script src="scene/atmosphere.js"></script>
 <script src="scene/grasses.js"></script>
 <script src="scene/survey.js"></script>
 <script src="terrain.js"></script>
+<script src="data/live-sites.js"></script>
+<script src="live-catalog.js"></script>
+<script src="live-works.js"></script>
+<script src="live-curves.js"></script>
+<script src="live-roads.js"></script>
+<script src="live-road-ui.js"></script>
+<script src="live-planning.js"></script>
+<script src="live-render.js"></script>
+<script src="live-armies.js"></script>
+<script src="live-sim.js"></script>
+<script src="live-hud.js"></script>
+<script src="live-build.js"></script>
+<script src="live-realm.js"></script>
+<script src="live-city.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

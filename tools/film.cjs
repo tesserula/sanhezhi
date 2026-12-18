@@ -67,7 +67,7 @@ const photos=[
   '天下山河','成都春日','成都市集','成都郫江夕照','剑门','褒斜道','汉长安城','长安安门',
   '未央宫沧池','洛阳复道','邺城三台','襄樊','吴郡水巷','瞿塘峡','巫峡','祁连山'
 ];
-const pictureDir=path.join(dest,'实机');
+const pictureDir=path.join(dest,'screenshots');
 const output=path.join(dest,'山河志-三维实机.mp4');
 async function capture(){
   fs.mkdirSync(stills?pictureDir:dest,{recursive:true});
@@ -79,7 +79,7 @@ async function capture(){
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,330))});
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    await page.waitForSelector('#world.is3d');
+    await page.waitForSelector('body.playing #world.is3d');
     await page.evaluate(async()=>{
       sight();terrain.resize();await document.fonts.ready;
       window.screenplate=document.createElement('canvas');

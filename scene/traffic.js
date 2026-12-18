@@ -7,21 +7,26 @@
   const {random,clamp,mix,smooth}=HanWorld;
   const TAU=2*Math.PI;
   function standards(ctx){
-    const c=document.createElement('canvas');c.width=1152;c.height=276;
+    const cols=Math.ceil(Math.sqrt(Han.palette.length)),rows=Math.ceil(Han.palette.length/cols);
+    const c=document.createElement('canvas');c.width=384*cols;c.height=276*rows;
+    let painted;
     const ink=c.getContext('2d'),map=new T.CanvasTexture(c);
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
     function paint(){
+      const {scenarioId,factions}=ctx.game;
+      painted=scenarioId;
       const rng=random(120);
       ink.clearRect(0,0,c.width,c.height);
-      for(let i=0;i<3;i++){
-        ink.save();ink.translate(384*i,0);
+      for(const [i,faction] of factions.entries()){
+        ink.save();ink.translate(384*(i%cols),276*Math.floor(i/cols));
         ink.beginPath();ink.moveTo(0,0);
         for(let j=0;j<6;j++){ink.lineTo(32,46*j+22);ink.lineTo(3,46*(j+1))}
         ink.lineTo(384,276);ink.lineTo(384,0);ink.closePath();ink.clip();
         const grad=ink.createLinearGradient(0,0,280,265);
-        grad.addColorStop(0,['#89c078','#7591c1','#ff9950'][i]);
-        grad.addColorStop(.2,['#18724f','#1c4696','#b9261a'][i]);
-        grad.addColorStop(1,['#11513e','#10204a','#821b1c'][i]);
+        const color=new T.Color(faction.color);
+        grad.addColorStop(0,color.clone().lerp(new T.Color(0xffce72),.28).getStyle());
+        grad.addColorStop(.2,faction.color);
+        grad.addColorStop(1,color.multiplyScalar(.34).getStyle());
         ink.fillStyle=grad;ink.fillRect(0,0,384,276);
         for(let j=0;j<2200;j++){
           ink.fillStyle=rng()>.5?'#ffebc827':'#0e0d1755';
@@ -31,12 +36,12 @@
         ink.strokeStyle='#cf9e47';ink.lineWidth=4;ink.strokeRect(32,20,332,236);
         ink.font='228px Brush, "Kaiti SC", serif';ink.textAlign='center';ink.textBaseline='middle';
         ink.fillStyle='#fff3c6';ink.strokeStyle='rgba(32,15,7,.88)';ink.lineWidth=13;
-        ink.strokeText(Han.factions[i].name,199,150);ink.fillText(Han.factions[i].name,199,150);
+        ink.strokeText(faction.name,199,150);ink.fillText(faction.name,199,150);
         ink.restore();
       }
       map.needsUpdate=true;
     }
-    paint();document.fonts?.load('120px Brush','蜀魏吴').then(paint).catch(()=>{});
+    paint();document.fonts?.load('120px Brush',ctx.game.factions.map(f=>f.name).join('')).then(paint).catch(()=>{});
     const material=new T.ShaderMaterial({
       uniforms:{map:{value:map},clock:ctx.uniforms.clock,...T.UniformsUtils.clone(T.UniformsLib.fog)},
       fog:true,
@@ -60,7 +65,8 @@
           gl_Position=projectionMatrix*mvPosition;
           #include <fog_vertex>
           vec3 across=mat3(modelViewMatrix)*vec3(-.92,0.,.33);
-          atlas=vec2((country+(across.x>0.?u:1.-u)*.989+.005)/3.,.008+v*.984);
+          vec2 tile=vec2(mod(country,${cols}.),${rows-1}.-floor(country/${cols}.));
+          atlas=(tile+vec2((across.x>0.?u:1.-u)*.989+.005,.008+v*.984))/vec2(${cols}.,${rows}.);
           light=.66+.26*sin(phase+1.)+.14*v;
         }`,
       fragmentShader:`uniform sampler2D map; varying vec2 atlas; varying float light;
@@ -96,7 +102,7 @@
       }
       change(ctx.game);return {mesh,change};
     }
-    return {make};
+    return {make,sync(){if(painted!==ctx.game.scenarioId)paint()}};
   }
   const oak=0x77401f,frame=0x4c2815,deck=0xb38251,rope=0x8f754b,silk=0xe7c08a;
   function junk(b,large=true){
@@ -173,10 +179,60 @@
     sleeve.post(0,-.429,.217,.054,.11,0xc9956c,6,.048,16);
     return {body,leg:leg.geometry(),sleeve:sleeve.geometry()};
   }
+  const hues=[0x475368,0xa38758,0x96634a,0x414948,0x773b28,0xa5946d,0x403237,0x676542,0x72634f,0x8b857a];
+  // A single set of models and joints for ambient street life and the
+  // campaign's worker-supplied traffic. Positions are city-local metres.
+  function walkers(ctx,group,count){
+    ctx.townsfolk??=townsfolk();
+    const {body,leg,sleeve}=ctx.townsfolk;
+    const models=[];
+    function batch(geometry,n){
+      const mesh=new T.InstancedMesh(geometry,ctx.mat,n||1);
+      mesh.userData.shared=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      group.add(mesh);models.push(mesh);
+      return mesh;
+    }
+    const capacity=count[0]+count[1]+count[2];
+    const coats=body.map((g,i)=>batch(g,count[i]));
+    const feet=batch(leg,2*capacity),arms=batch(sleeve,2*capacity);
+    const dummy=new T.Object3D(),color=new T.Color(),joint=new T.Matrix4(),limb=new T.Matrix4();
+    dummy.rotation.order='YXZ';
+    const tints=hues.map(h=>color.setHex(h).clone());
+    function pose(mesh,matrix,tint){
+      mesh.setMatrixAt(mesh.count,matrix);
+      mesh.setColorAt(mesh.count,tint);
+      mesh.count++;
+    }
+    function attach(mesh,x,y,rotation,tint){
+      joint.makeRotationX(rotation);joint.setPosition(x,y,0);
+      limb.multiplyMatrices(dummy.matrix,joint);
+      pose(mesh,limb,tint);
+    }
+    function begin(visible){
+      for(const mesh of models){mesh.visible=visible;mesh.count=0}
+    }
+    function person(px,y,pz,angle,height,step,swing,outfit,shade){
+      const tint=tints[shade];
+      dummy.position.set(px,y-.31*swing*swing*height,pz);
+      dummy.rotation.set(.027,angle,.027*step);
+      dummy.scale.setScalar(height);dummy.updateMatrix();
+      pose(coats[outfit],dummy.matrix,tint);
+      for(const s of [-1,1]){
+        attach(feet,s*.096,.705,s*swing,tint);
+        attach(arms,s*.203,1.289,-s*swing*.84,tint);
+      }
+    }
+    function finish(){
+      for(const mesh of models){
+        mesh.instanceMatrix.needsUpdate=true;
+        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      }
+    }
+    return {begin,person,finish};
+  }
   function crowd(ctx,t,plan,group,footpaths=[]){
-    if(!ctx.townsfolk)ctx.townsfolk=townsfolk();
     const rand=random(t.id*32531+247),citizens=[];
-    const hues=[0x475368,0xa38758,0x96634a,0x414948,0x773b28,0xa5946d,0x403237,0x676542,0x72634f,0x8b857a];
     function add(x,z,angle,length=0,phase=rand()){
       citizens.push({x,z,angle,length,phase,speed:.74+rand()*.7,height:.89+.24*rand(),color:Math.floor(rand()*hues.length)});
     }
@@ -241,37 +297,14 @@
       citizens.at(-1).floor=o.floor;
       if(o.length<4)citizens.at(-1).speed*=.31;
     }
-    const {body,leg,sleeve}=ctx.townsfolk;
     const outfit=random(5531+t.id*263),count=[0,0,0];
     for(const citizen of citizens){
       citizen.outfit=Math.floor(outfit()*3);
       count[citizen.outfit]++;
     }
-    const models=[];
-    function batch(geometry,n){
-      const mesh=new T.InstancedMesh(geometry,ctx.mat,n||1);
-      mesh.userData.shared=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      group.add(mesh);models.push(mesh);
-      return mesh;
-    }
-    const coats=body.map((g,i)=>batch(g,count[i]));
-    const feet=batch(leg,2*citizens.length),arms=batch(sleeve,2*citizens.length);
-    const dummy=new T.Object3D(),color=new T.Color(),joint=new T.Matrix4(),limb=new T.Matrix4();
-    dummy.rotation.order='YXZ';
-    const tints=hues.map(h=>color.setHex(h).clone());
-    function pose(mesh,matrix,tint){
-      mesh.setMatrixAt(mesh.count,matrix);
-      mesh.setColorAt(mesh.count,tint);
-      mesh.count++;
-    }
-    function attach(mesh,x,y,rotation,tint){
-      joint.makeRotationX(rotation);joint.setPosition(x,y,0);
-      limb.multiplyMatrices(dummy.matrix,joint);
-      pose(mesh,limb,tint);
-    }
+    const actors=walkers(ctx,group,count);
     return (time,x,z,width)=>{
-      for(const mesh of models){mesh.visible=width<1.75;mesh.count=0}
+      actors.begin(width<1.75);
       if(width>=1.75)return;
       for(const o of citizens){
         // Turn at the end of each short lane. Only the long cliff gallery
@@ -293,20 +326,10 @@
         const speed=Math.abs(o.speed);
         const phase=(3.41+1.75*speed)*time+o.phase*19;
         const step=Math.sin(phase),swing=step*clamp(speed*.372,.04,.46);
-        const tint=tints[o.color],y=floor??plan.ground?.(px,pz)??HanCanals.footing(plan,px,pz);
-        dummy.position.set(px,y-.31*swing*swing*o.height,pz);
-        dummy.rotation.set(.027,angle,.027*step);
-        dummy.scale.setScalar(o.height);dummy.updateMatrix();
-        pose(coats[o.outfit],dummy.matrix,tint);
-        for(const s of [-1,1]){
-          attach(feet,s*.096,.705,s*swing,tint);
-          attach(arms,s*.203,1.289,-s*swing*.84,tint);
-        }
+        const y=floor??plan.ground?.(px,pz)??HanCanals.footing(plan,px,pz);
+        actors.person(px,y,pz,angle,o.height,step,swing,o.outfit,o.color);
       }
-      for(const mesh of models){
-        mesh.instanceMatrix.needsUpdate=true;
-        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-      }
+      actors.finish();
     };
   }
   function urban(ctx,t,p,parent,flags,smoke,footpaths){
@@ -324,6 +347,6 @@
       boats?.(time,x,z,width);
     };
   }
-  root.HanTraffic={urban,standards,junk,crowd};
+  root.HanTraffic={urban,standards,junk,crowd,walkers};
 
 })(window,THREE);

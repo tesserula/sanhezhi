@@ -83,16 +83,16 @@
       }
       if(d>290*290)id[k]=65535;
     }
-    const hues=[[31,154,112],[60,112,208],[194,65,41]];
+    const hues=Han.palette.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
     function draw(cities){
-      const key=cities.map(c=>c.f).join('');
+      const key=cities.map(c=>c.f).join(',');
       if(sig===key)return;
       sig=key;
-      const f=Uint8Array.from(id,i=>cities[i]?.f??3);
+      const f=Uint8Array.from(id,i=>cities[i]?.f??255);
       for(let k=0;k<f.length;k++){
         const edge=(k%w&&f[k]!==f[k-1])||(k>=w&&f[k]!==f[k-w]);
         const col=edge?[253,192,103]:hues[f[k]]||[50,51,55];
-        buffer.set(col,k*4);buffer[k*4+3]=edge?255:f[k]===3?49:148;
+        buffer.set(col,k*4);buffer[k*4+3]=edge?255:f[k]===255?49:148;
       }
       tex.needsUpdate=true;
     }
@@ -107,7 +107,7 @@
   // R waterways, G roads and B urban footprints, in ground coordinates.
   function layers(ctx){
     const {geo,view,uniforms}=ctx,all=canvas(3072),local=canvas(innerWidth<700?1280:1792);
-    let x=0,z=0,radius=0;
+    let x=0,z=0,radius=0,parcelMasks;
     // The foreground survey can end well below the visible horizon at a
     // low camera pitch. Sample an intermediate catchment before the atlas
     // to keep both banks of a narrow river continuous into the distance.
@@ -198,6 +198,29 @@
         }
         g.restore();
       }
+      // Remote works need the same ground mask as the suburb, even when
+      // the camera is kilometres from the city that owns them.
+      if(ctx.parcelMasks&&r<14){
+        const {town:c,masks,rotated,routes}=ctx.parcelMasks;
+        g.save();g.translate(c.x,c.z);g.rotate(-c.angle);g.scale(.001,.001);
+        for(let i=0;i<masks.length;i+=2)g.fillRect(masks[i]-26,masks[i+1]-26,52,52);
+        for(let i=0;i<rotated.length;i+=3){
+          g.save();g.translate(rotated[i],rotated[i+1]);g.rotate(-rotated[i+2]);
+          g.fillRect(-23,-23,46,46);g.restore();
+        }
+        let width=0;
+        const finish=()=>{
+          if(!width)return;
+          g.strokeStyle='#0000ff';g.lineWidth=width+3;g.stroke();
+          g.strokeStyle='#00ff00';g.lineWidth=width;g.stroke();
+        };
+        for(let i=0;i<routes.length;i+=5){
+          if(routes[i+4]!==width){finish();g.beginPath();width=routes[i+4]}
+          g.moveTo(routes[i],routes[i+1]);g.lineTo(routes[i+2],routes[i+3]);
+        }
+        finish();
+        g.restore();
+      }
       for(const c of geo.towns){
         if(Math.abs(c.x-x)>r+5||Math.abs(c.z-z)>r+5)continue;
         g.save();g.translate(c.x,c.z);g.rotate(-c.angle);
@@ -234,6 +257,7 @@
     paint(all,W/2,W/2,W/2,true);
     function update(){
       const w=view.width;
+      if(parcelMasks!==ctx.parcelMasks){parcelMasks=ctx.parcelMasks;radius=0}
       if(w<48){
         if(catchment<4.82*w||catchment>Math.max(17.51,12*w)||
           Math.max(Math.abs(rx-view.x),Math.abs(rz-view.z))>catchment*.21){

@@ -19,7 +19,7 @@
   // Take evenly spaced lots along each approach, leaving gaps for tracks,
   // flood-prone ground, bridgeheads and neighbouring gates. Keep this part
   // of the settlement at the same LOD as the wall across the street.
-  function suburbs(geo,t,plan,b,tree,home,market){
+  function suburbs(geo,t,plan,b,tree,home,market,land){
     const plots=new Map(),rand=random(927*t.id+15419),rank=t.rank;
     const uv=(x,z)=>[(x-t.x)*t.co-(z-t.z)*t.si,(z-t.z)*t.co+(x-t.x)*t.si];
     const entrances=plan.gates.map(g=>({gx:g.x*.001,gz:g.z*.001,side:g.side}));
@@ -27,16 +27,25 @@
     const bridges=geo.crossings.filter(q=>Math.hypot(q.x-t.x,q.z-t.z)<6.8);
     plan.suburb=plots;
     plan.stalls=[];
+    plan.approaches=[];
     function allot(x,z,yaw,shop,wing){
       if(occupied(plots,x,z,.0172)||geo.road(x,z,.0125)||geo.shore(x,z)<.023)return;
       const margin=geo.townDistance(t,x,z);
       if(margin<.056+plan.moat*.001||neighboring.some(c=>geo.townDistance(c,x,z)<.171))return;
       if(bridges.some(q=>Math.abs(Math.hypot(x-q.x,z-q.z)-q.span*.5)<.032))return;
       const [u,v]=uv(x,z);
+      if(land?.contains(u*1000,v*1000,27))return;
       if(entrances.some(o=>Math.abs(u-o.gx)<.108&&Math.abs(v-o.gz)<.108))return;
       const level=geo.elevation(x,z),y=(level-t.elev)*1.18;
       if(Math.abs(y)>9||Math.hypot(geo.elevation(x+.022,z)-geo.elevation(x-.022,z),
           geo.elevation(x,z+.022)-geo.elevation(x,z-.022))>1.42)return;
+      if(land){
+        // Remember both standing and suppressed houses. Demolition can
+        // restore an approach just as construction can clear one.
+        const masked=!!land.clearance?.near(u*1000,v*1000,11);
+        plan.approaches.push([u*1000,v*1000,masked]);
+        if(masked)return;
+      }
       const cell=key(Math.floor(x*45),Math.floor(z*45));
       if(!plots.has(cell))plots.set(cell,[]);
       plots.get(cell).push([x,z]);
@@ -137,7 +146,15 @@
       const high=(x,z)=>(geo.elevation(x,z)-center)*1.18;
       group.position.set(x0,center*.00118,z0);group.scale.setScalar(.001);group.name='村野';
       const trees=[],homes=[],batch=new Batch();
+      function planned(x,z,pad=4){
+        const land=ctx.game.liveLand;
+        if(!land)return false;
+        const t=geo.towns[land.cityId],u=x-t.x,v=z-t.z;
+        const a=1000*(u*t.co-v*t.si),b=1000*(v*t.co+u*t.si);
+        return land.contains(a,b,20)||land.clearance?.near(a,b,pad);
+      }
       const plant=(x,z,h,pine=false,y=high(x,z))=>{
+        if(planned(x,z))return;
         if(towns.some(t=>occupied(ctx.cities?.plans[t.id]?.suburb,x,z,.0089)))return;
         if(h>4){
           for(const t of towns){
@@ -192,7 +209,7 @@
         for(let j=0;j<count;j++){
           const dx=((j%3)-1)*.029+rand()*.005,dz=(Math.floor(j/3)-.8)*.032+rand()*.006;
           const u=x+dx*Math.cos(yaw)+dz*Math.sin(yaw),v=z+dz*Math.cos(yaw)-dx*Math.sin(yaw);
-          if(geo.shore(u,v)<.016||nearest(u,v)<.02||geo.road(u,v,.019))continue;
+          if(planned(u,v,16)||geo.shore(u,v)<.016||nearest(u,v)<.02||geo.road(u,v,.019))continue;
           if(towns.some(t=>occupied(ctx.cities?.plans[t.id]?.suburb,u,v,.021)))continue;
           const sx=xlocal(u),sz=zlocal(v),y=high(u,v);
           homes.push({x:sx,y:y-.42,z:sz,w:11+rand()*6,d:6+rand()*2,h:3.62+rand()*2,type:rand()<.5?3:1,angle:yaw,light:.74+rand()*.44});
@@ -260,9 +277,30 @@
       }
       return {group,set,frame:0};
     }
-    let frame=0,lastHash='';
+    let frame=0,lastHash='',footprint;
+    const signatures=new Map();
+    function refreshFootprint(land){
+      signatures.clear();
+      if(!land)return;
+      // Candidate homes can be set back from a track in a neighbouring
+      // block, so invalidate the source cell as well as the visible one.
+      const t=geo.towns[land.cityId];
+      const origin={x:t.x*1000+land.origin.x*t.co+land.origin.z*t.si,
+        z:t.z*1000+land.origin.z*t.co-land.origin.x*t.si};
+      const starter={p:origin,q:origin,r:700,signature:'town'+land.cityId};
+      for(const {p,q,r,signature} of [starter,...land.clearance?.bounds||[]]){
+        const a=r+600,d=1000*cell;
+        for(let i=Math.floor((Math.min(p.x,q.x)-a)/d);i<=Math.floor((Math.max(p.x,q.x)+a)/d);i++)
+          for(let j=Math.floor((Math.min(p.z,q.z)-a)/d);j<=Math.floor((Math.max(p.z,q.z)+a)/d);j++){
+            const k=i+j*4096;
+            signatures.set(k,(signatures.get(k)||'')+'|'+signature);
+          }
+      }
+    }
     function update(time){
       water.update(time);
+      const land=ctx.game.liveLand;
+      if(footprint!==land?.clearance){footprint=land?.clearance;refreshFootprint(land)}
       const {x,z,width,yaw}=view;
       frame++;
       let updateShadows=false;
@@ -280,8 +318,13 @@
             const d=Math.hypot((i+.5)*cell-a,(j+.5)*cell-b);
             if(d>radius+.47)continue;
             const key=i+j*4096;
-            if(!stored.has(key)){stored.set(key,block(i,j));updateShadows=true}
-            const entry=stored.get(key);
+            let entry=stored.get(key);
+            const signature=signatures.get(key);
+            if(!entry||entry.signature!==signature){
+              if(entry)HanCities.clearGroup(entry.group);
+              entry=block(i,j);entry.signature=signature;
+              stored.set(key,entry);updateShadows=true;
+            }
             entry.frame=frame;
             if(!entry.group.visible)updateShadows=true;
             entry.set(k&&d<1.37,geo.exaggeration);

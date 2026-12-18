@@ -18,55 +18,34 @@ async function check(browser,packed){
     if(u.protocol.startsWith('http')&&(packed||!u.href.startsWith(base.href)))errors.push(u.href);
   });
   page.setDefaultTimeout(24000);
-  // Keep the monthly AI replay test independent of the time of the run.
-  await page.addInitScript(()=>{Date.now=()=>1797422400000});
   const click=async action=>page.locator(`[data-act="${action}"]:visible`).last().click();
-  const read=async()=>page.evaluate(()=>JSON.stringify(s));
-  const ready=async()=>page.waitForSelector('#world.is3d .town.selected:visible');
+  const live=action=>page.locator(`[data-live="${action}"]:visible`).first().click();
+  const read=()=>page.evaluate(()=>localStorage.getItem('shanhe.chengdu.1'));
+  const ready=()=>page.waitForSelector('body.live.playing #world.is3d');
   const address=packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:base.href;
-  await page.goto(address);await ready();
-  const initial=await read();assert.equal(JSON.parse(initial).selected,8);
-  const old=await page.evaluate(()=>terrain.ctx.view.width);
-  const arrived=async()=>page.waitForFunction(()=>!terrain.moving);
-  const pass=await page.evaluate(()=>{
-    const ctx=terrain.ctx,p=ctx.geo.towns[8],a=ctx.cities.plans[8].districts[0];
-    const x=p.x+(a.x*p.co+a.z*p.si)/1000,z=p.z+(a.z*p.co-a.x*p.si)/1000;
-    const pos=ctx.project(x,ctx.geo.surface(x,z),z),r=world.getBoundingClientRect();
-    return {x:r.left+pos.x,y:r.top+pos.y,marker:x};
+  // Stale bookmarks must never resume or overwrite either retired slot.
+  await page.addInitScript(()=>{
+    for(const key of ['shanhe.autosave.v3','shanhe.archive.v3']){
+      if(localStorage.getItem(key)===null)localStorage.setItem(key,'untouched');
+    }
   });
-  await page.mouse.move(pass.x,pass.y);
-  await page.waitForSelector('#survey:not([hidden])');
-  assert.equal(await page.locator('#survey strong').textContent(),'成都 · 大城');
-  await page.mouse.dblclick(pass.x,pass.y);
-  await page.waitForFunction(x=>Math.abs(terrain.ctx.view.x-x)<.015&&!terrain.moving,pass.marker);
-  assert.equal(await read(),initial);
-  await click('gazetteer');await page.waitForSelector('svg.plan');
+  await page.goto(address+'#classic');await ready();
+  const initial=await read();assert.equal(JSON.parse(initial).cityId,8);
+  const arrived=async()=>page.waitForFunction(()=>!terrain.moving);
+  assert.equal(await page.locator('[data-act="next"],[data-live="classic"],#journey').count(),0);
+  await live('menu');
+  assert.doesNotMatch(await page.locator('#dialog').innerText(),/经典|回合|政令/);
+  await live('resume');
+  await page.keyboard.press('c');await page.waitForSelector('svg.plan');
   await click('sources');await click('gazetteer');await click('close');
-  for(const [name,id] of [['鱼复县',9],['成都',8]]){
-    await page.keyboard.press('g');await page.locator('#cityQuery').fill(name);
-    await click('goto:'+id);await arrived();
-    assert.equal(await page.evaluate(()=>s.selected),id);
-  }
-  assert.equal(await read(),initial);
-  await page.locator('.town.selected').dblclick();
-  await page.waitForFunction(w=>terrain.ctx.view.width<w*.7,old);
-  await arrived();
+  assert.equal(await page.locator('body.scenic').count(),1);
+  const before=await page.evaluate(()=>terrain.ctx.view.width);
+  await page.mouse.move(350,390);await page.mouse.wheel(0,-100);
+  await page.waitForFunction(w=>terrain.ctx.view.width<w,before);
   const zoomed=await page.evaluate(()=>({...terrain.ctx.view}));
   await page.mouse.move(225,356);await page.mouse.down({button:'right'});
   await page.mouse.move(297,396,{steps:6});await page.mouse.up({button:'right'});
   assert.ok(Math.abs(await page.evaluate(()=>terrain.ctx.view.yaw)-zoomed.yaw)>.2);
-  await click('layer:political');assert.equal(await page.evaluate(()=>terrain.ctx.uniforms.political.value),1);
-  await click('layer:flat');await arrived();
-  assert.ok(await page.evaluate(()=>terrain.ctx.view.elevation>1.48));
-  await click('look');await page.waitForFunction(()=>!terrain.moving);
-  assert.equal(await page.locator('#layers .active').textContent(),'山河');
-  await click('layer:flat');await arrived();
-  await click('layer:terrain');await click('zoom:0');await arrived();
-  assert.equal(await page.locator('.town').count(),229);
-  const n=await page.locator('.town:not([hidden]):not(.silent)').count();
-  assert.ok(n>=25&&n<=110,'国图地名 '+n);
-  await click('home');await arrived();
-  await page.keyboard.press('h');await page.waitForSelector('.scenic');
   await click('season');await click('light');await click('tour:1');
   await arrived();
   assert.deepEqual(await page.evaluate(()=>[terrain.ctx.lighting.season,terrain.ctx.lighting.light,sightseeing.index]),['夏',1,9]);
@@ -117,40 +96,15 @@ async function check(browser,packed){
     }
   }
   await page.keyboard.press('Escape');assert.equal(await read(),initial);
-  console.log('地图、双击、旋转、缩放、观景、山川巡游、访古和无界面截图通过');
-  await click('order:recruit');await click('do:recruit');
-  assert.equal(await page.evaluate(()=>s.ap),2);
-  await click('transfer');await page.locator('#force').fill('3000');await click('march');
-  await page.waitForSelector('.marching');await page.waitForTimeout(700);
-  assert.equal(await page.evaluate(()=>s.ap),1);
-  const transfer=await read();
-  await page.keyboard.press('Space');await page.waitForSelector('#journey',{state:'hidden'});
-  assert.equal(await read(),transfer);
-  await click('attack');await click('tactic:1');await click('march');
-  await page.waitForSelector('.marching');
-  const battle=await read();assert.equal(JSON.parse(battle).ap,0);
-  if(packed)await click('skip');
-  await page.waitForSelector('dialog[open]');
-  assert.equal(await read(),battle);
-  await click('close');
-  let replayed=false;
-  for(let i=0;i<8;i++){
-    await click('next');
-    if(await page.locator('[data-act^="replay:"]').count()){
-      const monthly=await read();await click('replay:0');
-      await page.waitForSelector('.marching');await page.keyboard.press('Escape');
-      await page.waitForSelector('dialog[open]');assert.equal(await read(),monthly);replayed=true;
-    }
-    await click('close');if(replayed)break;
-  }
-  assert.equal(replayed,true);
-  await click('menu');await click('save');const saved=await read();
-  await click('menu');await click('new');await click('pick:2');await click('start');
-  assert.equal(await page.evaluate(()=>s.player),2);
-  await click('menu');await click('load');await click('restore');
-  assert.equal(await read(),saved);
-  await page.reload();await ready();assert.equal(await read(),saved);
-  assert.equal(await page.evaluate(()=>Han.validate(s)),true);
+  console.log('旋转、缩放、观景、山川巡游、访古和无界面截图通过');
+  await page.goto(address+'#未收录的地名');await page.reload();await ready();
+  assert.equal(await read(),initial);
+  await page.goto(address+'#长安/城志');await page.waitForSelector('body.scenic #dialog[open] svg.plan');
+  assert.match(await page.locator('#dlgTitle').innerText(),/长安/);
+  await click('close');await click('sight');
+  await page.waitForSelector('body:not(.scenic) #hud:visible');
+  assert.equal(await read(),initial);
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('shanhe.autosave.v3'),localStorage.getItem('shanhe.archive.v3')]),['untouched','untouched']);
   if(packed){
     // Exercise the map fallback with an expanded canvas, then restore GPU
     // rendering without reloading, losing a save or retaining 2D dimensions.
@@ -161,20 +115,20 @@ async function check(browser,packed){
       window.testContext.loseContext();return true;
     });
     if(canReset){
-      await page.waitForSelector('#world:not(.is3d)');await click('zoom:1');
-      assert.ok(await page.evaluate(()=>world.offsetWidth>atlas.offsetWidth));
+      await page.waitForSelector('body.no-volume #world:not(.is3d)');
+      await live('map');await live('in');
+      await page.waitForFunction(()=>world.offsetWidth>atlas.offsetWidth);
       await page.waitForTimeout(280);await page.evaluate(()=>window.testContext.restoreContext());
       await page.waitForSelector('#world.is3d');await arrived();
       await page.waitForFunction(()=>world.offsetWidth===atlas.offsetWidth);
       assert.ok(await page.evaluate(()=>terrain.ctx.stats().triangles>0));
-      assert.equal(await page.locator('#layers button').count(),4);
-      assert.equal(await read(),saved);
+      assert.equal(await read(),initial);
       console.log('离线观景期间切换兼容舆图、恢复三维场景通过');
     }
   }
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log(packed?'离线单文件':'本地服务','调兵、出征、跳过、回放、换势力、手动存档和刷新通过');
+  console.log(packed?'离线单文件':'本地服务','旧链接、地图书签和存档保护通过');
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});

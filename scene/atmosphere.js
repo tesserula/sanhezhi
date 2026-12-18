@@ -163,7 +163,7 @@
           sky+=pow(glow,183.)*vec3(.96,.73,.42)*(1.-night);
           if(night>.1){
             vec2 sp=vec2(atan(d.x,d.z),asin(y))*496.;
-            sky+=smoothstep(.9987,1.,hash(floor(sp)))*(.05+.65*hash(floor(sp)+11.))*(1.-cloud)*altitude*(1.-smoothstep(.05,.48,length(fract(sp)-.5)));
+            sky+=night*smoothstep(.9987,1.,hash(floor(sp)))*(.05+.65*hash(floor(sp)+11.))*(1.-cloud)*altitude*(1.-smoothstep(.05,.48,length(fract(sp)-.5)));
           }
           gl_FragColor=vec4(sky,1.);
           #include <colorspace_fragment>
@@ -172,7 +172,7 @@
     sky.frustumCulled=false;sky.renderOrder=99;sky.name='天光';scene.add(sky);
     function update(){
       hills.visible=ctx.pitch<.72&&view.width<13;
-      u.afterglow.value=[0,.38,.89,0][ctx.lighting.light];
+      u.afterglow.value=ctx.lighting.afterglow;
     }
     return {update};
   }

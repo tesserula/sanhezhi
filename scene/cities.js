@@ -545,8 +545,32 @@
 
   // Blocks follow the axes of the gates. Inside a block, each courtyard
   // has independent dimensions, eave heights, side wings and planting.
-  function wards(b,p,t,style,rand,plant,home,smoke){
+  function wards(b,p,t,style,rand,plant,home,smoke,land){
     const {w,d,inside,gates,districts}=p;
+    // Keep the original street cuts and the actually accepted courtyards.
+    // The city overlay must not invent a second grid over gates or palaces.
+    if(land)p.wards=[];
+    function boundary(x,z,w,d,h,col){
+      if(!land)return lowWall(b,x,z,w,d,h,col);
+      const vertical=d>w,along=vertical?z:x,at=vertical?x:z;
+      const length=vertical?d:w;
+      let start=along-length/2;
+      const end=along+length/2;
+      const openings=[];
+      for(const o of land.vacant){
+        if(!!(o.side%2)!==vertical)continue;
+        const u=vertical?o.z:o.x,v=vertical?o.x:o.z;
+        const offset=(at-v)*(o.side<2?1:-1);
+        if(offset>o.w/2-.5&&offset<o.front&&u>start&&u<end)openings.push(u);
+      }
+      const section=(a,f)=>{
+        if(f-a<=.02)return;
+        if(vertical)lowWall(b,x,(a+f)/2,w,f-a,h,col);
+        else lowWall(b,(a+f)/2,z,f-a,d,h,col);
+      };
+      for(const u of openings.sort((a,b)=>a-b)){section(start,u-2.45);start=u+2.45}
+      section(start,end);
+    }
     b.place(0,0,0);
     for(const e of p.walls)b.tri([0,.151,0],[e.a[0],.151,e.a[1]],[e.b[0],.151,e.b[1]],0x98886e,10);
     const lanes=(axis,size)=>{
@@ -630,16 +654,17 @@
         if(dx<14||dz<14||!inside(cx,cz))continue;
         const shape=[left,right].every(x=>[front,back].every(z=>insideMargin(x,z,9)&&clear(x,z,3)))&&clear(cx,cz,11);
         const yard=rand()<(south?.21:.135),dense=rand()<.437&&!yard;
+        const block=land?{x:cx,z:cz,w:dx,d:dz,yard,courts:0,shops:0,sections:[]}:null;
         const affluent=rand()<.22&&!yard;
         const color=tone(affluent?style.plaster:dry?0xc29d72:south?0xc6bb99:0xb8a27e,.79+rand()*.29);
         if(shape){
           surface(b,cx,cz,dx,dz,.204,tone(yard?orchard:soil,.78+rand()*.32),10);
           const height=affluent?2.85:1.71+rand()*.72;
           for(const s of [-1,1]){
-            lowWall(b,cx+dx*s*.494,cz,.81,dz,height,color);
-            lowWall(b,cx+s*(dx+4)*.25,back,(dx-4)*.5,.8,height,color);
+            boundary(cx+dx*s*.494,cz,.81,dz,height,color);
+            boundary(cx+s*(dx+4)*.25,back,(dx-4)*.5,.8,height,color);
           }
-          lowWall(b,cx,front,dx,.86,height,color);
+          boundary(cx,front,dx,.86,height,color);
           roof(b,cx,height+.84,back,6.16,3.47,1.33,style.tile,0);
           for(const s of [-1,1])b.box(cx+s*2.08,.196,back,.43,height+.68,.5,wood,3);
         }
@@ -656,6 +681,10 @@
           const radius=r*11.3;
           if(!insideMargin(x,z,radius+9)||!clear(x,z,radius+.57))continue;
           const treeGarden=rand()<(yard?.64:.043);
+          if(block){
+            if(!shape)block.sections.push({x,z,w:radius*2,d:radius*2});
+            if(!treeGarden)block.courts++;
+          }
           if(clear(x,z,Math.max(px,pz)*.5)&&insideMargin(x,z,Math.max(px,pz)*.5+7)){
             const sx=Math.min(px-1.3,28*r)*.473,sz=Math.min(pz-1.53,29*r)*.468;
             const dye=treeGarden?orchard:rand()<plants*.74?0x8e8661:soil,h=.223;
@@ -674,6 +703,7 @@
           const tilt=(rand()-.5)*(shape?.046:.23);
           home(x,z-r*7.3,size,(6.5+rand()*1.4)*r,height,type,tilt);
           const closed=rand()<(dense?.786:affluent?.893:.528);
+          if(block&&closed&&frontType===2)block.shops++;
           if(closed)home(x,z+r*8.54,size*.848,5.48*r,height*.824,frontType,pi+tilt);
           for(const sign of [-1,1]){
             if(rand()<(dense?.77:affluent?.914:.604)){
@@ -688,8 +718,26 @@
           if(!closed&&rand()<plants)plant(x+(rand()-.5)*11.3*r,z+8.4*r,1.93+rand()*6.5);
           if(rand()<.025)smoke.push([x,height+2.9,z-r*7.3]);
         }
+        if(block&&(shape||block.sections.length)){
+          if(shape)block.sections.push({x:cx,z:cz,w:dx,d:dz});
+          p.wards.push(block);
+        }
       }
     }
+  }
+
+  // A WebGL-less player still uses the very same subdivision and PRNG.
+  function styleFor(t){return styles[t.kind==='frontier'?3:t.z>1630?2:t.z<1400?1:0]}
+  function streetPlan(t,land){
+    const p=HanPlans.plan(t),noop=()=>{};
+    const pen={place:Batch.prototype.place,transform:Batch.prototype.transform,tri:noop,quad:noop,box:noop};
+    p.homes=[];p.trees=[];
+    const house=(x,z,w,d,h,type,angle=0)=>p.homes.push({x,z,w,d,h,type,angle});
+    const tree=(x,z,h)=>{
+      if(!land.vacant.some(o=>Math.abs(x-o.x)<o.w/2+1&&Math.abs(z-o.z)<o.d/2+1))p.trees.push({x,z,h});
+    };
+    wards(pen,p,t,styleFor(t),random(1759*t.id+973),tree,house,[],land);
+    return p;
   }
 
   // Private houses, wine shops, raised stores and arcades share 14 × 7 m
@@ -826,6 +874,46 @@
   }
 
 
+  // Sub-pixel lanterns need a visible halo when the camera pulls away.
+  // One depth-tested draw per settlement, using the same clock as the window glass.
+  function lanterns(parent,ctx,homes){
+    const points=[];
+    for(const h of homes){
+      if(h.type===4||h.light<.88)continue;
+      const d=h.d*.69,w=h.w*.196*(h.x>0?1:-1);
+      const cos=Math.cos(h.angle),sin=Math.sin(h.angle);
+      points.push(h.x+w*cos+d*sin,(h.y??.23)+h.h*.53,h.z+d*cos-w*sin);
+    }
+    if(!points.length)return;
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    const material=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      uniforms:{lamps:ctx.uniforms.lamps,clock:ctx.uniforms.clock},
+      vertexShader:`
+        uniform float lamps,clock;
+        varying float power;
+        void main(){
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          float r=gl_Position.w;
+          float phase=dot(position.xz,vec2(1.7,.3));
+          power=lamps*(.91+.09*sin(clock*2.1+phase))*(1.-smoothstep(3.,14.,r))*smoothstep(.10,.29,r);
+          gl_PointSize=clamp(18./max(.04,r),4.,30.);
+        }`,
+      fragmentShader:`
+        varying float power;
+        void main(){
+          vec2 p=gl_PointCoord*2.-1.;
+          float r=dot(p,p);
+          float a=exp(-r*6.)*.48+exp(-r*45.)*.89;
+          gl_FragColor=vec4(1.,.59,.19,power*a);
+        }`
+    });
+    const sparks=new T.Points(geometry,material);
+    sparks.name='檐下灯火';sparks.userData.privateMaterial=true;
+    parent.add(sparks);
+    return sparks;
+  }
   function clearGroup(parent){
     parent.removeFromParent();
     parent.userData.contact?.tex.dispose();
@@ -861,35 +949,61 @@
   }
   // A single-channel map of the footprints below the canopy. The mip
   // chain gathers nearby occluders at two radii independently of pitch.
-  function contactMap(plan){
-    const m=277,w=plan.w+2*m,d=plan.d+2*m;
+  function contactMap(plan,land){
+    const m=277,ex=land?(land.turn%2?land.height:land.width)*land.step/2+18:0;
+    const ez=land?(land.turn%2?land.width:land.height)*land.step/2+18:0;
+    const w=Math.max(plan.w+2*m,land?2*(Math.abs(land.origin.x)+ex):0);
+    const south=Math.max(plan.d*.5+m,land?land.origin.z+ez:0);
+    const north=Math.max(plan.d*.5+m,land?-land.origin.z+ez:0);
+    const d=north+south,centerZ=(south-north)*.5;
     const scale=Math.min(2048/Math.max(w,d),1.38);
     const canvas=document.createElement('canvas');
     canvas.width=Math.round(w*scale);canvas.height=Math.round(d*scale);
     const g=canvas.getContext('2d',{alpha:false});
     g.fillStyle='#fff';
-    const ox=canvas.width*.5,oz=canvas.height*.5;
+    const ox=canvas.width*.5,oz=canvas.height*.5-centerZ*scale;
     function rect(x,z,w,d,c,s,a){
       g.setTransform(scale*c,-scale*s,scale*s,scale*c,ox+x*scale,oz+z*scale);
       g.globalAlpha=a;
       g.fillRect(-w*.5-.39,-d*.5-.39,w+.78,d+.78);
     }
-    function bake(homes,trees){
+    function mark(homes,trees){
       for(const o of homes)rect(o.x,o.z,o.w*1.045,o.d*1.087,Math.cos(o.angle),Math.sin(o.angle),.965);
       g.setTransform(scale,0,0,scale,ox,oz);
       g.globalAlpha=.467;
       for(const o of trees){
         g.beginPath();g.arc(o.x,o.z,o.h*(o.pine?.187:.327),0,pi*2);g.fill();
       }
+    }
+    function bake(homes,trees){
+      mark(homes,trees);
       const tex=new T.CanvasTexture(canvas);
       tex.flipY=false;
-      return {tex,w,d,lod:Math.max(.125,Math.log2(scale*3.01))};
+      const result={tex,w,d,centerZ,lod:Math.max(.125,Math.log2(scale*3.01))};
+      if(land){
+        // Save the original city once. Do not redraw its thousands of roofs
+        // or retain the footprints of a demolished courtyard after an edit.
+        const base=document.createElement('canvas');
+        base.width=canvas.width;base.height=canvas.height;
+        base.getContext('2d').drawImage(canvas,0,0);
+        let previous;
+        result.refresh=parcels=>{
+          if(!parcels||previous===parcels)return;
+          previous=parcels;
+          g.resetTransform();g.globalAlpha=1;g.drawImage(base,0,0);
+          mark(parcels.homes,parcels.trees);
+          for(const r of parcels.feet)rect(...r);
+          tex.needsUpdate=true;
+        };
+      }
+      return result;
     }
     return {rect,bake};
   }
   function city(t,p,ctx,style,rand,catalog){
     const group=new T.Group(),b=new Batch(),trees=[],flags=[],smoke=[],homes=[];
-    b.ground=contactMap(p);
+    const land=t.id===ctx.game.liveLand?.cityId?ctx.game.liveLand:null;
+    b.ground=contactMap(p,land);
     const rng=random(419*t.id+322);
     function tree(x,z,h,y=.16){trees.push({x,y,z,h,pine:rng()<.14})}
     function plant(x,z,h){
@@ -900,23 +1014,37 @@
       const [u,r,v]=b.transform(x,y,z);
       flags.push({x:u,y:r,z:v,w,h,id:t.id,angle:Math.atan2(b.b,b.a)});
     }
-    wards(b,p,t,style,rand,plant,home,smoke);
+    wards(b,p,t,style,rand,plant,home,smoke,land);
     for(const a of p.districts)precinct(b,a,t,style,rand,plant,home,flag);
     HanHeritage.pools(b,p,style,random(t.id*444+87),tree,{pavilion,lantern,staircase});
     HanHeritage.corridor(b,t,p,style,rand,plant,{pavilion,lantern});
     walls(b,p,t,style,rand,flag);
     HanCanals.build(b,p,t,style,plant,home,{lantern,pavilion,market,roof});
-    HanSettlements.suburbs(ctx.geo,t,p,b,tree,home,market);
+    HanSettlements.suburbs(ctx.geo,t,p,b,tree,home,market,land);
+    if(land){
+      // Keep the lots and their short entrances clear without altering the
+      // random sequence (or moving any existing building in the old city).
+      for(let i=trees.length-1;i>=0;i--){
+        const tree=trees[i];
+        if(land.vacant.some(o=>{
+          const dx=tree.x-o.x,dz=tree.z-o.z;
+          const u=o.side%2?dz:dx,v=(o.side%2?dx:dz)*(o.side<2?1:-1);
+          return Math.max(Math.abs(dx),Math.abs(dz))<o.w/2+1.1||Math.abs(u)<3&&v>0&&v<o.front;
+        }))trees.splice(i,1);
+      }
+    }
     HanCourts.inscriptions(group,b,t,p);
     group.userData.contact=b.ground.bake(homes,trees);
     b.mesh(group,ctx.mat);
     ctx.foliage.plant(group,trees,337+t.id);
     const outer=new T.Group(),inner=new T.Group();
     houses(outer,catalog.low,ctx.mat,homes);
+    const lights=lanterns(group,ctx,homes);
     group.add(outer,inner);
     const extras=root.HanTraffic?.urban?.(ctx,t,p,group,flags,smoke,b.footpaths);
     let qx=Infinity,qz=Infinity;
     group.userData.tick=(time,x,z,span)=>{
+      if(lights)lights.visible=ctx.uniforms.lamps.value>.04&&span<9;
       const detailed=span<.82;
       if(detailed&&(Math.abs(qx-x)>.176||Math.abs(qz-z)>.176)){
         qx=x;qz=z;
@@ -961,23 +1089,33 @@
         const full=width<Math.max(10,Math.max(t.w,t.d)*3.8)&&d<width*1.33+.89;
         const key=(full?'town':'seat')+t.id;
         let node=cache.get(key);
+        const active=full&&ctx.game.liveLand?.cityId===t.id;
+        const clearance=active&&ctx.game.liveLand.clearance;
+        // Most edits only affect streamed terrain. Keep the baked walls,
+        // towers and wards until an actual roadside house changes.
+        if(node&&(node.active!==active||active&&node.clearance!==clearance&&
+            node.plan.approaches.some(([u,v,masked])=>!!clearance?.near(u,v,11)!==masked))){
+          clearGroup(node.group);cache.delete(key);node=null;
+        }
         if(!node){
-          const p=plans[t.id],style=styles[t.kind==='frontier'?3:t.z>1630?2:t.z<1400?1:0];
+          const p=plans[t.id],style=styleFor(t);
           const rand=random(1759*t.id+973);
           const group=full?city(t,p,ctx,style,rand,catalog):regional(t,p,ctx,style,rand,catalog.low);
           group.name=t.name;group.rotation.y=t.angle;
           group.scale.setScalar(.001);group.position.set(t.x,0,t.z);
           scene.add(group);recast=true;
-          node={full,group,plan:p,last:0};
+          node={full,group,plan:p,last:0,active};
           cache.set(key,node);
         }
+        node.clearance=clearance;
         const group=node.group;
         if(!group.visible)recast=true;
         group.visible=true;node.last=frame;
         group.position.y=geo.surface(t.x,t.z);
         if(full&&d<best){
           const ao=group.userData.contact;
-          contactCenter.value.set(t.x,t.z,t.co,t.si);
+          ao.refresh?.(ctx.parcelShadows);
+          contactCenter.value.set(t.x+.001*t.si*ao.centerZ,t.z+.001*t.co*ao.centerZ,t.co,t.si);
           contactScale.value.set(1000/ao.w,1000/ao.d,group.position.y,ao.lod);
           contact.value=ao.tex;best=d;
         }
@@ -995,7 +1133,7 @@
         for(const [,key,group] of list.slice(i?1:7)){
           if(i){
             const {plan}=cache.get(key);
-            delete plan.suburb;delete plan.stalls;delete plan.streets;
+            delete plan.suburb;delete plan.stalls;delete plan.approaches;delete plan.streets;delete plan.wards;
           }
           clearGroup(group);cache.delete(key);
         }
@@ -1005,6 +1143,6 @@
     }
     return {update,plans,cache,catalog,get houseCount(){return currentCount}};
   }
-  root.HanCities={install,houses,clearGroup,tenement,roof,pavilion,market,dwelling,styles,gatehouse,lantern,staircase};
+  root.HanCities={install,houses,lanterns,clearGroup,tenement,roof,pavilion,market,dwelling,styles,gatehouse,lantern,staircase,streetPlan,styleFor};
 
 })(window,THREE);

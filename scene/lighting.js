@@ -27,23 +27,62 @@
       shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;
       mirror.invalidate(true);
     }
-    function set(season,light=index){
-      if(lastSeason===season&&light===index)return;
-      lastSeason=season;index=light;
-      const s=states[light];
-      const winter=season==='冬',autumn=season==='秋',summer=season==='夏';
-      uniforms.autumn.value=+autumn;uniforms.winter.value=+winter;uniforms.summer.value=+summer;
-      uniforms.lamps.value=s.lamps;uniforms.night.value=+(light===3);
-      sky.color.setHex(s.sky);sky.groundColor.setHex(s.ground);
-      sky.intensity=s.fill*(winter?1.04:1);
-      sun.color.setHex(s.sun);sun.intensity=s.power*(winter?.91:1);
-      direction.fromArray(s.dir).normalize();
-      scene.fog.color.setHex(!light&&winter?0xb9ccda:!light&&autumn?0xd5c0a7:s.fog);
-      ctx.skyTone=s.air;
-      scene.background.copy(scene.fog.color);
-      fit(true);
+    // Fixed scenic presets and campaign lighting feed the same materials.
+    // Direction changes once an hour, so blending the sky doesn't invalidate
+    // the shadow map every frame.
+    const stops=[[0,3],[4,3],[6,1],[10,0],[14,0],[18,2],[20,3],[24,3]];
+    const glow=[0,.38,.89,0],color=new T.Color(),vector=new T.Vector3();
+    let targetHour=null,transition,afterglow=0;
+    function apply(season,a,b,t,shadow){
+      const u=states[a],v=states[b],winter=season==='冬',autumn=season==='秋';
+      const mix=(x,y)=>x+(y-x)*t;
+      const blend=(out,x,y)=>out.setHex(x).lerp(color.setHex(y),t);
+      const fog=k=>k===0&&winter?0xb9ccda:k===0&&autumn?0xd5c0a7:states[k].fog;
+      uniforms.autumn.value=+autumn;uniforms.winter.value=+winter;uniforms.summer.value=+(season==='夏');
+      uniforms.lamps.value=mix(u.lamps,v.lamps);uniforms.night.value=mix(+(a===3),+(b===3));
+      afterglow=mix(glow[a],glow[b]);
+      blend(sky.color,u.sky,v.sky);blend(sky.groundColor,u.ground,v.ground);
+      sky.intensity=mix(u.fill,v.fill)*(winter?1.04:1);
+      blend(sun.color,u.sun,v.sun);sun.intensity=mix(u.power,v.power)*(winter?.91:1);
+      blend(scene.fog.color,fog(a),fog(b));scene.background.copy(scene.fog.color);
+      ctx.skyTone=t<.5?u.air:v.air;
+      if(shadow){
+        direction.fromArray(u.dir).lerp(vector.fromArray(v.dir),t).normalize();
+        fit(true);
+      }
     }
-    return {fit,set,get season(){return lastSeason},get light(){return index},states};
+    function set(season,light=index){
+      if(targetHour===null&&lastSeason===season&&light===index)return;
+      targetHour=transition=null;lastSeason=season;index=light;
+      apply(season,light,light,0,true);
+    }
+    function sample(hour,shadow){
+      const end=stops.findIndex(([h])=>h>hour);
+      const [start,a]=stops[end-1],[finish,b]=stops[end];
+      const t=(hour-start)/(finish-start);
+      apply(lastSeason,a,b,t,shadow);
+    }
+    function cycle(season,hour,speed=0){
+      const prev=targetHour;
+      if(prev===hour&&season===lastSeason){
+        if(!speed&&transition){transition=null;sample(hour,false)}
+        return;
+      }
+      index=hour<5||hour>=20?3:hour<8?1:hour<17?0:2;
+      const fade=prev!==null&&hour===prev+1&&lastSeason===season&&speed&&view.width<280&&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      targetHour=hour;lastSeason=season;
+      sample(hour,true);
+      transition=fade?{prev,start:performance.now(),duration:Math.min(900,1800/speed)}:null;
+      if(transition)sample(prev,false);
+    }
+    function update(){
+      if(!transition)return;
+      const k=Math.min(1,(performance.now()-transition.start)/transition.duration);
+      sample(transition.prev+k*k*(3-2*k),false);
+      if(k===1)transition=null;
+    }
+    return {fit,set,cycle,update,get afterglow(){return afterglow},get season(){return lastSeason},get light(){return index},states};
   }
   root.HanLighting={create};
 })(window,THREE);

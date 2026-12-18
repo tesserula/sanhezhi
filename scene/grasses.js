@@ -10,10 +10,15 @@
     scene.add(group);group.name='野草';
     const visibility={value:1};
     const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+    if(ctx.game.liveLand)mat.defines={LIVE_TOWN:1};
     mat.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,uniforms,{visibility});
       sh.vertexShader=`attribute vec4 clump;
         uniform float visibility,clock,summer,autumn,winter;
+        #ifdef LIVE_TOWN
+          uniform sampler2D sheet;
+          uniform vec4 frame;
+        #endif
         varying float tuft;
         `+sh.vertexShader.replace('#include <color_vertex>',`
           #include <color_vertex>
@@ -36,6 +41,13 @@
           offset.x+=.16*position.y*position.y*sin(clock*2.55+.37*p.x+.39*p.y);
           transformed.xz=clump.xz+clump.w*offset*visibility;
           transformed.y=clump.y-.085+clump.w*position.y*visibility*(1.+summer*.29-.51*winter);
+          #ifdef LIVE_TOWN
+            // The ground sheet changes on construction or demolition.
+            // Hide only covered tufts, without rebuilding the grass chunks.
+            vec2 site=((modelMatrix*vec4(clump.xyz,1.)).xz-frame.xy)*frame.z;
+            if(max(abs(site.x),abs(site.y))<.499&&texture2D(sheet,site+.5).b>.5)
+              transformed=clump.xyz;
+          #endif
         `);
       sh.fragmentShader='varying float tuft;\n'+sh.fragmentShader.replace('#include <normal_fragment_begin>',`
           #include <normal_fragment_begin>

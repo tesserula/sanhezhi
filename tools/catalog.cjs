@@ -15,7 +15,7 @@ async function record(){
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,440))});
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    await page.waitForSelector('#world.is3d');
+    await page.waitForSelector('body.playing #world.is3d');
     const [cities,sites]=await page.evaluate(async()=>{
       sight();await document.fonts.ready;
       const c=terrain.ctx;
@@ -69,7 +69,7 @@ async function record(){
     .replace('__LICENSE__',()=>read('assets/OFL.txt'))
     .replace('__ICON__',()=>read('assets/seal.svg','base64'))
     .replace('__BRUSH__',()=>read('assets/brush.woff2','base64'))
-    .replace('__SKY__',()=>read('docs/实机/蜀市薄暮.webp','base64'));
+    .replace('__SKY__',()=>read('docs/screenshots/蜀市薄暮.webp','base64'));
   fs.writeFileSync(output,html);
   console.log(output,Buffer.byteLength(html));
 })().catch(err=>{console.error(err);process.exitCode=1});

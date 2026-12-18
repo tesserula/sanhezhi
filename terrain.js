@@ -14,15 +14,15 @@ function createTerrain(container,initial){
   }
   const {view,geo,uniforms}=ctx;
   const {clamp,mix}=HanWorld;
-  let ready=false,stopped=false,motion=null,lastFrame=0,lastTick=0,raf,active=true,selection=initial.selected;
-  let layer='terrain',journey=null;
+  let ready=false,motion=null,lastFrame=0,lastTick=0,raf,active=true,selection=initial.selected;
+  let layer='terrain';
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const moves=new Set();
   const chart=HanAtlas.install(ctx,container,host,glide);
-  function labels(){if(ready&&active&&!journey)chart.labels()}
+  ctx.columns=HanColumns.install(ctx);
+  function labels(){if(ready&&active)chart.labels()}
   function project(){
     ctx.compose();labels();
-    if(container.hasAttribute('data-survey'))container.dispatchEvent(new Event('surveyend'));
   }
   function sync(game=ctx.game,mode=layer){
     if(!active)return;
@@ -34,9 +34,6 @@ function createTerrain(container,initial){
     project();request();
   }
   function glide(pose,duration=500){
-    if(layer==='flat'&&pose.elevation<1.46&&!document.body.classList.contains('scenic')){
-      layer='terrain';container.dispatchEvent(new Event('oblique'));
-    }
     pose={...pose};
     if('yaw' in pose)pose.yaw+=Math.round((view.yaw-pose.yaw)/(Math.PI*2))*Math.PI*2;
     if(reduced.matches||!duration){Object.assign(view,pose);motion=null;project();request();return}
@@ -51,61 +48,34 @@ function createTerrain(container,initial){
     const d=Math.hypot(view.x-next.x,view.z-next.z);
     glide(next,d>12&&duration?duration*1.34:duration);
   }
-  function focus(id,inspect=false,opts={}){
-    if(opts.keep)glide({x:geo.towns[id].x,z:geo.towns[id].z},opts.instant?0:490);
-    else go(id,inspect?'gate':'city',opts.instant?0:790);
-  }
   function reset(all=true){
     if(!all)return go(selection);
     const before={...view};ctx.reset(selection,true);const after={...view};Object.assign(view,before);ctx.compose();
     glide(after,860);
   }
   function rotate(dx,dy){
-    if(stopped||!active)return;
+    if(!active)return;
     view.yaw+=dx;view.elevation-=dy;motion=null;project();request();
-    if(layer==='flat'&&view.elevation<1.46&&!document.body.classList.contains('scenic')){
-      layer='terrain';container.dispatchEvent(new Event('oblique'));
-    }
   }
   function pan(dx,dy){
-    if(stopped)return;
+    if(ctx.game.follow&&!ctx.scenic)container.dispatchEvent(new Event('detachcolumn'));
     const p=ctx.delta(dx,dy);view.x-=p.x;view.z-=p.z;motion=null;project();request();
   }
   function zoom(factor,x=ctx.size().w*.5,y=ctx.size().h*.5){
-    if(stopped)return;
     const {w,h}=ctx.size();
     if(y<h*.24&&ctx.pitch<.36){x=w*.5;y=h*.5}
     const a=ctx.unproject(x,y);
     motion=null;view.width*=factor;
-    if(layer!=='flat'&&factor>1)view.elevation=Math.max(view.elevation,Math.min(1.03,.22+Math.log(1+view.width)*.123));
+    if(factor>1)view.elevation=Math.max(view.elevation,Math.min(1.03,.22+Math.log(1+view.width)*.123));
     ctx.compose();
     const b=ctx.unproject(x,y);view.x+=a.x-b.x;view.z+=a.z-b.z;
     project();request();
   }
   let dirty=true;
-  function play(report,progress,done){
-    if(journey||!ready||!active||document.hidden||reduced.matches)return false;
-    const action=HanMarch.begin(ctx,report);
-    if(!action)return false;
-    journey={action,done,progress,start:null};
-    motion=null;moves.clear();stopped=true;
-    request();return true;
-  }
-  function skip(){
-    if(!journey)return;
-    const {action,done}=journey;
-    journey=null;action.close();stopped=false;done();request();
-  }
   function request(){dirty=true;if(!raf&&active&&ready)raf=requestAnimationFrame(frame)}
   function frame(now){
     raf=0;if(document.hidden||!ready||!active)return;
     const dt=Math.min(75,now-lastTick);lastTick=now;
-    if(journey){
-      const {action,progress}=journey;
-      journey.start??=now;
-      const t=(now-journey.start)/action.duration;
-      if(t>=1||reduced.matches)skip();else progress(action.update(t));
-    }
     if(motion){
       const t=clamp((now-motion.time)/motion.duration,0,1),u=t*t*(3-2*t);
       const {from,to,arch}=motion;
@@ -124,27 +94,38 @@ function createTerrain(container,initial){
       if(t===1)motion=null;
       project();dirty=true;
     }
-    if(moves.size&&!stopped){
+    ctx.columns.frame(now,reduced.matches);
+    if(ctx.game.follow&&!ctx.scenic&&!motion){
+      const army=ctx.game.routes.find(m=>m.mid===ctx.game.follow);
+      if(army){
+        const p=HanColumns.position(geo,ctx.game,army);
+        if(p.x!==view.x||p.z!==view.z){
+          view.x=p.x;view.z=p.z;ctx.compose();dirty=true;
+          if(view.width>1)labels();
+        }
+      }
+    }
+    if(moves.size){
       const step=dt*.00056*ctx.size().w;
       pan((+moves.has('a')-moves.has('d'))*step,(+moves.has('w')-moves.has('s'))*step);
     }
-    const delay=stopped?16:host.closest('body')?.querySelector('dialog[open]')?250:view.width>730?140:48;
+    const delay=host.closest('body')?.querySelector('dialog[open]')?250:view.width>730?140:ctx.scenic?48:15;
     if(dirty||now-lastFrame>=delay){
-      const t=reduced.matches&&!stopped?0:now*.001;
+      const t=reduced.matches?0:now*.001;
 
-      ctx.render(t);dirty=false;lastFrame=now;
+      ctx.columns.update();ctx.render(t);dirty=false;lastFrame=now;
     }
-    if(!raf&&((!reduced.matches&&view.width<280)||motion||moves.size||stopped))raf=requestAnimationFrame(frame);
+    if(!raf&&((!reduced.matches&&view.width<280)||motion||moves.size))raf=requestAnimationFrame(frame);
   }
   function resize(){
     if(!active)return;
     if(ctx.resize()){chart.panels();project();request()}
   }
   new ResizeObserver(resize).observe(container);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)skip();else request()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)request()});
   window.addEventListener('blur',()=>moves.clear());
   document.addEventListener('keydown',e=>{
-    if(!active||stopped||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
+    if(!active||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
     if('wasd'.includes(e.key.toLowerCase())&&e.key.length===1){moves.add(e.key.toLowerCase());request()}
   });
   document.addEventListener('keyup',e=>moves.delete(e.key.toLowerCase()));
@@ -153,7 +134,6 @@ function createTerrain(container,initial){
     console.warn('切换至兼容舆图',err);ready=false;active=false;container.classList.remove('is3d');
     motion=null;moves.clear();
     cancelAnimationFrame(raf);raf=0;
-    skip();
     container.dispatchEvent(new CustomEvent('mapfallback'));
     host.dispatchEvent(new Event('mapready'));
   }
@@ -187,16 +167,9 @@ function createTerrain(container,initial){
     ready=true;container.classList.add('is3d');resize();sync();
     ctx.render(0);host.dispatchEvent(new Event('mapready'));
   }).catch(unavailable);
-  return {ctx,rotate,zoom,pan,go,focus,glide,reset,resize,sync,play,skip,light,capture,update:()=>sync(),
-    set(mode){
-      if(mode==='flat')glide({yaw:0,elevation:1.565});
-      if(mode==='political'&&view.width<46)go(ctx.game.selected,'region');
-      if(mode==='terrain'&&view.elevation>1.32)glide({yaw:.71,elevation:.647});
-      sync(ctx.game,mode);
-    },
-    get projected(){return ready&&active},get active(){return active},get busy(){return stopped},
-    get moving(){return !!motion||!!moves.size},
-    get canPlay(){return ready&&active&&!reduced.matches}
+  return {ctx,request,rotate,zoom,pan,go,glide,reset,resize,sync,labels,light,capture,update:()=>sync(),
+    get projected(){return ready&&active},get active(){return active},
+    get moving(){return !!motion||!!moves.size}
   };
 }
 
