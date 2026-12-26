@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Total War field renderer. The Worker keeps the 0–100 battle; this view
  * turns that state into a metre-scale landscape, ranks and a free camera.
  * Heading 0 faces world +x. Soldier and horse meshes face local −z. */

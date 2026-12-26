@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Stream rural buildings and vegetation in kilometre cells. World-space
  * seeds preserve villages and orchards when the player changes province. */
 (function(root,T){

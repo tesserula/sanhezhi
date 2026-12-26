@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // The palette only previews/arms tools. Money moves on a map edit.
 const {chromium}=require('playwright');

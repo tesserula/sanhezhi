@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Real clicks, real campaign Worker and real WebGL projection. No save editing.
 const {chromium}=require('playwright');

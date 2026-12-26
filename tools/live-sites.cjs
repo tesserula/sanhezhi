@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Build the campaign survey once from the same seeded streets as the 3D
 // scene. No house scan or elevation search is needed when switching cities.

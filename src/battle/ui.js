@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Field battle HUD. The campaign worker owns orders and their results.
  * Keep the DOM for buttons, banners and cards stable across snapshots. */
 function liveBattleUI(options){

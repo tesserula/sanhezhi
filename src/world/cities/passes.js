@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Passes and the gallery road are scenery along the routes, not separate
  * city possessions. Position and elevation use the same projected survey
  * grid as a moving camera. All construction dimensions below are metres. */

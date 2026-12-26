@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Post chain for the field battle. The scene renders linear HDR into a
  * multisampled target whose depth resolves into a texture; a half-size
  * pass estimates ambient occlusion from that depth, and the composite

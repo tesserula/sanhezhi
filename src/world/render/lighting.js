@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Seasonal daylight and independent lighting studies for the scenic camera.
  * Shadow resolution is concentrated around the subject when the lens moves

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Low plants only resolve at inspection scale. One four-float record per
  * tuft, sorted by patch, lets the GPU cull entire valleys in a single test. */

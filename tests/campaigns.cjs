@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Unaccelerated campaign clock, real WebGL uniforms, manual and automatic saves.
 const {chromium}=require('playwright');

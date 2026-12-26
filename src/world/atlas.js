@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Cartographic overlay shared by the navigator and the WebGL recovery
  * chart. All anchors, boundaries, distances and roads use one projection. */
 (function(root){

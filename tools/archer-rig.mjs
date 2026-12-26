@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // A-pose landmarks in metres on the Ancient Warrior export. Assign on
 // the original surface, before simplification, to keep both LODs in sync.
 export function bindArcher(pos,ids,weights){

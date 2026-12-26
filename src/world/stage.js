@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Camera in Lambert coordinates. A smooth change of focal length joins a
  * low-altitude perspective with a near-orthographic province map. */

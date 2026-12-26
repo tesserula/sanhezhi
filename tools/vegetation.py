@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Classify the satellite observations into dry/wet, open/forested and
 brightness signals for procedural landscapes. This is *not* the historical
 extent of farmland. Never use the observed pixels directly as city textures.

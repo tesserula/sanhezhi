@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // A single HTML file for file: origins, including the terrain and meshes.
 const fs = require('node:fs');

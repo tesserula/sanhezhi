@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 'use strict';
 /* Optional browser checks. The game and its rule tests have no npm runtime

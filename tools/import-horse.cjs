@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Bind the untacked Meshy horse to the in-game cavalry rig. The calibration
 // below is specific to Horse Model 20261226, including its staggered feet.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Strategic controls. The campaign Worker owns all city and army records.
  * The browser only selects a seat, presents estimates and submits commands. */
 function liveRealm(helpers){

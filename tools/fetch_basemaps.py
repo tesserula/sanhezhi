@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Optional map build inputs, separate from all browser code.
 
 SDC_CACHE/raw is shared with fetch_relief.py and can be used offline.

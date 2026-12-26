@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Optional WebGL checks. Use a separate Playwright installation as in play.cjs.
 const {chromium}=require('playwright');

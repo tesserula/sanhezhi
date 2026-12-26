@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Browser smoke test for the battle HUD. Make a deployment save with the
 // simulation, then let the real game worker handle all UI commands.

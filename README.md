@@ -81,4 +81,8 @@ Saves stay in your browser. The hosted game, local server and offline file keep 
 
 Battlefield models were created with [Meshy](https://www.meshy.ai/) and adapted using the project’s [import tools](tools/README.md). See the [art notes](docs/art-direction.md) for the terrain, lighting and water.
 
-The repository has no project-wide license yet. See the individual notices for [geographic data and textures](data/NOTICE.txt), [Three.js](vendor/THREE-LICENSE.txt) and the [Ma Shan Zheng font](assets/OFL.txt).
+## License
+
+Shanhe Zhi’s original source code is licensed under the [Mozilla Public License 2.0](LICENSE). When you distribute a modified version, make the source of the covered files available to recipients under the same license.
+
+Artwork, models, textures and geographic data have separate terms. See the [asset and third-party notices](NOTICE.txt), including [geographic data and textures](data/NOTICE.txt), [Three.js](vendor/THREE-LICENSE.txt) and the [Ma Shan Zheng font](assets/OFL.txt).

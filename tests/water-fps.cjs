@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Optional real-time benchmark. Count completed game draws rather than
 // animation callbacks, and keep synchronous pixel reads out of the sample.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """High-resolution topography around mountain towns and survey stations."""
 from relief import *
 import fetch_relief as fetch

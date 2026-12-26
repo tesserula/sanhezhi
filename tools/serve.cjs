@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 'use strict';
 // Development server for the unpacked game. All published files are local.
@@ -21,7 +22,7 @@ const server=http.createServer((request,response)=>{
     file=decodeURIComponent(url.pathname.slice(1));
     if(!file||file.endsWith('/'))file+='index.html';
   }catch{response.writeHead(400);response.end();return}
-  const type=types[path.extname(file)],location=path.resolve(root,file);
+  const type=types[path.basename(file)==='LICENSE'?'.txt':path.extname(file)],location=path.resolve(root,file);
   if(!type||!location.startsWith(root+path.sep)){
     response.writeHead(404);response.end();return;
   }

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // 设计阶段的独立负载实验。只读现有战役，不接入游戏，不生成存档。
 // node docs/city-management/bench.cjs [每城路网边长，默认16] [测量天数，默认1440]

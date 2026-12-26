@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // The offline file and Pages site share the same entry point and dynamic
 // assets. Keep source paths relative to the project, even outside its cwd.
@@ -7,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const load = file => fs.readFileSync(path.join(root, file));
 const read = file => load(file).toString('utf8');
 const entry = () => read('index.html').replace(/<script id="source-entry">[\s\S]*?<\/script>/, '');
-const notices = ['assets/OFL.txt', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt'];
+const notices = ['NOTICE.txt', 'LICENSE', 'assets/OFL.txt', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt'];
 const textures = require('./textures.json');
 const images = Object.fromEntries([
   ...textures.map(name => [name, 'assets/' + name + '.webp']),

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Continuous Lambert grid in km. High and low elevation bytes are split so
  * bilinear filtering works without the optional float-filter extension. */
 (function(root,T){

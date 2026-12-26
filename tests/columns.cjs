@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Run with real time to catch stalls between two hourly snapshots.
 const {chromium}=require('playwright');

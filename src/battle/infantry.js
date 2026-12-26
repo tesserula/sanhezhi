@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Meshy infantry, in field coordinates. Share the indexed mesh and material
  * maps with the motion viewer, but keep its animation library out of battles. */
 function infantryData(buffer){

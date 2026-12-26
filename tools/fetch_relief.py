@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from pathlib import Path
 import os,threading,requests,time,numpy as np,math

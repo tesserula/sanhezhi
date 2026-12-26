@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Run with the local game server and Playwright, in an isolated campaign.
 const {chromium}=require('playwright');

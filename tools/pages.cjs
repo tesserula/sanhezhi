@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 
 // The Pages site runs directly from a project subdirectory. Keep URLs
@@ -23,7 +24,7 @@ function build(out = dist) {
     });
   }
   for (const file of files) {
-    if (!/^(?:[\w-]+\/)*[\w\u4e00-\u9fff-]+(?:\.\w+)+$/.test(file) ||
+    if ((file !== 'LICENSE' && !/^(?:[\w-]+\/)*[\w\u4e00-\u9fff-]+(?:\.\w+)+$/.test(file)) ||
         !fs.lstatSync(path.join(root, file)).isFile()) throw Error('无效的站点资源 ' + file);
   }
   if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out,'.nojekyll'))) {

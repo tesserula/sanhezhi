@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // Offline rebuild: run after import-infantry.mjs. Input is the unrigged
 // Armored Sentinel texture.glb. FBX weights and poses come from the local kit.
 // Append --archer to rig the separate unarmed Ancient Warrior model.

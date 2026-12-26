@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Hold a real response until every other pack is ready. The first camera
 // follows the commander, so even the off-camera archers must block entry.

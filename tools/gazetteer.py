@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Generate the scenario from the hand-edited historical gazetteer.
 This is separate from the rules; city indices 0 through 15 are stable."""
 from relief import *

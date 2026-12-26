@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // Offline import of Meshy's Armored Sentinel. Run from the game directory:
 // node tools/import-infantry.mjs /path/to/unzipped-folder
 // The importer alone needs three@0.160.1 and sharp@0.35.6.

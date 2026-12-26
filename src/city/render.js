@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* The campaign scenery shares the city's actual house meshes, tile,
  * plaster, loam, gravel, timber, tree and flag materials. Only the unique
  * fittings below need an extra geometry, cached once per WebGL context. */

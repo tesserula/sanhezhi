@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Exercise the real Worker and pointer handling in the served and offline game.
 const {chromium}=require('playwright');

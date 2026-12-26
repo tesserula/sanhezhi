@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Local waterways, embankments, plank walkways and small gate markets.
  * All dimensions are metres in the same local frame as the walls. */
 (function(root){

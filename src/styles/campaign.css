@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 */
 /* Campaign navigation shares the bronze frame and stone inlay of the HUD. */
 .live #atlas[aria-busy] #world{cursor:progress}
 .live #layers .r-switch{

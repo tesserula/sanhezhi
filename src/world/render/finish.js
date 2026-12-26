@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Perspective ambient occlusion and the final atmospheric colour pass.
  * Pair opposite rays so a flat hillside does not shadow itself. */

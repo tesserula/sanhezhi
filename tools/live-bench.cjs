@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Exercise the shipping Worker rules one day per snapshot, including the
 // real autosave encoder. No browser, rendering or storage I/O in this timing.

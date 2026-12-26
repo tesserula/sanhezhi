@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Small, batched construction primitives for the landscape. Quads that
  * belong to the same wall, grove or city share one draw call. */

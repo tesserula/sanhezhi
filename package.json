@@ -2,6 +2,7 @@
   "name": "shanhe-zhi",
   "private": true,
   "version": "3.0.0",
+  "license": "MPL-2.0",
   "description": "A browser-based 3D strategy game set in Three Kingdoms China. Build cities street by street and command armies in real-time battles.",
   "scripts": {
     "start": "node tools/serve.cjs",

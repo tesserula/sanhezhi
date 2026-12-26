@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Terrain and city water share a wind simulation. One map unit is a km,
  * positions and wavelengths inside the solver are expressed in metres. */
 (function(root,T){

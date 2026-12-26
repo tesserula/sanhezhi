@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Run against either the development server or the bundled file. All saves
 // used for date and stock edge cases live only in the test browser context.

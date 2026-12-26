@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* A single skinned coat per distance tier. The bridle and the saddle stay
  * in the existing troop batch, driven by the same cavalry pose palette. */
 function battleHorseMesh(T,buffer){

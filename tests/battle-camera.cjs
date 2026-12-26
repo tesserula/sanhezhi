@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Exercise the real renderer, pointer capture and drill. Instrument only
 // the test page so we can distinguish a camera gesture from a sent order.

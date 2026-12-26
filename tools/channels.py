@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Fit generalized tributaries to the DEM valley floors, in kilometres."""
 import numpy as np
 from scipy import ndimage as nd

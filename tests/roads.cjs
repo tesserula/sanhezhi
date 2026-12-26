@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Use the game's actual camera, pointer handlers and Worker. Each scenario
 // starts in its own browser context. No campaign or storage writes via JS.

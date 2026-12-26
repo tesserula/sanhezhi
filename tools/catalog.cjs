@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 'use strict';
 // Produce the illustrated gazetteer with the same camera anchors, labels,

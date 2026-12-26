@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* One survey for the UI, simulation and renderer. Coordinates are in metres
  * along the active walls. Serialised into the simulation worker for file://. */
 function chengduWorks(site){

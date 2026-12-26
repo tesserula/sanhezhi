@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* River works. All lengths in the construction routines are metres.
  * Landing points are computed from road / river intersections. */
 (function(root,T){

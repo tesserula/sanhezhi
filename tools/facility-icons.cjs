@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Optional art build. Photograph the same batched models used in Chengdu
 // once, so opening a tool group never builds previews on the game thread.

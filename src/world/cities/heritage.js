@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Site-specific architecture, in the local coordinate system of a town.
  * Individual storeys, stairs and ornaments are interpretive. */
 (function(root){

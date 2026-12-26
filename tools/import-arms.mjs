@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // Meshy Ancient Shield, Saber and Spearhead exports. Run from the repository
 // root with the three original GLBs in that order. All outputs are local.
 import fs from 'node:fs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Shared bind coordinates for the mesh builder, contact tests and IK.
  * One palette row per body, another for its mount. The colour and shadow
  * shaders use the same transforms, regardless of the current LOD. */

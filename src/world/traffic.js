@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* The cloth is a subdivided 3D surface. One edge remains anchored to the
  * pole. Both sides read correctly as the camera circles a city. */

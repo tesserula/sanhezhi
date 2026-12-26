@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Shared strategic clock. The Worker settles each dispatch exactly once.
  * A deployed soldier retains the original city's registration. A city
  * changing hands never turns an army already on the road into an enemy. */

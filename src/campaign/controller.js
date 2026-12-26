@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Real-time campaign presentation. All mutations take place in simulation.js. */
 async function startCampaign(){
   'use strict';

@@ -67,4 +67,8 @@ npm start
 
 战场模型使用 [Meshy](https://www.meshy.ai/) 制作，经[模型导入工具](tools/README.md)处理后用于游戏。
 
-仓库尚未指定项目级许可证。第三方资源的来源与许可见[地理数据与材质](data/NOTICE.txt)、[Three.js](vendor/THREE-LICENSE.txt) 和[马善政字体](assets/OFL.txt)。另见[美术制作记录](docs/art-direction.md)。
+## 开源协议
+
+《山河志》的自研代码采用 [Mozilla Public License 2.0](LICENSE)。分发修改版时，请按同一协议向接收者提供受该协议覆盖的文件源码。
+
+美术、模型、贴图和地理数据单独授权。详见[授权范围与第三方署名](NOTICE.txt)、[地理数据与材质](data/NOTICE.txt)、[Three.js](vendor/THREE-LICENSE.txt) 和[马善政字体](assets/OFL.txt)。另见[美术制作记录](docs/art-direction.md)。

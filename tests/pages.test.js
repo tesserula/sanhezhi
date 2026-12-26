@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +24,7 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
     'src/battle/horse.js','assets/battle_horse_mesh.bin','assets/battle_horse.webp','assets/battle_horse_n.webp','assets/battle_horse_mr.webp',
     'assets/battle_arms_mesh.bin','assets/battle_arms.webp','assets/battle_arms_n.webp','assets/battle_arms_mr.webp','assets/battle_arms_far.webp',
     'assets/battle_archer.webp','assets/battle_archer_n.webp','assets/battle_archer_mr.webp',
-    'assets/OFL.txt', 'assets/battle_units.webp', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt']) {
+    'LICENSE', 'NOTICE.txt', 'assets/OFL.txt', 'assets/battle_units.webp', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt']) {
     assert.ok(files.includes(name), name);
   }
   const base = new URL('https://example.org/sanhezhi/');
@@ -34,6 +35,9 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
     assert.doesNotMatch(file, /^(?:tools\/|tests\/|serve\.js|build\.js|山河志\.html)|\.mp4$/);
   }
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(html, /SPDX-License-Identifier: MPL-2\.0/);
+  assert.match(fs.readFileSync(path.join(out, 'LICENSE'), 'utf8'), /^Mozilla Public License Version 2\.0/);
+  assert.match(fs.readFileSync(path.join(out, 'NOTICE.txt'), 'utf8'), /github\.com\/yorkiemakoto\/sanhezhi/);
   assert.doesNotMatch(html, /山河志\.html|source-entry/);
   for (const [,url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     assert.ok(files.includes(url), url);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 // Optional WebGL sweep through the same live city switcher used by the player.
 const assert=require('node:assert/strict');

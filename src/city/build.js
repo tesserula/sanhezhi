@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Campaign construction palette. Button selection never commits an edit. */
 function chengduBuildBar(root,book,helpers){
   'use strict';

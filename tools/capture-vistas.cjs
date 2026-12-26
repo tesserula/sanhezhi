@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 'use strict';
 // Optional offline art pipeline. Use the live renderer and the regular

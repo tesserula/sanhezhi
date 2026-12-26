@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Capture the actual scene below the waterline with a reflected camera.
  * Its near plane is the river surface, so submerged slopes never reflect.

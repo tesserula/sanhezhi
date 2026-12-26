@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Tactical view and soldier inspection share one perspective camera. Input
  * uses CSS pixels and real time, independently of the simulation clock. */
 function battleCamera(T,camera,focus,heightAt){

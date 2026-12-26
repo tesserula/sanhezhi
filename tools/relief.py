@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Build the physical map from open terrain and hydrography.
 Pass the work directory containing raw/ via SDC_CACHE. Input files are
 cached only there. Units for the artwork and the game are kilometres."""

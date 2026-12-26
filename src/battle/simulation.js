@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* The worker and the view use the same footprint. Positions are in metres,
  * local -z is the front. A depleted rank closes from the rear. */
 function battleRanks(u){

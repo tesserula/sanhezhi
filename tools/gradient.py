@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Pack relief lighting coefficients derived numerically from the 250 m
 DEM. The channels are not surface colour. Their weighted mean encodes the
 micro-slope under a southwest key light; differences encode valley and
