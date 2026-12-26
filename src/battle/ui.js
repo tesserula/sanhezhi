@@ -997,12 +997,16 @@ function liveBattleUI(options){
   let hudReady=null;
   function loadHUD(){
     if(hudReady)return hudReady;
-    // Read the actual CSS URLs, including embedded images on file: origins.
+    // Custom properties can retain relative url() tokens. Resolve them from
+    // their stylesheet, just as CSS does. The offline build embeds data URLs.
+    const sheet=document.querySelector('link[rel="stylesheet"][href$="/base.css"]');
     const style=getComputedStyle(document.documentElement);
     const images=['--metal','--trim','--ring','--battle-units'].map(async key=>{
       const url=style.getPropertyValue(key).match(/url\(["']?([^"')]+)["']?\)/)?.[1];
       if(!url)throw Error('缺少战场界面资源 '+key);
-      const image=new Image();image.src=url;await image.decode();
+      const image=new Image();
+      image.src=sheet?new URL(url,sheet.href).href:url;
+      await image.decode();
       return image;
     });
     hudReady=Promise.all([...images,document.fonts?.load('86px Brush')]).catch(error=>{
