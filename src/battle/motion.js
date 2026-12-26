@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* The Worker resolves opposing formations. The field resolves bodies in
  * metres, completely independent of zoom and of how instances are sorted
  * for drawing. A rider and horse share one moving capsule. */

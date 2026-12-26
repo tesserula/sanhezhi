@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* City plans inside the walls. Read-only ids are outside the address space of
  * both the 23 × 15 suburban grid and the individually surveyed vacant lots. */
 function chengduPlanning(plan,land){

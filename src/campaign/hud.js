@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Campaign resource bar. The clock and stocks are supplied by Worker snapshots. */
 function chengduHud(root,helpers){
   'use strict';

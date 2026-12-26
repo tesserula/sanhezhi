@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* The relief renderer and the campaign use the same polylines. The compressed
  * map stores projected metres. Keep that precision, even for roads far from
  * the selected town. Terrain textures and the DEM stay on the render side. */

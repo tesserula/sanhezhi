@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Ground-level fittings and movable lettered panels. Every inscription is
  * attached to the 3D facade so the roof and trees can hide it. */
 (function(root,T){

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Stable save ids, construction terms and commands. Shared by the UI and
  * the simulation Worker, including when the game is opened via file://. */
 function chengduCatalog(place){

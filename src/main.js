@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 'use strict';
 const G=Han, $=sel=>document.querySelector(sel), dlg=$('#dialog'), atlas=$('#atlas'), world=$('#world');
 const F=G.factions.slice(), fmt=n=>Number(n).toLocaleString('en-US'), sign=n=>(n>=0?'+':'')+fmt(n);
@@ -365,13 +366,16 @@ function gazetteer(){
 }
 function sources(){
   const ref=(url,n)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${n}</a>`;
+  const project='https://github.com/yorkiemakoto/sanhezhi';
   modal('地理与城制依据',`<h3>地形与水系</h3><p>地图覆盖约 3,840 × 3,456 公里，采用 WGS 84 经纬度和兰伯特等角圆锥投影。远景适度夸大高程，城郭视距恢复近自然比例。全图采用 1 公里网格。城市周边细化至 250 米和 62.5 米，72 处山地及观景区域进一步细化至 31.25 米。采样间距与实测精度有别。海岸依据现代岸线，部分古河段按历史资料重绘。</p>
     <p>${ref('https://registry.opendata.aws/terrain-tiles/','Mapzen Terrain Tiles')} · ${ref('https://github.com/tilezen/joerd/blob/master/docs/attribution.md','DEM 来源')} · ${ref('https://www.naturalearthdata.com/downloads/10m-physical-vectors/','Natural Earth')} · ${ref('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/','NASA Blue Marble')}</p>
     <small>SRTM data courtesy of the U.S. Geological Survey. NASA, NGA, GMTED2010, NOAA ETOPO1. Land cover estimates from NASA Earth Observatory, May 2004.</small>
     <h3>关隘与古道</h3><p>按 J 可选 36 处山川。剑门、武关、虎牢关、阳平关、潼关、秦汉两处函谷关及褒斜栈道另有近景。点「远观地势」查看山谷。各处取古道附近地望，建筑年代、规模和细部均有推演，部分遗迹跨越多个时代。</p>
     <p>${ref('https://iidos.cn/uploadfiles/2022/11/20221124155246422.pdf#page=9','汉函谷关坐标')} · ${ref('https://www.lingbao.gov.cn/16031/616500000/1265843.html','秦函谷关')} · ${ref('https://www.cssn.cn/skgz/bwyc/202211/t20221111_5563218.shtml','武关道')} · ${ref('https://lishiwenhua.snnu.edu.cn/info/2003/13841.htm','古阳平关')} · ${ref('https://www.htq.gov.cn/hzshtqzf/zjht/lswh/202104/ad1c853e723f40e68b72aa961214665e.shtml','褒斜栈道')}</p>
     <h3>历史城市</h3><p>州郡、县治和关隘共 ${G.atlas.places.length} 处。30 处重点城关有单独的城制方案，其他各城的院区也分别安排。部分城市能从考古资料确认主要格局，院落与建筑按汉代形制推演。未央宫沧池岸长参考考古勘探记录，渐台和其他池苑为推演。地图兼用古称和便于辨认的常用名。各剧本的势力、武将任地、道路、驻军、桥渡和建筑细节均为游戏设定。</p>
-    <p>${ref('https://www.lsdlyj.com.cn/EN/abstract/article/2096-6822/70654','成都')} · ${ref('https://www.cass.cn/xueshuchengguo/xscg_lsyjy/202109/t20210927_5363422.shtml','汉长安城')} · ${ref('https://www.zywhyj.cn/Uploads/PdfFile/2023-04-11/643503e53f1c0.pdf#page=2','洛阳十二门')} · ${ref('https://www.xinhuanet.com/politics/2016-03/24/c_128827877.htm','两宫复道')} · ${ref('https://www.cssn.cn/lsx/lsx_kgx/202210/t20221024_5552623.shtml','三台与戚里')} · ${ref('https://www.hbswwkg.com/2021-12/26/content_8697074.html','邺北城')} · ${ref('https://www.jianan.gov.cn/jagk/002003/20180711/21d701f7-882c-4a7a-9f56-a59b579a75dc.html','许都')} · ${ref('https://nbxc.nanjing.gov.cn/xcdt/202605/t20260528_5848078.html','建业')} · ${ref('https://dfzb.suzhou.gov.cn/dfzb/szdq/202509/594654cf1bd54131abe74ddbbd1eb684.shtml','吴城水陆门')} · ${ref('https://m.bjnews.com.cn/detail/1785282367019095.html','未央宫沧池')} · ${ref('https://www.lsdlyj.com.cn/CN/Y2020/V40/I2/52','江陵城址')}</p>`,btn('gazetteer','返回城志','plain')+confirmBtn('close','关闭'),'wide');
+    <p>${ref('https://www.lsdlyj.com.cn/EN/abstract/article/2096-6822/70654','成都')} · ${ref('https://www.cass.cn/xueshuchengguo/xscg_lsyjy/202109/t20210927_5363422.shtml','汉长安城')} · ${ref('https://www.zywhyj.cn/Uploads/PdfFile/2023-04-11/643503e53f1c0.pdf#page=2','洛阳十二门')} · ${ref('https://www.xinhuanet.com/politics/2016-03/24/c_128827877.htm','两宫复道')} · ${ref('https://www.cssn.cn/lsx/lsx_kgx/202210/t20221024_5552623.shtml','三台与戚里')} · ${ref('https://www.hbswwkg.com/2021-12/26/content_8697074.html','邺北城')} · ${ref('https://www.jianan.gov.cn/jagk/002003/20180711/21d701f7-882c-4a7a-9f56-a59b579a75dc.html','许都')} · ${ref('https://nbxc.nanjing.gov.cn/xcdt/202605/t20260528_5848078.html','建业')} · ${ref('https://dfzb.suzhou.gov.cn/dfzb/szdq/202509/594654cf1bd54131abe74ddbbd1eb684.shtml','吴城水陆门')} · ${ref('https://m.bjnews.com.cn/detail/1785282367019095.html','未央宫沧池')} · ${ref('https://www.lsdlyj.com.cn/CN/Y2020/V40/I2/52','江陵城址')}</p>
+    <h3>开源与署名</h3><p>《山河志》的自研代码采用 MPL-2.0，模型与美术素材单独授权。</p>
+    <p>${ref(project,'游戏源码')} · ${ref(project+'/blob/main/LICENSE','MPL-2.0 全文')} · ${ref(project+'/blob/main/NOTICE.txt','资源与第三方署名')}</p>`,btn('gazetteer','返回城志','plain')+confirmBtn('close','关闭'),'wide');
 }
 
 atlas.addEventListener('contextmenu',e=>e.preventDefault());

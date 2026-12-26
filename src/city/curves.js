@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* A road order is a line, a quadratic arc, or a cubic connection. Store the
  * control points, never the screen coordinates or the sampled mesh. Shared
  * by the planning overlay, road graph, district survey and Worker. */

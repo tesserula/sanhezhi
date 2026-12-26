@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Landscape for the field battle: layered ground, blade grass that follows
  * the camera, procedural pines, broadleaf trees and shrubs, chiselled
  * boulders, ridged mountains and the river. World metres, y up. A baked

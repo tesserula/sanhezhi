@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Real-time field armies. Positions are sampled from the same gate-to-gate
  * polylines as the road renderer. Distances on the map are in kilometres.
  * Each column instantiates one model per representative, not per soldier. */

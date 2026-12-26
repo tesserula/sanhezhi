@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Browser side of road construction. Only the pointer ghost, projections
  * and the current terrain samples live here. The Worker replays the same
  * geometric checks before touching any account or starting a project. */

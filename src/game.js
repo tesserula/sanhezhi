@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* 山河志 · 三国 — Shared starting positions for the atlas and simulation Worker. */
 (function (root) {
   'use strict';

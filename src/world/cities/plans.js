@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Urban survey. All local plan coordinates are metres about the historical
  * centroid. Each keyed plan encodes known relationships, not an assertion

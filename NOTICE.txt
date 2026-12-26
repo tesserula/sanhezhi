@@ -1,0 +1,30 @@
+Shanhe Zhi (山河志) — Source code and asset notices
+==================================================
+
+The original program code marked with SPDX-License-Identifier: MPL-2.0
+is licensed under the Mozilla Public License, version 2.0. This includes
+the game client, simulation, tests and build tools. See LICENSE for the
+full text. The source and its revision history are available at
+https://github.com/yorkiemakoto/sanhezhi
+
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+Separate materials
+------------------
+
+The code license does not grant rights to the artwork, models, textures,
+geographic datasets, fonts, screenshots, videos or branding packaged with
+the game. These materials retain their own terms. Bundling them in the
+offline HTML file does not change those terms.
+
+* Three.js is distributed under the MIT License. See vendor/THREE-LICENSE.txt.
+* The Ma Shan Zheng font subset is distributed under the SIL Open Font
+  License 1.1. See assets/OFL.txt.
+* Geographic data sources, sky maps and surface textures are credited
+  in data/NOTICE.txt.
+* Battlefield models were created with Meshy (https://www.meshy.ai/) and
+  adapted for the game. See tools/README.md in the source repository for
+  the model import process. The project grants no additional license to
+  those models under the MPL.

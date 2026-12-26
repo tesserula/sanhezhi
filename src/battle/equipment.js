@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Formed metal, leather and brocade. Build into the troop vertex buffer
  * so the fittings share the pose, shadow and draw call of their bearer. */
 function battleEquipment(T,K,U){

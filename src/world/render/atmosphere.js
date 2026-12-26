@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Analytic atmosphere, distant vapour and individually seeded courtyard smoke. */
 (function(root,T){
   'use strict';

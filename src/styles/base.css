@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 */
 @font-face{font-family:Brush;src:url(../../assets/brush.woff2) format("woff2");font-display:swap}
 :root{
   --gold:#e1c386;--light:#fff1ce;--muted:#b5b3a2;--line:#91805b;--shade:#101b1b;

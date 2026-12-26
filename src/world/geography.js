@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Lambert conformal conic grid. One map unit is one kilometre.
  * Origin is the north-west corner. Input points are WGS 84. */
 (function(root){

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 */
 /* The battle overlays the campaign. Only interactive elements intercept the field. */
 #battlefield[hidden],#battlefield [hidden],#battlefield.battle-clean>:not(.battle-canvas){display:none}
 #battlefield{

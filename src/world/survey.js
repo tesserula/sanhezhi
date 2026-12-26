@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Viewpoints are in city coordinates. Latitude, longitude and height come
  * from the shared projected terrain rather than screen-space approximations. */
 (function(root){

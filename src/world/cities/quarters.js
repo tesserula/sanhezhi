@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Everyday architecture. Dimensions are metres. The parcels belong to
  * the same street plan used by the survey panel and the game camera. */
 (function(root){

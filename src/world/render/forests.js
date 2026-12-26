@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Groves use true branch layers at different heights and orientations.
  * Every plant has a fixed world position and a terrain contact shadow. */

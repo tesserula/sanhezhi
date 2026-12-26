@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Individual scenario sketches for secondary seats. Numbers use a
  * north-up 3x3 compass, 1 at NW and 9 at SE. The first parcel is always
  * the public hall. Trailing directions add a secondary gate on that side.

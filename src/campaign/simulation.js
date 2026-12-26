@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* One clock for the realm. Offscreen districts use cached capacities and
  * stock flows. Road tracing, traffic, building geometry and hover forecasts
  * are reserved for the one district currently being inspected. */

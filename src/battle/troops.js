@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Han soldiers and horses for the field battle. Meshes face local −z with
  * the right hand at +x and feet on y = 0, the frame yawFromHeading in
  * battlefield.js expects. The same palette drives the near and far meshes,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* Mesh kit shared by the battle troops and landscape. Parts keep their own
  * normals, UVs are remapped into an atlas rectangle, and extra per-vertex
  * floats (limb id, tint mask) ride along so one draw call holds a soldier. */

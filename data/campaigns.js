@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /* 剧本共用同一张舆图。地名、起兵月份、控制范围、在野将领的归属均为沙盘设定。
  * 武将 ID 写入存档。原有 20 人在 game.js，新增人物只在表末追加。 */
 function campaignRecords(places,officers){

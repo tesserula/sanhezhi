@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 
 /* Architecture dimensions are local to a building. Positive Z faces out
  * from a gate. Roof courses, eaves and ridges follow the same curved profile. */
