@@ -37,7 +37,7 @@ function battleRig(T){
   const point=(p,origin,r,at)=>v().subVectors(p,origin).applyQuaternion(r).add(at);
   const slots=24,width=slots*3*4,height=576;
   // 6 infantry groups of 280 and two mounted groups of 108 pairs at most.
-  const data=new Float32Array(width*height*4);
+  let data=new Float32Array(width*height*4);
   const texture=new T.DataTexture(data,width,height,T.RGBAFormat,T.FloatType);
   // Copy the final live pose once. Fallen soldiers no longer occupy
   // an active row and never read the pose of their replacement.
@@ -177,6 +177,71 @@ function battleRig(T){
       const roll=-lift*w*(.21+.56*run)*Math.sin(Math.PI*(u+.26));
       write(18+i,ankle,rot(roll,-side*.063),boot);
     }
+  }
+
+  // Close feet still sample the local ground under each boot. Small batches
+  // keep leg transforms and the subsequent shield test in the same cache.
+  const pending=[],legWidth=40;
+  let batch=null,queued=0;
+  function useKernel(kernel,onFallback=error=>console.warn('步态计算切换到 JavaScript',error)){
+    queued=0;
+    if(batch){
+      data=texture.image.data=data.slice();
+      texture.needsUpdate=true;
+      batch=null;
+    }
+    if(!kernel)return;
+    try{
+      const mem=kernel.memory.buffer;
+      const joints=new Float64Array(mem,kernel.legBind(),18);
+      for(const [i,name] of ['hipL','kneeL','ankleL','hipR','kneeR','ankleR'].entries())
+        bind.spear[name].toArray(joints,i*3);
+      const capacity=kernel.prepareLegs(legWidth,data.length);
+      if(!capacity)throw Error('骨骼和步态缓冲区不匹配');
+      const frame=new Float64Array(mem,kernel.legFrame(),capacity*legWidth);
+      const palette=new Float32Array(mem,kernel.bones(),data.length);
+      palette.set(data);
+      data=texture.image.data=palette;
+      texture.needsUpdate=true;
+      batch={kernel,frame,capacity,onFallback};
+    }catch(error){onFallback(error)}
+  }
+  function queueLegs(a,r){
+    const v=batch.frame,k=queued*legWidth;
+    pending[queued++]=a;
+    v[k]=a.row;v[k+1]=a.phase;v[k+2]=a.gait;v[k+3]=a.speed;v[k+4]=a.scale;
+    v[k+5]=a.stride;v[k+6]=a.travel;v[k+7]=a.sideStep;v[k+8]=a.melee;
+    v[k+9]=a.flinch;v[k+10]=r.cut;r.pelvis.toArray(v,k+11);
+    v[k+14]=a.x;v[k+15]=a.y;v[k+16]=a.z;v[k+17]=a.fx;v[k+18]=a.fz;
+    v[k+19]=r.planted;
+    r.anchors[0].toArray(v,k+20);r.anchors[1].toArray(v,k+23);
+  }
+  function finishLegs(time){
+    const {kernel,frame:v,onFallback}=batch;
+    try{
+      if(!kernel.solveLegs(queued))throw Error('步态缓冲区超限');
+    }catch(error){
+      // No anchor has been committed. Rebuild every queued leg, including
+      // any palette rows already written before a trap.
+      batch=null;
+      data=texture.image.data=data.slice();
+      onFallback(error);
+    }
+    for(let i=0,k=0;i<queued;i++,k+=legWidth){
+      const a=pending[i],r=a.rig;
+      pending[i]=null;
+      vi=qi=0;row=a.row;
+      if(batch){
+        r.planted=v[k+19];r.down=v[k+26];
+        if(r.down&1)r.anchors[0].fromArray(v,k+20);
+        if(r.down&2)r.anchors[1].fromArray(v,k+23);
+        r.leftBoot.fromArray(v,k+27);r.knees[0].fromArray(v,k+30);
+        r.rightBoot.fromArray(v,k+33);r.knees[1].fromArray(v,k+36);
+      }else legs(a,r,null);
+      // A low shield must clear this frame's knee before weapons are cast.
+      if(a.kind!=='archer')guard(a,r,time);
+    }
+    queued=0;
   }
 
   const hocks=[HORSE.fl,HORSE.fr,HORSE.bl,HORSE.br].map((p,i)=>{
@@ -386,6 +451,7 @@ function battleRig(T){
     a.rebound=r.held?ease(.0,.068,age)*(1-ease(.1,.353,age)):0;
     if(age>.19&&(beat<0||r.serial!==a.serial))r.held=false;
     const hit=a.flinch,horse=a.horse;
+    const deferred=!horse&&!floor&&batch;
     const attack=a.melee*a.open*(1-.48*hit);
     const wind=a.wind*attack,cut=r.cut=a.cut*attack*(1-.71*a.rebound);
     const lean=.071*w+.084*a.charge+.157*cut-.088*wind-.172*hit-.126*a.stagger-.094*a.rebound;
@@ -404,7 +470,8 @@ function battleRig(T){
       const dip=(-.04-.037*Math.sin(t*2-.48))*w;
       r.pelvis.set(.021*walk,dip-.054*a.melee-.054*cut-.052*hit-.032*a.press,-.024*w-.043*cut+.021*wind);
       write(12,O,rot(0,-.048*walk,.026*walk),r.pelvis);
-      legs(a,r,floor);
+      if(deferred)queueLegs(a,r);
+      else legs(a,r,floor);
     }
     const breath=.005*Math.sin(time*2+a.seed*TAU);
     r.root.copy(P.base).add(r.pelvis);
@@ -430,7 +497,7 @@ function battleRig(T){
     }
     r.ward+=(ward-r.ward)*(1-Math.exp(-dt*26));
     if(a.kind==='archer')archery(a,r);
-    else guard(a,r,time);
+    else if(!deferred)guard(a,r,time);
   }
 
   // Ray parameters are in [0,1] on the current segment. Test the shield
@@ -887,7 +954,9 @@ function battleRig(T){
     for(let i=0;i<bodies.length;i++){
       const a=bodies[i];a.row=next;next+=a.horse?2:1;
       support(a,time,dt,a.near?floor:null);
+      if(batch&&queued===batch.capacity)finishLegs(time);
     }
+    if(queued)finishLegs(time);
     for(let i=0;i<bodies.length;i++)propose(bodies[i],time,dt);
     if(dt)for(let i=0;i<bodies.length;i++){
       const a=bodies[i],b=a.foe;
@@ -896,7 +965,8 @@ function battleRig(T){
     for(let i=0;i<bodies.length;i++)finish(bodies[i],time,dt,onImpact);
     texture.needsUpdate=true;
   }
-  return {texture,rest,update,trace,intercept,pinned,straps,slots,capture,reset(){recorded=0}};
+  return {texture,rest,update,trace,intercept,pinned,straps,slots,capture,useKernel,
+    get backend(){return batch?'moonbit':'js'},reset(){recorded=0}};
 
 }
 if(typeof module!=='undefined')module.exports={battleAnatomy,battleRig};

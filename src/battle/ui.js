@@ -592,7 +592,10 @@ function liveBattleUI(options){
     }
   }
   function renderFrame(now){
-    const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+    // reveal() samples performance.now() mid-frame. The first animation
+    // callback after a roster change can still carry an earlier timestamp.
+    const dt=Math.max(0,Math.min(.05,(now-(last||now))/1000));
+    last=Math.max(last,now);
     if(battlefield){
       if(drag?.kind==='zoom'&&now>drag.repeatAt)battlefield.controls.zoomBy(drag.direction*dt*2.15,null,null,true);
       battlefield.sync(latest,selected,preview);
@@ -995,7 +998,15 @@ function liveBattleUI(options){
   document.addEventListener('visibilitychange',()=>{if(active&&document.hidden)cancelInput()});
   window.addEventListener('resize',()=>{if(active&&!entry){cancelInput();closeTip();resize();paint()}});
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-  let hudReady=null;
+  let hudReady=null,engineReady=null,compiled=null;
+  async function prepareEngine(){
+    const mode=new URLSearchParams(location.search).get('engine');
+    compiled=await loadBattleKernel(mode,window.HanField);
+    if(!options.drill){
+      const installed=compiled&&await options.installKernel(compiled);
+      root.dataset.formations=installed?'moonbit':'js';
+    }
+  }
   function loadHUD(){
     if(hudReady)return hudReady;
     // Custom properties can retain relative url() tokens. Resolve them from
@@ -1016,6 +1027,12 @@ function liveBattleUI(options){
     return hudReady;
   }
   function assemble(){
+    const kernel=battleKernel(compiled);
+    battlefield?.useKernel(kernel);
+    if(options.drill){
+      options.drill.useKernel(kernel);
+      root.dataset.formations=kernel?'moonbit':'js';
+    }
     resize();
     battlefield?.visible(true);
     battlefield?.sync(latest,selected,preview);
@@ -1062,6 +1079,9 @@ function liveBattleUI(options){
     async function open(){
       // Let the cover paint before creating the WebGL context or terrain.
       await frame();await frame();
+      if(!current())return;
+      progress(3,'正在准备战场模拟');
+      await (engineReady??=prepareEngine());
       if(!current())return;
       initField();
       progress(6,'正在集结两军');
@@ -1168,7 +1188,7 @@ function startFieldDrill(){
     engine.current.log=['演武不计入战役。开战后亲骑将率先冲锋。'];
     last=performance.now();ui.update(engine.current);
   }
-  const drill={pick,replay:()=>pick(leader),roster};
+  const drill={pick,replay:()=>pick(leader),roster,useKernel:kernel=>engine.useKernel(kernel)};
   const ui=liveBattleUI({drill,post(type,order){
     if(type!=='battle'||!engine.current)return;
     engine.command(order);

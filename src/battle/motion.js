@@ -2,12 +2,13 @@
 /* The Worker resolves opposing formations. The field resolves bodies in
  * metres, completely independent of zoom and of how instances are sorted
  * for drawing. A rider and horse share one moving capsule. */
-function battleMotion(){
+function battleMotion(head){
   'use strict';
+  head??=new Int32Array(256*256);
   const TAU=Math.PI*2,clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
   const smooth=(l,h,x)=>{x=clamp((x-l)/(h-l),0,1);return x*x*(3-2*x)};
   const wrap=a=>a-TAU*Math.floor(.5+a/TAU);
-  const bodies=[],head=new Int32Array(256*256);
+  const bodies=[];
   const cell=(x,z)=>((z&255)<<8)|(x&255);
   const SIZE=3.75;
   const shifts=[-257,-256,-255,-1,0,1,255,256,257];
@@ -17,7 +18,7 @@ function battleMotion(){
     return {kind,side,index,scale,seed,phase,horse,leader,
       // Planar support segment from the croup to just behind the bit.
       back:horse?-.5*scale:0,front:horse?.84*scale:0,radius:(horse?.43:.394)*scale,
-      weight:horse?.27:kind==='spear'?.82:1,slot:index,live:false,next:-1,
+      weight:horse?.27:kind==='spear'?.82:1,slot:index,live:false,next:-1,simSlot:-1,snap:false,
       x:0,z:0,y:0,h:0,fx:1,fz:0,vx:0,vz:0,px:0,pz:0,
       gx:0,gz:0,tx:0,tz:0,th:0,postX:0,postZ:0,stepX:0,stepZ:0,speed:0,gait:0,stride:0,bank:0,travel:0,
       tight:0,inward:0,tuck:0,butt:0,sideRoom:0,space:1,cover:1,charge:0,guard:0,melee:0,open:1,clear:1,shoot:0,impact:0,impactAge:10,
@@ -26,7 +27,8 @@ function battleMotion(){
       delay:0,sidearm:0,draw:0,elevation:.16,aimYaw:0,stagger:0,sideStep:0,press:0,defend:0};
   }
   function set(a,x,z,heading,u,snap){
-    if(snap||!a.live){
+    a.snap=snap||!a.live;
+    if(a.snap){
       a.x=a.gx=a.tx=x;a.z=a.gz=a.tz=z;a.h=heading;
       a.fx=Math.cos(heading);a.fz=Math.sin(heading);
       a.vx=a.vz=a.speed=a.gait=a.stride=a.stepX=a.stepZ=0;
@@ -330,7 +332,7 @@ function battleMotion(){
     a.gx=a.tx;a.gz=a.tz;
   }
   function step(dt,now,deployment){
-    if(!dt)return;
+    if(!(dt>0))return;
     if(deployment){
       constrain(4);
       return;
@@ -359,7 +361,7 @@ function battleMotion(){
       }
     }
   }
-  return {body,begin,set,step,bodies,visit,clearance:(a,b)=>pair(a,b,false)};
+  return {backend:'js',body,begin,set,step,bodies,visit,clearance:(a,b)=>pair(a,b,false)};
 
 }
 if(typeof module!=='undefined')module.exports={battleMotion};

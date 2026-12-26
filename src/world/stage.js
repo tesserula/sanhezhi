@@ -38,26 +38,27 @@
     function resize(force=false){
       const x=container.clientWidth,y=container.clientHeight;
       if(!x||!y||(!force&&x===w&&y===h))return false;
+      // At maximum zoom-out, keep the same long-side span across rotation.
+      const atLimit=w>0&&view.width===zoomWidth(Infinity);
       w=x;h=y;aspect=w/h;
+      if(atLimit)view.width=zoomWidth(Infinity);
       renderer.setPixelRatio(Math.min(devicePixelRatio||1,ctx.scenic?1.9:1.24,Math.sqrt(4700000/(w*h))));
       renderer.setSize(w,h,false);projectionDirty=true;mirror.invalidate(true);
       return true;
     }
-    function bounds(){
-      const min=Math.max(.051,Math.min(.091,aspect*.051)),max=Math.max(4140,aspect*3720);
-      view.width=clamp(view.width,min,max);
-      view.elevation=clamp(view.elevation,.128,1.569);
-      view.x=clamp(view.x,2,geo.W-2);view.z=clamp(view.z,2,geo.H-2);
+    function bounds(){return HanFraming.constrain(view,aspect,geo.outer)}
+    function zoomWidth(width){
+      const {min,max}=HanFraming.limits(view,aspect);
+      return clamp(width,min,max);
     }
     function compose(){
-      resize();bounds();
+      resize();
+      const {open,tangent}=bounds();
       const {x,z,width,yaw,elevation}=view;
       geo.configure(x,z,width);
       scale=w/width;
       const sy=Math.sin(yaw),cy=Math.cos(yaw);
       const half=width*.5,hh=half/aspect;
-      const open=(1-smooth(1.0,1.51,elevation))*(1-.47*smooth(12,440,width)-.53*smooth(410,3270,width));
-      const tangent=(.025+open*.35)*Math.min(1,1.62/aspect);
       depth=hh/tangent;
       cam.fov=Math.atan(tangent)*360/Math.PI;
       cam.aspect=aspect;
@@ -145,7 +146,7 @@
         width:Math.max(1.28,size*(twin?1.45:1.59),aspect*t.d*1.197),
         x:t.x+toward*t.si,z:t.z+toward*t.co});
       if(wide){
-        const full=Math.max(3360,aspect*1340);
+        const full=Math.min(Math.max(3360,aspect*1340),HanFraming.MAX_SPAN*Math.min(1,aspect));
         Object.assign(view,{x:1896,z:1831,yaw:0,elevation:Math.asin(clamp(full/(aspect*3325),.39,.992)),width:full});
       }
       compose();
@@ -191,7 +192,7 @@
       if(ctx.scenic&&view.width<62)finish??=root.HanFinish?.create(ctx);
       if(ctx.scenic&&finish&&view.width<62)finish.render();else {renderer.render(scene,cam);ctx.lastScene=null}
     }
-    Object.assign(ctx,{resize,compose,bounds,reset,render,project,delta,unproject,setGame,
+    Object.assign(ctx,{resize,compose,bounds,zoomWidth,reset,render,project,delta,unproject,setGame,
       size:()=>({w,h,aspect,scale}),stats:()=>({...(ctx.lastScene||renderer.info.render),...renderer.info.memory})});
     reset(game.selected);setGame(game);
     ctx.cities=HanCities.install(ctx);ctx.atmosphere=HanAtmosphere.install(ctx);ctx.grass=HanGrasses.install(ctx);

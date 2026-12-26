@@ -65,6 +65,9 @@ function createTerrain(container,initial){
     const p=ctx.delta(dx,dy);view.x-=p.x;view.z-=p.z;motion=null;project();request();
   }
   function zoom(factor,x=ctx.size().w*.5,y=ctx.size().h*.5){
+    const width=ctx.zoomWidth(view.width*factor);
+    motion=null;
+    if(width===view.width)return;
     const {w,h}=ctx.size();
     if(y<h*.24&&ctx.pitch<.36){x=w*.5;y=h*.5}
     const a=ctx.mirror.anchor?.(x,y)??ctx.unproject(x,y);
@@ -72,7 +75,7 @@ function createTerrain(container,initial){
     if(!zoomOrigin||zoomOrigin.lastWidth!==view.width||zoomOrigin.lastAngle!==view.elevation){
       zoomOrigin={width:Math.max(.8,view.width),elevation:view.elevation};
     }
-    motion=null;view.width*=factor;
+    view.width=width;
     // Keep a low camera level while inspecting the water. A single
     // trackpad tick used to lift the horizon by several degrees. Ease
     // into the map pitch from the last chosen angle. Reversing a zoom

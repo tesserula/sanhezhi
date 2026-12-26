@@ -28,7 +28,7 @@ function battleRanks(u){
   return {cap,n,rows,cols,step,pitch,span:cols*step,depth:rows*pitch,spot};
 }
 
-function battleContact(){
+function battleContact(kernel){
   'use strict';
   // Geometry is derived, not saved. Work in metres in this module.
   const shapes=new WeakMap();
@@ -134,7 +134,34 @@ function battleContact(){
     const files=Math.max(1,Math.min(battleRanks(a).span,battleRanks(b).span));
     return Math.min(1,Math.sqrt(Math.max(.12,(width+.8)/(.74*files))));
   };
-  return measure;
+  if(!kernel)return measure;
+  // Both engines consume precisely the same footprint, including a
+  // partial last row. A formation can turn between a hit and its damage
+  // calculation, so refresh the projection for each frontage query.
+  const hull=new Float64Array(kernel.memory.buffer,kernel.hull(),6+2*560*5);
+  const kind=u=>u.type==='cavalry'?3:u.type==='spear'?1:0;
+  function pack(points,offset){
+    for(let i=0;i<points.length;i++){
+      const p=points[i];
+      hull[offset++]=p.dx;hull[offset++]=p.dy;
+      hull[offset++]=p.nx;hull[offset++]=p.ny;hull[offset++]=p.len;
+    }
+    return offset;
+  }
+  function contact(a,b){
+    const A=shape(a),B=shape(b);
+    pack(B.points,pack(A.points,6));
+    kernel.measure(A.points.length,B.points.length,(b.x-a.x)*6.2,(b.y-a.y)*6.2,
+      A.radius,B.radius,A.c,A.s,B.c,B.s,kind(a),kind(b));
+    return {gap:hull[0],nx:hull[1],ny:hull[2],stop:hull[3],af:hull[4],bf:hull[5]};
+  }
+  contact.frontage=(a,b,{nx,ny})=>{
+    const A=shape(a),B=shape(b);
+    pack(B.points,pack(A.points,6));
+    return kernel.frontage(A.points.length,B.points.length,nx,ny,kind(a),kind(b),
+      (a.y*nx-a.x*ny)*6.2,(b.y*nx-b.x*ny)*6.2,Math.max(1,Math.min(battleRanks(a).span,battleRanks(b).span)));
+  };
+  return contact;
 }
 
 /* Real-time field battle aligned with a Total War command loop.
@@ -241,7 +268,13 @@ function liveBattle(world,officers,factions,finish){
     if(u.formation==='scatter')return clamp(7+Math.sqrt(n)*.12,8,16);
     return clamp(4.1+Math.sqrt(n)*.084,4.4,10);
   }
-  const measure=battleContact();
+  let kernel=null,measure=battleContact(),strike=new Float64Array(6);
+  const kindCode={spear:1,sword:2,cavalry:3,archer:4};
+  function useKernel(instance){
+    kernel=instance;
+    measure=battleContact(kernel);
+    strike=kernel?new Float64Array(kernel.memory.buffer,kernel.strike(),6):new Float64Array(6);
+  }
   const gap=(a,b)=>Math.max(0,measure(a,b).gap)/6.2;
   function zone(side){
     return side==='a'?{x0:8,x1:44,y0:12,y1:88}:{x0:56,x1:92,y0:12,y1:88};
@@ -689,11 +722,18 @@ function liveBattle(world,officers,factions,finish){
     const form=formations[v.formation]||formations.line;
     const weather=battle.weather==='细雨'?.82:1;
     const height=fieldHeight(battle.terrain,u.x,u.y)-fieldHeight(battle.terrain,v.x,v.y);
-    let damage=kinds.archer.attack*(u.count/100)*Math.max(.28,u.morale/100)*weather*heroPower(u.hero);
-    damage*=form.missile*(v.formation==='scatter'?.7:1)*(1+clamp(height,-2,3)*.04);
-    damage*=Math.max(.5,1-kinds[v.type].armor*.16);
+    let damage;
+    if(kernel){
+      damage=kernel.volley(kinds.archer.attack,u.count,u.morale,weather,heroPower(u.hero),
+        form.missile,+(v.formation==='scatter'),height,kinds[v.type].armor);
+    }else{
+      damage=kinds.archer.attack*(u.count/100)*Math.max(.28,u.morale/100)*weather*heroPower(u.hero);
+      damage*=form.missile*(v.formation==='scatter'?.7:1)*(1+clamp(height,-2,3)*.04);
+      damage*=Math.max(.5,1-kinds[v.type].armor*.16);
+      damage*=2.4;
+    }
     battle.volleys.push({from:u.id,to:v.id,x,y,at:u.loosedAt+travel,
-      damage:damage*2.4,shock:v.formation==='column'?.8:.35});
+      damage,shock:v.formation==='column'?.8:.35});
     return true;
   }
   function landArrows(){
@@ -739,32 +779,50 @@ function liveBattle(world,officers,factions,finish){
     u.cooldown=u.order==='charge'?.82:.9;
     u.swingAt=battle.elapsed;
     const kind=kinds[u.type],form=formations[u.formation]||formations.line;
-    const morale=Math.max(.25,u.morale/100),fatigue=Math.max(.45,1-u.fatigue/180);
-    const side=aspect(u,v),flank=side==='rear'?1.55:side==='flank'?1.28:1;
+    const side=aspect(u,v);
     const high=fieldHeight(battle.terrain,u.x,u.y)-fieldHeight(battle.terrain,v.x,v.y);
-    let damage=kind.attack*(u.count/100)*morale*fatigue*form.melee*form.front*flank*heroPower(u.hero);
-    damage*=Math.max(.48,1-kinds[v.type].armor*.2)*(1+clamp(high,-2.5,3.5)*.035);
-    damage*=measure.frontage(u,v,m);
-    if(empowered(u,'breach'))damage*=1.25;
-    const cav=u.type==='cavalry',brace=side==='front'&&v.formation==='line'&&v.type==='spear'&&v.pace<2;
-    const momentum=clamp(u.pace/(cav?13:6.4),0,1)*clamp(u.runup/(cav?14:5),0,1)*Math.max(0,m.af);
-    if(u.order==='charge'&&u.chargeReady&&momentum>.12){
-      const force=momentum*(brace?.2:1);
-      damage*=1+(kind.charge-1)*force;
-      v.morale=Math.max(0,v.morale-(cav?9:4)*force*(v.led?.8:1));
-      const push=force*kind.mass/kinds[v.type].mass*(cav?3.6:1.7);
+    const frontage=measure.frontage(u,v,m);
+    if(kernel){
+      kernel.melee(kindCode[u.type],kindCode[v.type],side==='rear'?2:side==='flank'?1:0,
+        +(v.formation==='line'),+(v.formation==='scatter'),kind.attack,u.count,u.morale,u.fatigue,
+        form.melee,form.front,heroPower(u.hero),kinds[v.type].armor,high,frontage,+empowered(u,'breach'),
+        +(u.order==='charge'&&u.chargeReady),u.pace,u.runup,m.af,v.pace,kind.charge,kind.mass,kinds[v.type].mass);
+    }else jsStrike(u,v,m,kind,form,side,high,frontage);
+    // Only this layer mutates the save, advances cooldowns and emits events.
+    if(strike[2]>0){
+      const [,,momentum,force,push,recoil]=strike;
+      v.morale=Math.max(0,v.morale-(u.type==='cavalry'?9:4)*force*(v.led?.8:1));
       v.kickX+=m.nx*push;v.kickY+=m.ny*push;
-      const recoil=(brace?3.2:.72)*momentum;
       u.kickX-=m.nx*recoil;u.kickY-=m.ny*recoil;
       u.impactAt=v.impactAt=battle.elapsed;u.impactPower=momentum;v.impactPower=force;
       u.chargeReady=false;
     }
     u.pace=0;u.runup=0;
+    hurt(u,v,strike[0],strike[1]);
+  }
+  function jsStrike(u,v,m,kind,form,side,high,frontage){
+    const morale=Math.max(.25,u.morale/100),fatigue=Math.max(.45,1-u.fatigue/180);
+    const flank=side==='rear'?1.55:side==='flank'?1.28:1;
+    let damage=kind.attack*(u.count/100)*morale*fatigue*form.melee*form.front*flank*heroPower(u.hero);
+    damage*=Math.max(.48,1-kinds[v.type].armor*.2)*(1+clamp(high,-2.5,3.5)*.035);
+    damage*=frontage;
+    if(empowered(u,'breach'))damage*=1.25;
+    const cav=u.type==='cavalry',brace=side==='front'&&v.formation==='line'&&v.type==='spear'&&v.pace<2;
+    const momentum=clamp(u.pace/(cav?13:6.4),0,1)*clamp(u.runup/(cav?14:5),0,1)*Math.max(0,m.af);
+    strike[2]=0;
+    if(u.order==='charge'&&u.chargeReady&&momentum>.12){
+      const force=momentum*(brace?.2:1);
+      damage*=1+(kind.charge-1)*force;
+      strike[2]=momentum;strike[3]=force;
+      strike[4]=force*kind.mass/kinds[v.type].mass*(cav?3.6:1.7);
+      strike[5]=(brace?3.2:.72)*momentum;
+    }
     if(u.type==='spear'&&v.type==='cavalry')damage*=1.62;
     if(u.type==='cavalry'&&(v.type==='archer'||v.formation==='scatter'))damage*=1.32;
     if(u.type==='sword'&&v.type==='spear'&&side!=='front')damage*=1.18;
     if(v.formation==='line'&&side==='front'&&v.type==='spear')damage*=.86;
-    hurt(u,v,damage*2.1,side==='rear'?2.4:side==='flank'?1.3:.4);
+    strike[0]=damage*2.1;
+    strike[1]=side==='rear'?2.4:side==='flank'?1.3:.4;
   }
   function broken(side){
     const units=battle.groups.filter(u=>u.side===side);
@@ -807,6 +865,6 @@ function liveBattle(world,officers,factions,finish){
     while(remaining>1e-9&&battle){const dt=Math.min(1/30,remaining);simulate(dt);remaining-=dt}
     return true;
   }
-  return {begin,restore,command,tick,tacticName:id=>appoint('a',{hero:id}).title,get current(){return battle},total};
+  return {begin,restore,command,tick,useKernel,tacticName:id=>appoint('a',{hero:id}).title,get current(){return battle},total};
 }
 if(typeof module!=='undefined')module.exports={liveBattle,battleRanks,battleContact};

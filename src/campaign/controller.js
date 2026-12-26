@@ -11,7 +11,7 @@ async function startCampaign(){
     if(old?.v===2&&s.cities[old.cityId])opening=old.cityId;
     if(old?.v===1&&!read('shanhe.chengdu.legacy'))write('shanhe.chengdu.legacy',previous);
   }catch{}
-  const source=[chengduCatalog,battleRanks,battleContact,liveBattle,liveArmies,liveCurves,liveRoads,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
+  const source=[chengduCatalog,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,liveCurves,liveRoads,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   const worker=new Worker(url);
   URL.revokeObjectURL(url);
@@ -173,7 +173,24 @@ async function startCampaign(){
   const realm=liveRealm({button,row,fill,book,getState:()=>state,post,enter:enterCity,select:selectLive,route:showRoute,reset:restart,manual});
   let mapReady;
   const campaignReady=new Promise(resolve=>{mapReady=resolve});
-  const battleUI=liveBattleUI({atlas,post,getState:()=>state,campaignReady});
+  // Install once, before the first battleReady. The Worker owns its own
+  // instance and never puts a module, buffer or handle into a save.
+  function installKernel(compiled){
+    return new Promise(resolve=>{
+      function done(ok){
+        worker.removeEventListener('message',check);
+        worker.removeEventListener('error',fail);
+        resolve(ok);
+      }
+      function check({data}){if(data.kernelReady!==undefined)done(data.kernelReady)}
+      function fail(){done(false)}
+      worker.addEventListener('message',check);
+      worker.addEventListener('error',fail);
+      try{post('battleKernel',{compiled})}
+      catch(error){console.warn('战役线程使用 JavaScript 阵型计算',error);fail()}
+    });
+  }
+  const battleUI=liveBattleUI({atlas,post,installKernel,getState:()=>state,campaignReady});
   function glimmer(el){
     if(!reduced.matches)el.animate([{filter:'brightness(1.65)'},{filter:'brightness(1)'}],{duration:480});
   }
@@ -1184,6 +1201,7 @@ async function startCampaign(){
   worker.onerror=e=>{console.error(e.message);const p=$('#loading p');if(p)p.textContent='经营线程未能启动，请刷新页面。'};
   worker.onmessage=e=>{
     const data=e.data;
+    if(data.kernelReady!==undefined)return;
     if(data.battleOnly){
       if(data.epoch!==state?.epoch)return;
       autoOK=write(key,data.save);

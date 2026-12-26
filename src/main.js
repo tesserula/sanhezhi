@@ -458,6 +458,11 @@ function visitBookmark(command){
   if(name==='天下'){
     if(sightseeing)sight();
     command('map');
+    const region=HanSurvey.regions.find(o=>o.name===detail);
+    if(terrain?.projected&&region){
+      const {x,z,width,yaw,elevation}=region;
+      terrain.glide({x,z,width,yaw,elevation},0);
+    }
     return;
   }
   if(!terrain?.projected)return;
