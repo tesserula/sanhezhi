@@ -59,10 +59,14 @@ async function startCampaign(){
   const layers=$('#layers');
   layers.setAttribute('aria-label','城邑与视野');
   function layerStrip(){
+    if(ready&&workerReady)scoreScene();
     const scope=(name,label)=>'<button data-live="'+name+'" class="'+(area===name?'active':'')+'" aria-pressed="'+(area===name)+'">'+label+'</button>';
     fill(layers,'<button class="r-switch" data-live="roster" aria-label="城邑簿 · 当前经营'+town.name+'" title="切换城邑（G）">'+
       emblem(s.cities[town.id].f)+'<b>'+town.name+'</b>'+icon('down')+'</button>'+
       scope('local',suburb)+scope('overview','城郭')+scope('map',icon('map')+'天下'));
+  }
+  function scoreScene(){
+    HanAudio.campaign(sightseeing?'scenic':area==='map'?'realm':'city');
   }
   layerStrip();
   $('#zoom').innerHTML=button('in',icon('plus'))+button('out',icon('minus'))+button('top',icon('birdview'));
@@ -1000,6 +1004,7 @@ async function startCampaign(){
     const b=e.target.closest('[data-live]');
     if(!b)return;
     e.stopPropagation();
+    HanAudio.play('piece');
     // A mouse selection must not capture the next Space shortcut. Keyboard
     // focus still activates these buttons normally with Enter or Space.
     if(e.detail&&b.matches('#speeds button, #hud [aria-controls="h-detail"]'))b.blur();
@@ -1169,6 +1174,7 @@ async function startCampaign(){
   }
   document.addEventListener('visibilitychange',visibility);
   world.addEventListener('sightchange',()=>{
+    scoreScene();
     visibility();draw.key=null;
     if(!sightseeing)draw();
   });
@@ -1197,6 +1203,7 @@ async function startCampaign(){
     };
     window.addEventListener('hashchange',bookmark);
     bookmark();
+    scoreScene();
   }
   worker.onerror=e=>{console.error(e.message);const p=$('#loading p');if(p)p.textContent='经营线程未能启动，请刷新页面。'};
   worker.onmessage=e=>{
@@ -1277,9 +1284,12 @@ async function startCampaign(){
     if(geometry?.levels)land.levels.set(geometry.levels);
     if(data.save){autoOK=write(key,data.save);delete data.save}
     const prior=state?.status;
+    // Only acknowledge a successful construction in the current town.
+    if(!fresh&&state&&data.builds?.length>state.builds.length)HanAudio.play('build');
+    if(data.deployed)HanAudio.play('drums');
     state=Object.assign(state||{},data);
     if(data.battle)battleUI.update(data.battle);
-    else if(battleUI.active){delete state.battle;battleUI.update(null)}
+    else if(battleUI.active){delete state.battle;battleUI.update(null);HanAudio.play('gong')}
     s.player=state.player;s.difficulty=state.difficulty;
     s.hour=state.hour;s.speed=state.speed;s.fraction=state.fraction;s.epoch=state.epoch;s.pulseAt=performance.now();
     if(s.scenarioId!==state.scenarioId){

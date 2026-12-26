@@ -76,6 +76,7 @@ function liveBattleUI(options){
         ${tool('home','birdview','全景','回到全景　Home')}
         ${tool('clean','eye','隐藏','隐藏界面　H　·　双击画面恢复')}
         ${tool('map','map','地图','战场小地图')}
+        ${tool('audio','sound','声音','配乐与音效')}
         ${tool('journal','book','战报','查看战报')}
         ${tool('help','help','操作','操作说明　?')}
       </div>
@@ -114,6 +115,7 @@ function liveBattleUI(options){
       <div data-battle-ui="benefit"></div>
     </section>
     <div class="battle-news" data-battle-ui="news" role="status" hidden></div>
+    <aside class="battle-pop" data-battle-ui="audio" hidden>${HanAudio.controls()}</aside>
     <aside class="battle-pop" data-battle-ui="journal" hidden>
       <h3>${icon('book')} 战报</h3><div data-battle-ui="log"></div>
     </aside>
@@ -196,7 +198,11 @@ function liveBattleUI(options){
   const confirmBox=root.querySelector('.battle-confirm'),tip=$('tip'),cards=$('units');
   const fmt=n=>Math.max(0,n||0).toLocaleString('en-US');
   const esc=s=>String(s??'').replace(/[<>&"']/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[m]));
-  const send=(command,extra={})=>post('battle',{command,...extra});
+  const send=(command,extra={})=>{
+    if(['start','charge','tactic'].includes(command))HanAudio.play('drums');
+    else if(['formation','move','hold','attack','select','speed'].includes(command))HanAudio.play('piece');
+    post('battle',{command,...extra});
+  };
   const text=(el,s)=>{if(el.textContent!==s)el.textContent=s};
   const press=(el,v)=>el.setAttribute('aria-pressed',String(v));
   const unit=id=>latest?.groups.find(u=>u.id===id);
@@ -241,9 +247,10 @@ function liveBattleUI(options){
   function showPanel(id=''){
     if(id)cancelInput();
     closeTip();panel=id===panel?'':id;
-    for(const key of ['journal','help']){
+    for(const key of ['journal','help','audio']){
       $(key).hidden=key!==panel;cmd(key).setAttribute('aria-expanded',String(key===panel));
     }
+    if(panel==='audio')HanAudio.paint();
     if(panel==='journal'){
       $('news').hidden=true;cmd('journal').classList.remove('battle-unread');
     }
@@ -921,13 +928,13 @@ function liveBattleUI(options){
   root.addEventListener('click',e=>{
     if(!latest)return;
     const button=e.target.closest('button');
-    if(!button||button.disabled)return;
+    if(!button||button.disabled||button.closest('.sound-panel'))return;
     closeTip();
     const {battleBanner:id,battleUnit:card,battleCommand:command,value}=button.dataset;
     // Pointer activations of these controls were consumed by the gesture.
     // Keep native keyboard and assistive-technology clicks working.
     if((id||command==='reorient'||command==='closer'||command==='farther')&&e.detail)return;
-    if(['journal','help','map'].includes(command)){showPanel(command);return}
+    if(['journal','help','map','audio'].includes(command)){showPanel(command);return}
     if(panel)showPanel();
     if(id){
       const u=unit(id);
@@ -963,6 +970,7 @@ function liveBattleUI(options){
     e.stopImmediatePropagation();
     if(entry)return;
     if(e.target.matches?.('select')||pending)return;
+    if(e.code!=='Escape'&&e.target.closest?.('.sound-panel'))return;
     if(e.code==='ShiftLeft'||e.code==='ShiftRight'){battlefield?.controls.key(e.code,true);return}
     if(!movement.includes(e.code)&&!shortcuts.includes(e.code))return;
     touchInput=false;
@@ -1043,6 +1051,7 @@ function liveBattleUI(options){
   }
   function reveal(){
     root.hidden=false;resize();last=0;
+    fieldAudio();
     renderFrame(performance.now());
     root.inert=false;root.removeAttribute('aria-busy');
     entry?.screen.remove();entry=null;
@@ -1050,6 +1059,7 @@ function liveBattleUI(options){
     if(!options.drill)post('battleReady',{id:latest.id});
   }
   function enter(){
+    HanAudio.battle('loading');
     const screen=entry?.screen||(options.drill&&document.getElementById('loading'))||document.createElement('div');
     const token=entry={screen};
     const current=()=>entry===token&&active;
@@ -1087,7 +1097,8 @@ function liveBattleUI(options){
       progress(6,'正在集结两军');
       // When a save opens in combat, wait for the campaign's own cover
       // to retire too. Otherwise it can appear again after the field.
-      await Promise.all([options.campaignReady,loadHUD(),battlefield?.prepare(latest,(f,label)=>progress(6+f*64,label))]);
+      await Promise.all([options.campaignReady,loadHUD(),HanAudio.prepareBattle(),
+        battlefield?.prepare(latest,(f,label)=>progress(6+f*64,label))]);
       if(!current())return;
       progress(73,'正在布置阵列');
       await frame();
@@ -1120,12 +1131,31 @@ function liveBattleUI(options){
       retry.hidden=false;retry.onclick=enter;retry.focus();
     });
   }
+  let heardUntil=0;
+  function fieldAudio(){
+    HanAudio.battle(latest.phase==='deployment'?'deployment':latest.speed?'active':'paused');
+    // The 2D renderer has no animated weapons. Use the actual simulation
+    // timestamps instead, and never replay events from before a saved game.
+    if(!battlefield){
+      if(!entry&&latest.speed&&latest.elapsed>heardUntil){
+        for(const u of latest.groups){
+          if(!u.count)continue;
+          const pan=(u.x-50)/50;
+          if(u.loosedAt>heardUntil)HanAudio.play('volley',.68,pan);
+          if(u.swingAt>heardUntil)HanAudio.play('steel',.58,pan);
+          if(u.type==='cavalry'&&u.pace>1)HanAudio.play('hooves',.57,pan);
+        }
+      }
+      heardUntil=latest.elapsed;
+    }
+  }
   function update(battle){
     if(!active&&!battle)return;
     const opening=battle&&(!active||latest?.id!==battle.id);
     latest=battle;active=!!battle;
     if(campaign&&(opening||!active))campaign.inert=active;
     if(!active){
+      HanAudio.battle(null);
       entry?.screen.remove();entry=null;
       root.hidden=true;root.removeAttribute('aria-busy');
       battlefield?.visible(false);
@@ -1144,9 +1174,10 @@ function liveBattleUI(options){
       // types and textures. Rebuild the ranks in the same turn.
       if(options.drill&&battlefield?.ready&&!entry){assemble();reveal()}
       else enter();
-    }else if(!entry)paint();
+    }else if(!entry){fieldAudio();paint()}
   }
   function drillResult(result){
+    HanAudio.battle('result');HanAudio.play('gong');
     pending={action:'end',speed:0};latest.speed=0;cleanView(false);
     text(confirmBox.querySelector('h3'),result.winner==='attacker'?'演武获胜':'演武结束');
     text(confirmBox.querySelector('p'),'我军余 '+fmt(result.attackerRemaining)+' 人，敌军余 '+fmt(result.defenderRemaining)+' 人。演武不影响战役存档。');

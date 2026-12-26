@@ -18,7 +18,7 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 Separate materials
 ------------------
 
-The code license does not grant rights to the artwork, models, textures,
+The code license does not grant rights to the artwork, audio, models, textures,
 geographic datasets, fonts, screenshots, videos or branding packaged with
 the game. These materials retain their own terms. Bundling them in the
 offline HTML file does not change those terms.
@@ -28,6 +28,9 @@ offline HTML file does not change those terms.
   License 1.1. See assets/OFL.txt.
 * Geographic data sources, sky maps and surface textures are credited
   in data/NOTICE.txt.
+* The four instrumental themes and seven sound effects in assets/audio/
+  were generated for Shanhe Zhi with OpenAI Sound, then edited and mixed
+  for in-game playback. The scene assignments are listed in docs/guide.md.
 * Battlefield models were created with Meshy (https://www.meshy.ai/) and
   adapted for the game. See tools/README.md in the source repository for
   the model import process. The project grants no additional license to

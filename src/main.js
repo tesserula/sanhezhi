@@ -18,23 +18,8 @@ const write=(key,data)=>{try{localStorage.setItem(key,data);return true}catch{re
 const s={...G.create(),factions:F},city=()=>s.cities[s.selected];
 let terrain=null,fallbackGeo=null,notifyTimer,autoOK=true;
 let zoom=1,panX=0,panY=0,drag=null,moved=false;
-const sound=read('shanhe.sound')!=='0';
-let audio;
 const profile=f=>F[f].lord+'军';
 const cn=n=>n<10?'零一二三四五六七八九'[n]:n<100?(n<20?'':cn(Math.floor(n/10)))+'十'+(n%10?cn(n%10):''):String(n);
-function chime(){
-  if(!sound)return;
-  try{
-    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
-    if(audio.state==='suspended')audio.resume();
-    const tone=audio.createOscillator(),volume=audio.createGain(),t=audio.currentTime;
-    tone.frequency.value=554;
-    volume.gain.setValueAtTime(.0001,t);
-    volume.gain.exponentialRampToValueAtTime(.048,t+.008);
-    volume.gain.exponentialRampToValueAtTime(.0001,t+.14);
-    tone.connect(volume).connect(audio.destination);tone.start(t);tone.stop(t+.16);
-  }catch{}
-}
 function toast(msg){
   const el=$('#toasts');el.textContent=msg;el.classList.add('show');
   clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>el.classList.remove('show'),2600);
@@ -383,7 +368,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  if(moved&&b.closest('#world')){moved=false;return}
  const [act,arg]=b.dataset.act.split(':'),v=Number(arg);
- chime();
+ HanAudio.play('piece');
  switch(act){
  case 'goto':dlg.close();window.liveSelect(v);break;
  case 'sight':sight();break;

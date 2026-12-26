@@ -286,8 +286,10 @@ function liveRealm(helpers){
       button('governors',art(12)+'太守任免')+button('armies',art(9)+'行军簿')+
       button('help','操作指南')+button('visit','城志与观景')+
       button('save','手动存档')+button('load','读取存档')+button('new','新开战役　·　选择年代与势力')+'</div>'+
+      HanAudio.controls()+
       '<p>'+ (autoOK?'当前战役已自动保存。':'无法写入本地存储，当前进度仅在内存中。')+'</p>',
       button('resume','返回战役','gold confirm'));
+    HanAudio.paint();
   }
   function command(cmd,arg){
     const n=Number(arg),st=getState();
