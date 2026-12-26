@@ -1,0 +1,32 @@
+山河志 · 三国 / Geographical data and acknowledgements
+The terrain grid and slope coefficients are original transformations of
+Mapzen Terrain Tiles, https://registry.opendata.aws/terrain-tiles/
+Data attribution https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+SRTM data courtesy of the U.S. Geological Survey.
+NASA and the National Geospatial-Intelligence Agency (NGA).
+Global terrain data by USGS and NGA, Global Multi-resolution Terrain Elevation Data 2010 (GMTED2010).
+Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
+Physical vectors made with Natural Earth. Free vector and raster map data
+at naturalearthdata.com (1:10m land, lakes, rivers and lake centerlines).
+https://www.naturalearthdata.com/downloads/10m-physical-vectors/
+The local vegetation indices were estimated from Blue Marble: Next Generation,
+base map, May 2004, NASA Earth Observatory, Reto Stöckli.
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/
+The map, urban reconstruction, road network, historic hydrography and
+fictional campaign are independent works without endorsement from the above sources.
+
+Sky lighting maps (CC0). https://polyhaven.com/license
+Kloofendal 48d Partly Cloudy (Pure Sky), Greg Zaal and Jarod Guest.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+Qwantani Sunset (Pure Sky), Greg Zaal and Jarod Guest.
+https://polyhaven.com/a/qwantani_sunset_puresky
+These images are used for the sky only. No terrain or buildings are
+present in the panoramas.
+
+Rock and soil colour maps and timber (CC0), by Rob Tuytel for Poly Haven.
+https://polyhaven.com/a/rock_06
+https://polyhaven.com/a/grass_path_2
+https://polyhaven.com/a/aerial_ground_rock
+https://polyhaven.com/a/rough_wood
+The game uses local WebP derivatives of these diffuse maps.
+
