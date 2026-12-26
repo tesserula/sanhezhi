@@ -2,15 +2,15 @@
 
 一款可以从天下舆图走进城门、宫苑与街市的原创单人策略游戏。默认从 219 年三月的成都开局。**九个剧本共用 229 座城关、550 条路线和一套按小时推进的时钟。** 可以在汉中扩建粮仓、调兵攻取天水，再接管天水的里坊和营屯。
 
-**[打开离线版](山河志.html)　·　[本机游戏](http://127.0.0.1:4173/)　·　[营造手册](docs/city-management/成都营造手册.md)**
+**[在线游玩](https://yorkiemakoto.github.io/sanhezhi/)　·　[天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武)　·　[城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html)　·　[营造手册](docs/city-management/成都营造手册.md)**
 
-双击 `山河志.html` 即可离线游玩。也可运行 `npm start` 后打开本机游戏。推荐启用硬件加速的新版 Chrome 或 Safari。首次进入默认暂停，按空格开始计时。
+打开在线版即可开始。推荐启用硬件加速的新版 Chrome 或 Safari。首次进入默认暂停，按空格开始计时。想在本机运行或生成离线版，见[运行与构建](#运行与构建)。
 
 ![群雄讨董的势力选择和开局版图](docs/city-management/群雄讨董.jpg)
 
 ## 实时天下战役
 
-点顶栏左侧「战役」，或从菜单进入「新开战役」，依次选年代、君主和难度。预览图上的金点为所选势力的城邑，金圈为起兵地。可直接打开[黄巾起义](山河志.html#战役/184)、[群雄讨董](山河志.html#战役/190)或[三足鼎立](山河志.html#战役/222)选局，确认前保留当前进度。
+点顶栏左侧「战役」，或从菜单进入「新开战役」，依次选年代、君主和难度。预览图上的金点为所选势力的城邑，金圈为起兵地。可直接打开[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/#战役/184)、[群雄讨董](https://yorkiemakoto.github.io/sanhezhi/#战役/190)或[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/#战役/222)选局，确认前保留当前进度。
 
 | 剧本 | 起始年月 | 独立势力 | 登场武将 |
 | --- | --- | ---: | ---: |
@@ -47,23 +47,82 @@
 - 点「武将」按姓名或任地搜索，可查看待命者。统率影响攻守、智略影响奇袭，政务达到 90 的太守在军粮充足时每旬多修 1 点城防。太守到任满十日可调任。议和由当前经营城支付 2,200 金，停战 90 日，议和后 210 日内无法向同一势力再次议和。电脑势力每月择机进攻。占领全部城关获胜，丢失最后一城战败。
 - Web Worker 负责全图时钟、收支、工程、征募、行军与战斗。未展开的城按汇总数据和到期事件推进。放大后才生成对应街坊的详细布局和人车活动，拉远后继续保留本地产业和进度。没有 WebGL 2 时可用二维兼容视图经营与调兵。
 
+### 野战与近观
+
+进入战场前，进度条会显示两军集结、阵列和光影的准备进度。资源加载失败时可以原地重试。读取交战存档时，战斗会等画面就绪后按原速度继续。
+
+战场统一使用写实画面。晴天和细雨下，盔甲、兵器和地面的光泽随天气变化。[查看刀盾兵近景](docs/screenshots/野战刀盾写实.webp)
+
+[环首刀与漆盾](https://yorkiemakoto.github.io/sanhezhi/?focus=sword&view=arms#演武) · [矛头与红缨](https://yorkiemakoto.github.io/sanhezhi/?focus=spear&view=arms#演武) · [原色红黑盾](https://yorkiemakoto.github.io/sanhezhi/?focus=sword&view=arms&arms=source#演武)
+
+这些链接在部署时对准兵器。按 `H` 隐藏操作栏，拖动旋转，滚轮缩放。开战后镜头回到士兵。盾面彩漆默认随军旗变色。普通骑兵与枪盾兵共用矛头，弓兵随身带一把较短的环首刀。
+
+[跟随弓兵演武](https://yorkiemakoto.github.io/sanhezhi/?focus=archer#演武) · [查看弓兵齐射截图](docs/screenshots/野战弓兵写实.webp)
+
+[战马侧面跟拍](https://yorkiemakoto.github.io/sanhezhi/?view=horse#演武) · [马头与马具](docs/screenshots/野战战马近景.webp) · [疾驰侧影](docs/screenshots/野战战马冲锋.webp)
+
+想直接看[武将近景](docs/screenshots/野战主将.webp)或试招，可打开[天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武)。离线版在地址末尾加 `#演武` 也可进入。[演武](docs/screenshots/野战演武.webp)默认张飞对张郃，部署时点左上角「换将」可重新布阵。点「开战」后亲骑先冲，步兵跟进，[弓兵](docs/screenshots/野战弓兵.webp)入射程后放箭。演武独立运行，不会读取或改写战役进度。
+
+友军部署或行军终点重叠时，后下令的部队会在附近留出间距。亲骑冲锋要留出助跑距离，原地重复下令不会叠加冲击。枪盾兵站稳列阵能减轻正面的骑兵撞击。斜向接敌时，先接触的几排会补步靠近，实际接战宽度影响伤亡。
+
+向敌城出征或在己方城外迎敌时进入[战前部署](docs/screenshots/野战部署.webp)。顶栏显示两军人数、士气和兵力占比，青绿代表我军，朱红代表敌军。点军旗、兵牌或按 `1` 至 `4` 选兵，按住 `Shift` 可多选。拖动已选部队调整朝向和阵宽。兵牌底边显示剩余兵力比例，悬停可查疲劳和弓兵余箭。
+
+[开战后](docs/screenshots/野战指挥.webp)点地面行军，点敌旗或右键点敌军攻击。空格暂停，再按一次恢复先前倍速。右上角可打开战报和操作说明。按 `R` 撤退或点「自动结算」时，战斗暂停等待确认，取消会恢复原速。野战期间天下时钟停走，自动存档会保留阵型、兵力与战斗时间。
+
+#### 战场镜头
+
+[天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武)开场跟随张飞，直接拖动画面就能绕着他看。按 `Home` 俯瞰战场，拖动空地平移，按住 `Shift` 拖动旋转。右侧罗盘的红针指北，拖罗盘可转镜，点一下可回正。暂停也能操作镜头。
+
+| 操作 | 鼠标、触控板与触屏 | 键盘 |
+| --- | --- | --- |
+| 平移 | 拖空地、中键拖动，或点按、拖动小地图 | `WASD` 或方向键，按住 `Shift` 加速 |
+| 旋转与俯仰 | 右键或 `Shift` 拖动，触控板横滑。触屏双指旋转、上下滑动 | `Q` / `E` 转向，`Page Up` / `Page Down` 调俯仰 |
+| 缩放 | 滚轮对准地面缩放，双指捏合，或点按、长按右侧加减号 | `+` / `−` |
+| 聚焦与全景 | 点右侧准星看选中部队，点右上角全景看两军 | `F` 聚焦所有选中部队，`Home` 返回全景 |
+| 框选 | 点「框选」后拖框，或按住 `Ctrl` / `⌘` 拖框 | `B` 开启框选，`Esc` 取消 |
+
+点地面下令，拖空地移动镜头。只有从已选部队拖出阵线才会改变队形。进入自由镜头后，贴近地面至军旗标签隐去时，普通拖动只移动镜头。拉远或按 `F` 可继续指挥。
+
+选一支部队按 `C` 跟随[前排士兵](docs/screenshots/野战近观.webp)，再按一次回原视角。在[近观界面](docs/screenshots/野战近观界面.webp)点兵牌或按 `1` 至 `4` 换队，按 `[` 或 `]` 轮换士兵。拖动查看[侧脸与盔甲](docs/screenshots/野战侧颜.webp)，滚轮围绕当前人物缩放。接敌时镜头自动拉开，手动转镜或缩放后保留构图，点罗盘可恢复自动跟拍。
+
+点「自由」、按 `WASD` 或中键拖动可从当前机位解除跟拍。按 `H` 隐藏或恢复界面，双击画面也能恢复。将速度调到 0.5 倍，按空格暂停，可转镜检查盾上留箭、兵器格挡和马蹄落点。
+
+#### 主将与战法
+
+战役中，出征时的太守率领攻方，守城太守率领守方，空缺时由校尉代理。双方主将各占一个轻骑兵前排位置，兵额不变。按 `G` 看我方主将，`Shift + G` 看敌方，也可以点上方两面军旗。再按一次退出近观。
+
+选第 4 支部队移动主将。小地图上的金圈表示号令范围，范围内的友军受到攻击时士气损失减少 20%。主将带队绕后时，留在原地的步兵可能离开金圈。亲骑溃退或覆没会中断号令，战役里的武将不会因此永久阵亡。
+
+[接战](docs/screenshots/野战交锋.webp)时点战法或按 `V`。统率影响号令距离，智略影响冷却时间。敌将同样会根据战况发动战法。
+
+| 演武示例 | 战法 | 对号令范围内友军的效果 |
+| --- | --- | --- |
+| 张飞 | 破阵 | 8 秒内近战伤害提高 25% |
+| 诸葛亮 | 铁壁 | 8 秒内受到的伤害降低 25% |
+| 马岱 | 整军 | 立即恢复 12 点士气并降低 18 点疲劳 |
+
 ### 进度与入口
 
-游戏直接进入实时战役，自动恢复上次进度。新开战役会替换自动进度，保留手动存档。旧版全图存档沿用 215 年原版图与原太守，缺失的小时默认为 08:00。旧版成都经营进度首次读取时会备份并转入全图，原 `#live`、`#经营` 入口仍可用。离线版和本机服务的浏览器存储相互独立，换浏览器、移动文件或清除网站数据可能使存档不可用。
+游戏直接进入实时战役，自动恢复上次进度。新开战役会替换自动进度，保留手动存档。旧版全图存档沿用 215 年原版图与原太守，缺失的小时默认为 08:00。旧版成都经营进度首次读取时会备份并转入全图，原 `#live`、`#经营` 入口仍可用。在线版、离线版和本机服务的浏览器存储相互独立，换浏览器、移动文件或清除网站数据可能使存档不可用。
 
 旧档没有逐城记录已抵达的外派军籍。迁移时保留在途军籍，按己方各城驻军增量补录已抵达的军籍，优先成都邻城。无法推断驻地的部分解除外派登记，详情可查「纪事」。迁移不会新增兵力或改变人口。
 
-[城邑图录](docs/城邑图录.html) 自带 229 张城关和 36 张山川缩略图，点击可进入实景。离线使用时请保留图录与游戏文件的相对路径。另见[一分钟三维实机](docs/山河志-三维实机.mp4)和[城邑经营设计稿](docs/city-management/README.md)。
+[城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) 自带 229 张城关和 36 张山川缩略图，点击可进入实景。离线使用时请保留图录与游戏文件的相对路径。另见[一分钟三维实机](docs/山河志-三维实机.mp4)和[城邑经营设计稿](docs/city-management/README.md)。
 
 ## 建议先看这几处
 
+按 `J` 打开「山川巡游」，在「江河湖海」选一个机位。点击地名两侧的箭头可以轮看八处水景，也可以切换时辰，或按 `P` 导出无界面截图。打开[同机位水景对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html)，拖动分界线查看各处变化。
+
 | 入口 | 观察重点 |
 | --- | --- |
-| [天下舆图](山河志.html#天下) | 看青藏高原东缘、秦岭、四川盆地、江汉平原和东部海岸的相对位置 |
-| [巫峡晨曦](山河志.html#巫峡/晨曦)　[褒斜道](山河志.html#褒斜道) | 沿峡谷转动镜头，看河谷起伏、两岸石壁和贴崖栈道 |
-| [长安城志](山河志.html#长安/城志)　[安门](山河志.html#长安/安门)　[沧池与渐台](山河志.html#长安/沧池与渐台/夕照) | 先认清四宫位置，再看门道、未央宫池岸和水中台榭 |
-| [成都西市](山河志.html#成都/西市)　[吴郡水巷](山河志.html#吴郡/水巷) | 比较蜀中双城与江南水城，近看摊铺、行人、桥市与舟船 |
-| [洛阳复道](山河志.html#洛阳/南北宫复道)　[邺城铜雀台](山河志.html#邺城/铜雀台) | 比较两宫之间的复道与西北高台群 |
+| [天下舆图](https://yorkiemakoto.github.io/sanhezhi/#天下) | 看青藏高原东缘、秦岭、四川盆地、江汉平原和东部海岸的相对位置 |
+| [黄海潮滩](https://yorkiemakoto.github.io/sanhezhi/#黄海潮滩)　[太湖归帆](https://yorkiemakoto.github.io/sanhezhi/#太湖归帆)　[长江入海](https://yorkiemakoto.github.io/sanhezhi/#长江入海) | 看浪花越过礁石、帆船划开云影，以及江水携带泥沙穿过沙洲 |
+| [黄河峡谷](https://yorkiemakoto.github.io/sanhezhi/#黄河峡谷)　[成都舟渡](https://yorkiemakoto.github.io/sanhezhi/#成都舟渡)　[长白天池](https://yorkiemakoto.github.io/sanhezhi/#长白天池) | 比较黄河、城郊河道和高山湖泊的水色与倒影 |
+| [长安宫池](https://yorkiemakoto.github.io/sanhezhi/#长安宫池)　[赤壁夕照](https://yorkiemakoto.github.io/sanhezhi/#赤壁夕照) | 切换夕照和月夜，看水中灯影与江面反光 |
+| [巫峡晨曦](https://yorkiemakoto.github.io/sanhezhi/#巫峡/晨曦)　[褒斜道](https://yorkiemakoto.github.io/sanhezhi/#褒斜道) | 沿峡谷转动镜头，看河谷起伏、两岸石壁和贴崖栈道 |
+| [长安城志](https://yorkiemakoto.github.io/sanhezhi/#长安/城志)　[安门](https://yorkiemakoto.github.io/sanhezhi/#长安/安门)　[沧池与渐台](https://yorkiemakoto.github.io/sanhezhi/#长安/沧池与渐台/夕照) | 先认清四宫位置，再看门道、未央宫池岸和水中台榭 |
+| [成都西市](https://yorkiemakoto.github.io/sanhezhi/#成都/西市)　[吴郡水巷](https://yorkiemakoto.github.io/sanhezhi/#吴郡/水巷) | 比较蜀中双城与江南水城，近看摊铺、行人、桥市与舟船 |
+| [洛阳复道](https://yorkiemakoto.github.io/sanhezhi/#洛阳/南北宫复道)　[邺城铜雀台](https://yorkiemakoto.github.io/sanhezhi/#邺城/铜雀台) | 比较两宫之间的复道与西北高台群 |
 
 ![天下舆图](docs/screenshots/天下山河.png)
 
@@ -89,37 +148,39 @@
 
 ## 运行与构建
 
-使用 Node.js 20 或以上版本。在项目目录中执行以下命令，无需安装运行时依赖。
+使用 Node.js 20 或以上版本。游戏、构建工具和单元测试所需的依赖都随仓库提供。
 
-```sh
-npm test
-npm run build
-npm start
-```
+| 命令 | 用途 |
+| --- | --- |
+| `npm start` | 在 [127.0.0.1:4173](http://127.0.0.1:4173/) 启动开发服务，改动源码后刷新即可 |
+| `npm test` | 运行战役、城建、地图、战场和站点构建测试 |
+| `npm run build` | 在仓库根目录生成离线单文件 `山河志.html`，双击即可游玩 |
+| `npm run build:pages` | 生成静态站点 `dist/`，启动开发服务后可[预览发布版](http://127.0.0.1:4173/dist/) |
 
-- 本机服务仅监听 [127.0.0.1:4173](http://127.0.0.1:4173/)。修改源码后刷新页面，更新离线单文件需再执行 `npm run build`。直接打开 `index.html` 会转到已打包的离线版。
-- `live-sim.js`、`live-armies.js`、`live-works.js` 在 Worker 中负责实时推演与营造。`live-city.js` 和 `live-realm.js` 连接城内经营与全图调度。`game.js` 提供初始城池、武将和势力数据，`ui.js` 负责启动游戏、地图交互和观景。`scene/geography.js` 负责地理数据，`scene/plans.js` 与 `scene/districts.js` 定义城图，`terrain.js` 和 `scene/` 其他模块绘制三维场景。
-- `npm test` 涵盖战役模拟、投影、道路、河流、地形缓存、城制和观景点。重建地形、录制实机、生成图录和浏览器验证见[开发工具说明](tools/README.md)。
+两种构建产物均由 Git 忽略。初次克隆后，直接打开本机的 `index.html` 会跳转到离线文件，请先执行 `npm run build`。使用 `npm start` 无需构建。
+
+### 目录结构
+
+| 位置 | 职责 |
+| --- | --- |
+| [index.html](index.html)、[src/main.js](src/main.js)、[src/game.js](src/game.js) | 页面与脚本加载顺序、游戏入口、初始城池与人物数据 |
+| [src/campaign/](src/campaign/) | 战役控制器、Worker 模拟、军队调度、顶栏和天下界面 |
+| [src/city/](src/city/) | 城内规划、营造目录、道路和建造交互 |
+| [src/world/](src/world/) | 地理投影与大地图镜头，`cities/` 负责城郭建筑，`render/` 负责地形、水面和光照 |
+| [src/battle/](src/battle/) | 战斗结算、战场界面、相机、兵种、骨骼与动作 |
+| [src/styles/](src/styles/) | 基础样式、战役和战场样式 |
+| [assets/](assets/)、[data/](data/)、[vendor/](vendor/) | 游戏美术资源、地形与剧本数据、第三方库及署名 |
+| [tools/](tools/README.md)、[tests/](tests/)、[docs/](docs/) | 构建与素材制作、自动化测试、图录与设计记录 |
+
+战役和战斗规则同时供浏览器 Worker 与 Node.js 测试使用。战场按部队结算伤亡，镜头与渲染帧率不参与伤害计算。新增脚本和样式时在 `index.html` 中登记，动态加载的贴图和模型见 [tools/site.cjs](tools/site.cjs) 与 [tools/textures.json](tools/textures.json)。
 
 ## GitHub Pages
 
-使用 Node.js 20 及以上版本和 Git 即可。推送到 `main` 不会自动发布。**私有仓库的 Pages 站点通常仍可公开访问**，并且需要支持私有仓库 Pages 的 GitHub 方案。详情见 [GitHub 发布源与可见性说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+[在线版](https://yorkiemakoto.github.io/sanhezhi/) 由 `gh-pages` 分支根目录发布。推送 `main` 不会自动更新站点。
 
-### 只在本地预览
-
-```sh
-npm run build:pages
-python3 -m http.server 4188 --bind 127.0.0.1 --directory dist
-```
-
-在浏览器打开 [本机预览](http://127.0.0.1:4188/)。`dist/` 包含游戏、城邑图录和许可文件。每次构建都会重新生成此目录。站点使用相对路径，支持 `/sanhezhi/` 等项目子目录。离线单文件仍由 `npm run build` 独立生成。
-
-### 确定要上线时
-
-1. 确认 `git remote get-url origin` 指向目标仓库，工作区中的游戏与图录均为待发布版本。若修改了城图或观景点，先按[开发工具说明](tools/README.md)更新图录。
-2. 运行 `npm run deploy`。命令先执行测试，再从当前工作区构建站点并推送到 `origin/gh-pages`。该分支专用于站点产物。发布不会切换工作分支、修改暂存区或更改 GitHub 设置。
-3. 首次发布时在仓库 **Settings → Pages → Build and deployment** 选择 **Deploy from a branch**，指定 **gh-pages** 和 **/ (root)** 后保存。构建完成后，从 Pages 设置页的 **Visit site** 打开站点。图录位于站点下的 `docs/城邑图录.html`。
-4. 此后每次手动运行 `npm run deploy` 更新站点。内容相同时跳过推送。已开启 Pages 的仓库在发布分支更新后会重新部署。
+1. 在本机运行 `npm run build:pages`，预览 `dist/` 中的游戏与图录。
+2. 确认 `origin` 和当前工作区内容后运行 `npm run deploy`。命令先运行测试，再把站点文件推送到 `origin/gh-pages`。内容未变化时跳过推送，整个过程不会切换源码分支。
+3. 首次部署自己的仓库时，在 **Settings → Pages** 选择 **Deploy from a branch**，指定 **gh-pages** 和 **/ (root)**。静态资源使用相对路径，可从项目子目录加载。
 
 ## 美术与署名
 

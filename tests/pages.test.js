@@ -11,11 +11,23 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
   t.after(() => fs.rmSync(tmp, {recursive:true, force:true}));
   const out = path.join(tmp, 'sanhezhi');
   const files = build(out);
-  for (const name of ['.nojekyll', 'data/terrain.bin', 'data/detail.bin', 'docs/城邑图录.html',
-    'assets/OFL.txt', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt']) {
+  for (const name of ['.nojekyll', 'data/terrain.bin', 'data/detail.bin', 'docs/城邑图录.html', 'docs/江河湖海对照.html',
+    'src/main.js', 'src/game.js', 'src/campaign/simulation.js', 'src/city/roads.js', 'src/world/geography.js',
+    'src/styles/base.css', 'src/styles/campaign.css', 'src/styles/battle.css',
+    'src/battle/camera.js', 'src/battle/motion.js', 'src/battle/rig.js', 'src/battle/equipment.js', 'assets/battle_faces.webp', 'assets/battle_gear.webp',
+    'src/battle/infantry.js','assets/battle_sentinel_mid_mesh.bin','assets/battle_sentinel_far_mesh.bin',
+    'assets/battle_archer_far_mesh.bin',
+    'assets/battle_sentinel_mesh.bin','assets/battle_sentinel.webp',
+    'assets/battle_sentinel_n.webp','assets/battle_sentinel_mr.webp',
+    'assets/battle_archer_mesh.bin','assets/battle_archer_mid_mesh.bin',
+    'src/battle/horse.js','assets/battle_horse_mesh.bin','assets/battle_horse.webp','assets/battle_horse_n.webp','assets/battle_horse_mr.webp',
+    'assets/battle_arms_mesh.bin','assets/battle_arms.webp','assets/battle_arms_n.webp','assets/battle_arms_mr.webp','assets/battle_arms_far.webp',
+    'assets/battle_archer.webp','assets/battle_archer_n.webp','assets/battle_archer_mr.webp',
+    'assets/OFL.txt', 'assets/battle_units.webp', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt']) {
     assert.ok(files.includes(name), name);
   }
   const base = new URL('https://example.org/sanhezhi/');
+  assert.ok(!files.some(file=>file.includes('battle_infantry')||file.includes('infantry-motions')||file.startsWith('raw/')||/\.(?:zip|fbx)$/.test(file)));
   for (const file of files) {
     assert.ok(new URL(file, base).href.startsWith(base.href), file);
     assert.ok(fs.statSync(path.join(out, file)).isFile(), file);
@@ -25,6 +37,14 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
   assert.doesNotMatch(html, /山河志\.html|source-entry/);
   for (const [,url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     assert.ok(files.includes(url), url);
+    if(!url.endsWith('.css'))continue;
+    const css=fs.readFileSync(path.join(out,url),'utf8');
+    for(const [,src] of css.matchAll(/url\(['"]?([^)'"]+)['"]?\)/g)){
+      if(src.startsWith('data:')||src.startsWith('#'))continue;
+      const asset=new URL(src,new URL(url,base));
+      assert.ok(asset.href.startsWith(base.href),asset.href);
+      assert.ok(files.includes(asset.href.slice(base.href.length)),asset.href);
+    }
   }
   fs.writeFileSync(path.join(out, 'old.txt'), 'previous build');
   assert.deepEqual(build(out), files);

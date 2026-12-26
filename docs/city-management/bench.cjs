@@ -4,9 +4,9 @@
 const assert = require('node:assert/strict');
 const { performance } = require('node:perf_hooks');
 const os = require('node:os');
-const game = require('../../game.js');
-const world = require('../../scene/geography.js').create();
-const plans = world.towns.map(require('../../scene/plans.js').plan);
+const game = require('../../src/game.js');
+const world = require('../../src/world/geography.js').create();
+const plans = world.towns.map(require('../../src/world/cities/plans.js').plan);
 const start = game.create(0, 42);
 const side = Number(process.argv[2] ?? 16);
 const days = Number(process.argv[3] ?? 1440);

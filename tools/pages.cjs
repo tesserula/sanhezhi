@@ -6,20 +6,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {execFileSync} = require('node:child_process');
-const textures = require('./textures.json');
-const root = path.resolve(__dirname, '..');
+const {root, entry, notices, images, meshes, stylesheet} = require('./site.cjs');
 const dist = path.join(root, 'dist');
 
 function build(out = dist) {
-  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-  const html = read('index.html').replace(/<script id="source-entry">[\s\S]*?<\/script>/, '');
+  const html = entry();
   const files = new Set([
-    'assets/OFL.txt', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt',
-    'data/terrain.bin', 'data/detail.bin', 'data/slope.webp', 'data/biome.webp',
-    'docs/城邑图录.html', ...textures.map(name => 'assets/' + name + '.webp')
+    ...notices, ...Object.values(images), ...meshes.map(name => 'assets/' + name + '.bin'),
+    'data/terrain.bin', 'data/detail.bin', 'docs/城邑图录.html', 'docs/江河湖海对照.html'
   ]);
-  for (const [,file] of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)) files.add(file);
-  for (const [,file] of read('style.css').matchAll(/url\(['"]?([^)'"]+)['"]?\)/g)) files.add(file);
+  for (const [,file] of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)) {
+    files.add(file);
+    if (file.endsWith('.css')) stylesheet(file, asset => {
+      files.add(asset);
+      return asset;
+    });
+  }
   for (const file of files) {
     if (!/^(?:[\w-]+\/)*[\w\u4e00-\u9fff-]+(?:\.\w+)+$/.test(file) ||
         !fs.lstatSync(path.join(root, file)).isFile()) throw Error('无效的站点资源 ' + file);

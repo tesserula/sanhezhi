@@ -1,11 +1,11 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const G=require('../game.js');
+const G=require('../src/game.js');
 const sites=require('../data/live-sites.js');
-const {chengduWorks}=require('../live-works.js');
-const {chengduSimulation}=require('../live-sim.js');
-const {chengduCatalog}=require('../live-catalog.js');
+const {chengduWorks}=require('../src/city/works.js');
+const {chengduSimulation}=require('../src/campaign/simulation.js');
+const {chengduCatalog}=require('../src/city/catalog.js');
 const book=chengduCatalog();
 const table=G.create().cities.map((c,i)=>{
   const t=G.atlas.places[i];

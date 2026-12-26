@@ -9,3 +9,12 @@ raw/
 .map-cache/
 /dist/
 /docs/douyin-shorts/
+
+# 本地构建的离线单文件
+/山河志.html
+
+# 录制中间文件与本机建模参考
+/docs/trial/
+/docs/*.mp4
+/docs/meshy-field-kit/
+/assets/battle_infantry*.webp

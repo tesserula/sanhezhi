@@ -1,8 +1,8 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const G=require('../game.js');
-const {chengduSimulation}=require('../live-sim.js');
+const G=require('../src/game.js');
+const {chengduSimulation}=require('../src/campaign/simulation.js');
 const cities=G.create().cities.map((c,i)=>({...c,x:G.atlas.places[i].x,y:G.atlas.places[i].z}));
 function campaign(scenarioId,player=0,save){
   const events=[],engine=chengduSimulation(data=>events.push(data));

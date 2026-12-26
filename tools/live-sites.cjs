@@ -2,16 +2,16 @@
 // Build the campaign survey once from the same seeded streets as the 3D
 // scene. No house scan or elevation search is needed when switching cities.
 const fs=require('node:fs'),path=require('node:path');
-const World=require('../scene/geography.js');
-const Plans=require('../scene/plans.js');
-const {chengduWorks}=require('../live-works.js');
-const {liveRoads,liveRoadSurvey}=require('../live-roads.js');
+const World=require('../src/world/geography.js');
+const Plans=require('../src/world/cities/plans.js');
+const {chengduWorks}=require('../src/city/works.js');
+const {liveRoads,liveRoadSurvey}=require('../src/city/roads.js');
 global.window=global;
 global.THREE=require('../vendor/three.min.js');
 global.HanWorld=World;
 global.HanPlans=Plans;
-require('../scene/painter.js');
-require('../scene/cities.js');
+require('../src/world/render/painter.js');
+require('../src/world/cities/cities.js');
 const geo=World.create();
 const round=n=>Math.round(n*1000)/1000;
 function approach(t,p){

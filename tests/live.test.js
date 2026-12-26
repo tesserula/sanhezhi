@@ -1,9 +1,9 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const G=require('../game.js');
-const {chengduSimulation}=require('../live-sim.js');
-const land=require('../live-works.js').chengduWorks();
+const G=require('../src/game.js');
+const {chengduSimulation}=require('../src/campaign/simulation.js');
+const land=require('../src/city/works.js').chengduWorks();
 function campaign(save,elevation){
   const cities=G.create().cities.map((c,i)=>({...c,x:G.atlas.places[i].x,y:G.atlas.places[i].z}));
   let last;
@@ -240,7 +240,7 @@ test('Worker 按实测地形抬高宅地和街面，读档与重算不改变路�
   assert.deepEqual(init.mesh.levels,campaign(init.save,elevation).init.mesh.levels);
 });
 
-const catalog=require('../live-catalog.js').chengduCatalog();
+const catalog=require('../src/city/catalog.js').chengduCatalog();
 const {tools}=catalog;
 function works(save){
   const c=campaign(save);

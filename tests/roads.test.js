@@ -1,12 +1,12 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const G=require('../game.js');
-const geo=require('../scene/geography.js').create();
+const G=require('../src/game.js');
+const geo=require('../src/world/geography.js').create();
 const sites=require('../data/live-sites.js');
-const {chengduSimulation}=require('../live-sim.js');
-const {chengduWorks}=require('../live-works.js');
-const {liveRoads,liveRoadSurvey}=require('../live-roads.js');
+const {chengduSimulation}=require('../src/campaign/simulation.js');
+const {chengduWorks}=require('../src/city/works.js');
+const {liveRoads,liveRoadSurvey}=require('../src/city/roads.js');
 const survey=liveRoadSurvey(geo),atlas=liveRoads(survey),{curves}=atlas;
 const land=chengduWorks(sites[8]),district=atlas.district(land);
 const empty=district.plan([]),start=empty.snap({x:-690,z:-2020});
@@ -289,7 +289,7 @@ test('旧城接驳、离屏建设、城市切换、重载与旧进度兼容',()=
 });
 
 test('四类道路分别按宽度退让，实际造价、路面、选路和车速使用同一标准',()=>{
-  const {tools}=require('../live-catalog.js').chengduCatalog();
+  const {tools}=require('../src/city/catalog.js').chengduCatalog();
   for(const [k,w,speed,price] of [[29,4,.75,4],[1,9,1,8],[30,12,1.3,14],[31,16,1.6,22]]){
     const {send,init,build}=game();
     const end=nearby(start,0,300),road=build(k,start,end);

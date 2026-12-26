@@ -2,8 +2,8 @@
 // Exercise the shipping Worker rules one day per snapshot, including the
 // real autosave encoder. No browser, rendering or storage I/O in this timing.
 const assert=require('node:assert/strict');
-const G=require('../game.js');
-const {chengduSimulation}=require('../live-sim.js');
+const G=require('../src/game.js');
+const {chengduSimulation}=require('../src/campaign/simulation.js');
 const cities=G.create().cities.map((city,i)=>{
   const {x,z,rank,kind}=G.atlas.places[i];
   return {...city,x,y:z,rank,kind};

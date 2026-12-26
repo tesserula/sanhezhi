@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const G=require('../game.js');
+const G=require('../src/game.js');
 
 test('默认战役开局、都城与地图连通',()=>{
   assert.deepEqual(G.startCount,[44,120,42,8,15]);

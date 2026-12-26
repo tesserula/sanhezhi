@@ -2,6 +2,48 @@
 
 所有命令在项目根目录执行。运行游戏、构建单文件或执行 `npm test` 仅需项目中已附带的数据和 Node.js。以下工具用于重新制作素材。
 
+## 步卒试模
+
+在项目根目录运行 `node tools/import-infantry.mjs /path/to/fbx-folder`，目录需包含本次 Meshy Armored Sentinel 的 Mixamo 动画 FBX 和四张同名 PNG。转换脚本依赖 `three@0.160.1` 和 `sharp@0.35.6`，仅重建时需要。它会覆盖 `assets/battle_infantry*` 和图册的 `infantry-motions.bin`。换模型需重新校准手掌方向、甲裙权重、脸部贴图和骨架比例。
+
+在上述 FBX 数据就绪后，运行 `node tools/detail-infantry.mjs /path/to/Meshy_AI_Armored_Sentinel_20261226_texture.glb`。该脚本另需 `meshoptimizer@0.24.0`、`three-mesh-bvh@0.8.3`。对齐参数专用于同一个步卒的静态高模。脚本按最近三角面的重心坐标迁移蒙皮权重，将 56 根骨骼和 7 段动画写入本机 `raw/infantry-hd.glb`，并输出战场用的 `assets/battle_sentinel*`。高模保留全部 1,558,920 个三角面和原贴图。战场的近、中、远景均从这份 GLB 生成，分别使用 131,991、19,499 和 1,550 面。远景将原贴图的颜色写入顶点。
+
+本机导入后再运行 `node --test tests/infantry.test.js`，会额外核对动作文件的逐帧数据。用 `/?focus=sword#演武` 和 `/?focus=spear#演武` 查看战场近景，旧 FBX 仅用于离线绑定与本机图册对照。战场沿用现有武器与肢体接触解算。单文件和 Pages 构建均不携带完整高模、原始动作库或对照影片。
+
+## 环首刀、矛头与漆盾
+
+在项目根目录运行 `node tools/import-arms.mjs Shield.glb Saber.glb Spearhead.glb`，依次传入这批 Meshy 的 Ancient Shield、Ancient Saber 和 Ancient Spearhead 原件。转换依赖 `meshoptimizer@0.24.0` 和 `sharp@0.35.6`。脚本只重建 `assets/battle_arms*`。换用其他原件时请重新校准轴向、握点和套筒位置。
+
+| 部件 | 原始三角面 | 近景 | 中景 |
+| --- | ---: | ---: | ---: |
+| 漆盾 | 832,958 | 32,000 | 596 |
+| 环首刀 | 107,518 | 11,500 | 430 |
+| 矛头 | 164,070 | 6,400 | 272 |
+
+近景共用颜色、法线与金属度粗糙度图集。中景的盾牌先合并接缝，再用原件正反面的正交投影重建纹样。远景沿用轻量兵群，盾牌复用同一组投影。盾背握把、枪杆和红缨沿用战场骨架。武将保留专用兵器。
+
+使用 `/?focus=sword&view=arms#演武`、`/?focus=spear&view=arms#演武` 或 `/?focus=archer&view=arms#演武` 近观。井号前追加 `&arms=source` 保留红黑原色，追加 `&arms=original` 可对照旧装备。运行 `node --test tests/arms.test.js` 检查网格、贴图分区与刃尖位置。修改资源后用 `npm run build` 更新离线版。
+
+## 战场加载与镜头检查
+
+切换模型后运行 `npm run build` 和 `npm test`。启动本机服务后，用安装了 Playwright 和 Chrome 的环境运行 `node tests/battle-loading.cjs`，检查慢速资源、首帧、重试和切换兵种。运行 `node tests/battle-ui.cjs` 验证本机与离线版的战役读档、演武和操作。
+
+`node --test tests/battle-camera.test.js` 检查地形拾取、缩放落点、转向、视野范围和键盘速度。运行 `node tests/battle-camera.cjs` 在 Chrome 演武场检查鼠标、触控板事件、触屏、键盘、小地图和布阵指令。测试会记录演武页面发出的命令，确认转镜或双指操作没有误发军令。
+
+## 战马与鞍具
+
+在项目根目录运行 `node tools/import-horse.cjs /path/to/Meshy_AI_Horse_Model_20261226_image-to-3d-texture.glb`，转换依赖 `meshoptimizer@0.24.0` 和 `sharp@0.35.6`。脚本读取这匹无骨骼的静态马，校准四蹄、膝关节、飞节、头颈和马尾，输出 `assets/battle_horse*`，保留原件。替换原件需要重新校准绑定和 `src/battle/equipment.js` 里的鞍具尺寸。
+
+近景与主将使用 107,980 面，中景使用 17,999 面，二者共用毛色、法线和金属度粗糙度贴图。远景使用 2,370 面和从原图采样的顶点色。马身与马具共用骑兵的骨骼姿势，缰绳由口衔和骑手左手共同定位。单文件版对嵌入的战场网格使用 DEFLATE 无损压缩，网页版本直接读取二进制文件。
+
+打开 `/?view=horse#演武`，点「开战」观看起跑和冲锋。用 `/?view=horse&horse=original#演武` 在同一机位查看原坐骑。运行 `node --test tests/horse.test.js tests/battle-motion.test.js` 检查网格、绑定、落蹄与缰绳。修改资源后运行 `npm run build` 更新离线版。
+
+## 弓兵与战场画风
+
+用上面的转换依赖运行 `node tools/detail-infantry.mjs /path/to/Meshy_AI_Ancient_Warrior_Model_20261226_image-to-3d-texture.glb --archer`。弓兵的 17 个骨骼节点及蒙皮权重由 `tools/archer-rig.mjs` 根据这份原件的 A 姿势生成。文件 `raw/archer-hd.glb` 保留 717,104 个三角面和原始贴图，包含绑定，未烘焙动画。战场以实时骨架驱动取箭、开弓、撒放和换刀。近景和中景分别为 131,992 和 19,499 面，共用 4K 颜色、2K 法线与 2K 金属度粗糙度贴图。远景使用带顶点色的 1,550 面网格。
+
+打开 `/?focus=archer#演武` 查看写实弓兵。开战后按空格暂停，右键拖动镜头，检查箭尾与拉弦手的位置。修改资产后运行 `npm run build` 更新单文件。
+
 ## 重建地图
 
 使用 Python 3.9、`tools/requirements.txt` 中的版本和可执行的 `cwebp`。第一次获取基础数据需要联网。地形拼接和重投影会占用数 GB 临时空间和内存。
@@ -48,9 +90,9 @@ npm run build
 ## 实时战役的地块与模拟
 
 - `node tools/live-sites.cjs` 按城墙、城门、河岸、地形和实际街巷生成 `data/live-sites.js`，让开局院落避开官道。修改地形、城图或街道后重新运行，再检查 `npm test` 和 `node tests/realm-cities.cjs`。数组下标对应城内存档地号，已有存档依赖其顺序。成都保留原版 12 处空地。
-- 路种的稳定编号、宽度、相对速度和每 48 米造价在 `live-catalog.js`。浏览器与 Worker 共用 `live-curves.js` 和 `live-roads.js` 计算曲线、路口、临街用地和工程报价。`live-road-ui.js` 负责指针预览，Worker 复核后才扣款。通行按路段长度除以速度选路，水井按实际路长算范围。
+- 路种的稳定编号、宽度、相对速度和每 48 米造价在 `src/city/catalog.js`。浏览器与 Worker 共用 `src/city/curves.js` 和 `src/city/roads.js` 计算曲线、路口、临街用地和工程报价。`src/city/road-ui.js` 负责指针预览，Worker 复核后才扣款。通行按路段长度除以速度选路，水井按实际路长算范围。
 - `node tools/live-bench.cjs` 用正式模拟代码在全境简算下推进 720 日，每日生成一次快照与自动存档字符串。输出每个游戏日的均值与耗时分位数。该测试不含线程通信、浏览器存储和画面渲染。
-- `live-sim.js` 和 `live-armies.js` 维护两套数据。本地账簿记录各城路网、营建、粮库、岗位和征募，全图战役记录归属、在途部队及异地驻防。原版自动存档保留在 `shanhe.chengdu.legacy`，实时自动进度沿用 `shanhe.chengdu.1`，手动位为 `shanhe.realm.archive.2`。
+- `src/campaign/simulation.js` 和 `src/campaign/armies.js` 维护两套数据。本地账簿记录各城路网、营建、粮库、岗位和征募，全图战役记录归属、在途部队及异地驻防。原版自动存档保留在 `shanhe.chengdu.legacy`，实时自动进度沿用 `shanhe.chengdu.1`，手动位为 `shanhe.realm.archive.2`。
 
 ## 营造设施缩略图
 

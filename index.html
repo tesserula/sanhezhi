@@ -10,8 +10,9 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
 <meta name="theme-color" content="#121e1c">
 <title>山河志 · 三国</title>
 <link rel="icon" href="assets/seal.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="live-realm.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/campaign.css">
+<link rel="stylesheet" href="src/styles/battle.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
@@ -73,43 +74,66 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
 <noscript>请启用 JavaScript 以运行《山河志》。</noscript>
 <script src="data/gazetteer.js"></script>
 <script src="data/campaigns.js"></script>
-<script src="game.js"></script>
+<script src="src/game.js"></script>
 <script src="vendor/three.min.js"></script>
-<script src="scene/geography.js"></script>
-<script src="scene/painter.js"></script>
-<script src="scene/landscape.js"></script>
-<script src="scene/finish.js"></script>
-<script src="scene/reflections.js"></script>
-<script src="scene/lighting.js"></script>
-<script src="scene/stage.js"></script>
-<script src="scene/cities.js"></script>
-<script src="scene/districts.js"></script>
-<script src="scene/plans.js"></script>
-<script src="scene/heritage.js"></script><script src="scene/courts.js"></script><script src="scene/quarters.js"></script><script src="scene/waterways.js"></script>
-<script src="scene/passes.js"></script><script src="scene/settlements.js"></script>
-<script src="scene/forests.js"></script>
-<script src="scene/banks.js"></script>
-<script src="scene/traffic.js"></script>
-<script src="scene/atlas.js"></script>
-<script src="scene/columns.js"></script>
-<script src="scene/atmosphere.js"></script>
-<script src="scene/grasses.js"></script>
-<script src="scene/survey.js"></script>
-<script src="terrain.js"></script>
+
+<script src="src/world/geography.js"></script>
+<script src="src/world/render/water.js"></script>
+<script src="src/world/render/painter.js"></script>
+<script src="src/world/render/landscape.js"></script>
+<script src="src/world/render/finish.js"></script>
+<script src="src/world/render/reflections.js"></script>
+<script src="src/world/render/lighting.js"></script>
+<script src="src/world/stage.js"></script>
+
+<script src="src/world/cities/cities.js"></script>
+<script src="src/world/cities/districts.js"></script>
+<script src="src/world/cities/plans.js"></script>
+<script src="src/world/cities/heritage.js"></script>
+<script src="src/world/cities/courts.js"></script>
+<script src="src/world/cities/quarters.js"></script>
+<script src="src/world/cities/waterways.js"></script>
+<script src="src/world/cities/passes.js"></script>
+<script src="src/world/cities/settlements.js"></script>
+<script src="src/world/render/forests.js"></script>
+<script src="src/world/cities/banks.js"></script>
+<script src="src/world/traffic.js"></script>
+<script src="src/world/atlas.js"></script>
+<script src="src/world/columns.js"></script>
+<script src="src/world/render/atmosphere.js"></script>
+<script src="src/world/render/grasses.js"></script>
+<script src="src/world/survey.js"></script>
+<script src="src/world/terrain.js"></script>
+
 <script src="data/live-sites.js"></script>
-<script src="live-catalog.js"></script>
-<script src="live-works.js"></script>
-<script src="live-curves.js"></script>
-<script src="live-roads.js"></script>
-<script src="live-road-ui.js"></script>
-<script src="live-planning.js"></script>
-<script src="live-render.js"></script>
-<script src="live-armies.js"></script>
-<script src="live-sim.js"></script>
-<script src="live-hud.js"></script>
-<script src="live-build.js"></script>
-<script src="live-realm.js"></script>
-<script src="live-city.js"></script>
-<script src="ui.js"></script>
+<script src="src/city/catalog.js"></script>
+<script src="src/city/works.js"></script>
+<script src="src/city/curves.js"></script>
+<script src="src/city/roads.js"></script>
+<script src="src/city/road-ui.js"></script>
+<script src="src/city/planning.js"></script>
+<script src="src/city/render.js"></script>
+<script src="src/campaign/armies.js"></script>
+<script src="src/battle/simulation.js"></script>
+<script src="src/campaign/simulation.js"></script>
+<script src="src/campaign/hud.js"></script>
+<script src="src/city/build.js"></script>
+<script src="src/campaign/realm.js"></script>
+
+<script src="src/battle/mesh.js"></script>
+<script src="src/battle/equipment.js"></script>
+<script src="src/battle/motion.js"></script>
+<script src="src/battle/rig.js"></script>
+<script src="src/battle/troops.js"></script>
+<script src="src/battle/infantry.js"></script>
+<script src="src/battle/horse.js"></script>
+<script src="src/battle/nature.js"></script>
+<script src="src/battle/post.js"></script>
+<script src="src/battle/camera.js"></script>
+<script src="src/battle/battlefield.js"></script>
+<script src="src/battle/ui.js"></script>
+
+<script src="src/campaign/controller.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>

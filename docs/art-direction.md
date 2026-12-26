@@ -6,12 +6,38 @@
 
 - 山脊和谷底来自[实测与合成高程](https://registry.opendata.aws/terrain-tiles/)。近景在坡面叠加岩层细纹、林木、坡脚碎石与水线。区域植被配色参考 [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/)。
 - 岩面、土地和木料采用 [Poly Haven](https://polyhaven.com/license) 的 CC0 材质。天空使用其两幅无地景的全景图。原作者与素材链接在[署名清单](../data/NOTICE.txt)中。水面表现附近山体和物体的倒影。城内街市、车船与人物在三维场景中绘制。
-- 其他图像包括肖像、图标和枝叶、石材、瓦、草等表面纹理，由内置图像生成工具制作并转成 WebP。兼容舆图由 `scene/atlas.js` 依据同一地图绘制。早期的 `atlas.webp` 已停用。
-- [一分钟实机](山河志-三维实机.mp4) 由同一游戏引擎按镜头路径输出 1,800 帧，1920 × 1080，30 帧每秒，H.264，无声。[截图](screenshots/)和[城邑图录](城邑图录.html)均来自运行中的三维场景。按 H 可进入观景，按 P 保存无界面画面。
+- 其他图像包括肖像、图标和枝叶、石材、瓦、草等表面纹理，由内置图像生成工具制作并转成 WebP。兼容舆图由 `src/world/atlas.js` 依据同一地图绘制。早期的 `atlas.webp` 已停用。
+- [一分钟实机](山河志-三维实机.mp4) 由同一游戏引擎按镜头路径输出 1,800 帧，1920 × 1080，30 帧每秒，H.264，无声。[截图](screenshots/)和[城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html)均来自运行中的三维场景。按 H 可进入观景，按 P 保存无界面画面。
+
+## 江河湖海
+
+按 `J` 在「山川巡游」里打开八处水景。打开[同机位对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html)可拖动分界线，查看相同光照、镜头和动画时刻的变化。
+
+### 水色与水位
+
+河道沿测绘折线取样，根据两端高程判断大致流向。水色随流域、季节、海拔和岸边浅滩而变。低地河流入海时，从河道与海岸的交点沿末段流向展开泥沙。海水深浅以离岸距离估计。泥沙浓度、潮浪和岸滩细节都是视觉推演，不能用来推断历史水深或流量。
+
+近景湖面采用湖区高程中位数，小型火山湖优先参考湖心高程。湖缘与两岸坡地平滑衔接。低地湖泊沿水线生长芦苇，高山湖泊保留岩岸。细化只作用于显示，游戏仍沿用原来的水系、渡口、寻路与建筑边界。
+
+### 波浪与倒影
+
+`src/world/render/water.js` 用米计算波长和尾流范围。128 米与 16 米的两组周期波场共用一次 GPU 逆快速傅里叶变换，分别表现长波和短波。远景依据每个像素覆盖的地面范围滤去细浪。显卡不支持浮点颜色缓冲时，改用几组不同方向的周期波。普通游玩和观景共用近水倒影，拉远后自动降低开销。
+
+近看太湖时，渔舟每帧只前进几厘米。直接把几千公里的地图坐标写进单精度实例矩阵，会让船停上几帧再突然前跳。现在船体、水面网格和尾流都以镜头中心为参照。船底的接触阴影跟随船身，停泊的小舟随浪起伏，不产生航行尾流。
+
+平移、转向和缩放时，`src/world/render/reflections.js` 按当前水位镜像相机，同一帧绘制岸景和船只。镜头停稳后才复用岸景颜色和深度，逐帧补画近船，保留桥墩和码头对船影的遮挡。倒影相机比主镜头多看一圈，波纹按世界坐标中的水面法线改变反射方向。物体越靠近水线，倒影偏移越小。宫池、运河与护城河各按自身水位投影。
+
+近景水面跟随浏览器的绘制节奏。被水完全遮盖的地表跳过农田、道路和山岩材质计算，岸边仍保留浅滩过渡。在倒影中，山岸使用同一高程场的较疏网格，建筑保留原有轮廓和窗灯，省去瓦片与木料的细纹。主画面保留原有渲染分辨率。
+
+在[长安宫池](https://yorkiemakoto.github.io/sanhezhi/#长安宫池)和[长白天池](https://yorkiemakoto.github.io/sanhezhi/#长白天池)转动镜头观察岸线与倒影的对应关系。在[太湖归帆](https://yorkiemakoto.github.io/sanhezhi/#太湖归帆)观察近处渔船的桅杆、旗帜和船尾波纹。
+
+制作机位缩略图时，启动本地服务后执行 `node tools/capture-vistas.cjs --water`。用 `node tests/water.cjs` 检查横竖屏、兼容模式、暂停和水景切换。测试会逐帧核对船位、尾流和镜像相机的投影，检查缩放锚点，并将运镜后的水面与同一时刻重新绘制的结果对照。这两条命令需要 Playwright 和 Chrome。
+
+用 `node tests/water-fps.cjs` 测量七处近景水面的实际绘制帧率，附加 `--play` 可切到普通游玩模式。脚本使用 1440 × 810 浏览器窗口，设备像素比为 2。每处先预热，再停镜 2 秒，最后用 3.3 秒横移并往返缩放 3.1 倍。表格列出实际绘制分辨率、两段帧率和运镜时的帧间隔第 95 百分位。最后一列对比停镜时游戏实际绘制次数和浏览器刷新回调次数，方便排查限帧问题。
 
 ## 原始图像生成记录
 
-以下保留各阶段尝试的原始提示词，包括已停用的早期素材。实际打包的文件以 `build.js` 和 `style.css` 为准。
+以下保留各阶段尝试的原始提示词，包括已停用的早期素材。实际打包的文件以 `tools/build.cjs` 和 `src/styles/base.css` 为准。
 
 ## assets/atlas.webp
 
@@ -92,3 +118,38 @@ Use case: photorealistic-natural. Asset type: botanical PBR rendering material, 
 ## assets/roof.webp
 
 Use case: photorealistic-natural. Asset type: square seamless texture of dark weathered charcoal blue-black Chinese clay roof tiles for a Han dynasty 3D reconstruction. A perfectly perpendicular view of an old roof surface, from precisely above the slope with no perspective. Only small slate-grey Chinese ceramic pan tiles interleaved with slightly curved half-cylinder ridge tiles, running perfectly vertically from top to bottom. 22 to 25 vertical columns of narrow black cylindrical cover tiles, many closely spaced, neat repeated, visible overlap every 60 pixels. Subtle variations of slate, charcoal and pale dove grey, occasional worn clay and flecks of moss. Neutral soft indirect light with no large shadows. A photoreal material scan with beautiful small-scale detail. Even coverage on all edges, seamless repeat, high frequency, even lighting. No large roof ridge, no sky, no eaves, no walls, no background, no leaves, no decorative details, no text, no borders.
+
+## assets/battle_faces.webp
+
+野战士兵共用的九宫格面部材质，由内置 image_gen 生成，转换为 WebP。每格各自校准眼线、鼻底和唇线。提示词如下。
+
+Use case: photorealistic-natural
+Asset type: a single square 3 by 3 facial albedo reference atlas for original real-time 3D historical Chinese infantry.
+Generate ONE perfectly regular 3x3 grid of NINE different fictional adult Han Chinese men, common soldiers, exact front orthographic neutral face photos, perfectly straight at center camera, ears equally visible, no tilt, serious and battle hardened, mouths closed, eyes open, same face scale and pose. Each square cell contains only a full face in extreme closeup from the hairline at top to the bottom of the chin at 94% cell height. Include earlobes and the chin. No margins, gaps, frames, labels, neck or shoulders. All eyes on the same horizontal line at 43% cell height. Face centered exactly horizontally within each cell. Black hair pulled tightly back, unobstructed foreheads, no hats or accessories. Uniform earthy tan background.
+Character variation from left to right: top row young lean clean shaven man, stern broad jaw 30 year old with day stubble, 40 year old high cheekbones and swept mustache. Second row rugged veteran with short black beard, lean weathered man with faint healed eyebrow scar and short goatee, wiry soldier with slight mustache. Last row distinct strong round face without beard, older lined veteran with short graying beard, angular tanned man with sparse mustache and chin whiskers.
+Real scanned skin, natural uneven tanned complexions, restrained dust, fine pores, individual brow hairs, authentic eyelid folds and realistic iris scale. Perfectly even diffuse light from front and sides, flat cross-polarized photogrammetry capture, minimal shadows, zero specular highlights. Sharp high resolution detail. No stylization, no illustration, no glamor or retouching, no dramatic cinematic side lighting, no cast shadows. Each cell is distinct and perfectly aligned. No text or watermarks.
+
+## assets/battle_gear.webp
+
+野战装备材质，内置 image_gen 生成后转换为 WebP。游戏按军团颜色染布和盾牌，保留铜饰和兽面。提示词如下。
+
+Use case: photorealistic-natural
+Asset type: square 2 by 2 PBR albedo material atlas for an original late Eastern Han historical infantry game. Four exactly equal square texture cells, flat diffuse shadowless photogrammetry, orthographic straight-on. Every texture fills its entire quadrant edge to edge. No gaps, frames, background, layout lines, text, or watermark.
+Top left quadrant: repeatable surface of Chinese iron lamellar armour. A regular precise grid of 16 columns and 7 horizontal rows of narrow overlapping vertically elongated rectangular plates. Aged dark blued grey iron with brighter worn, rounded bottom edges, many small bronze rivets, tidy repeated pairs of oxblood rawhide cross-lacing holding the plates together. Crisp tiny metal scratches and pitting. No border.
+Top right quadrant: the flat graphic face of a square late Han lacquered wooden shield, the square occupies this exact quadrant from edge to edge. Moderately light neutral desaturated grey lacquer field, symmetrical fierce, stylized black and antique gold traditional Chinese taotie beast mask with bold interlocking angular cloud scroll horns and thin cinnabar accents painted across the entire face, dark bronze studded square rim immediately along the four edges of this exact quadrant. Weathered paint, sword nicks, chips, worn corners and mud at the bottom. No center boss. No other objects. No text.
+Bottom left quadrant: repeating seamless texture of weathered brushed gunmetal grey forged iron for a helmet, softly mottled patina, many faint fine scrapes, scattered tiny speckles and dull brownish oxidation, uniform illumination, no objects or details larger than a scratch. No rivets, no seams.
+Bottom right quadrant: seamless off-white undyed natural heavy woven hemp cloth, softly wrinkled draped vertically with subtle irregular creases, fine visible thread weave and slight dirt. No stitching, trim or embroidery.
+Each quadrant must be full-bleed and equally sized, no perspective, directionless lighting, no cast shadows or specular glare, no figures, no people, no whole garments, no letters, no numbers. This image itself is a precise, usable 2x2 square material texture map.
+
+## assets/battle_units.webp
+
+实时野战的兵牌插画。使用内置 imagegen 生成四格原画，缩放为 768 像素的正方形 WebP。左上、右上、左下、右下依次对应枪盾兵、刀盾兵、弓兵和轻骑兵。
+
+Use case: historical-scene
+Asset type: one square 2 by 2 character portrait atlas for four unit cards in an original Three Kingdoms historical strategy game.
+A perfectly square image divided into four exact equal square panels, with no gutters, no outlines, no borders, no UI, no lettering, no numbers, no symbols. Each quadrant is a separate edge-to-edge cinematic head-and-shoulders painting of a different fictional male soldier of the late Eastern Han period of China. Each portrait must read clearly at tiny 90px square size, strong distinct silhouettes and iconic equipment. Dramatic luminous warm daylight rim lighting, warm light on the detailed weathered faces, painterly realist Chinese historical illustration with charcoal brush and rich natural colors, sharp confident detail, blackened iron lamellar armor, dull antique gilt bronze studs, deep jade-green cloth. Each background is a quiet jade-charcoal dark ink wash with muted ochre dust and scattered glints of warm gold, no scenery. Keep faces large, close, around the middle of each square, the top of the helmet just below the upper edge. Each expression determined, all faces looking slightly to the right.
+TOP LEFT quarter: stern young Chinese spear and shield foot soldier with small moustache, domed dark iron helmet with bronze browband and modest red plume, clearly visible bright steel SPEARHEAD with red horsehair tassel on his left and upper edge of a dark green curved lacquered shield in foreground.
+TOP RIGHT quarter: powerfully built older Chinese veteran swordsman with short thick beard and dark wrapped black cloth bandana with a topknot. A wide, straight, gleaming Chinese single-edged DAO sword blade pointing diagonally up by his shoulder and studded bronze rimmed wooden shield in front.
+BOTTOM LEFT quarter: clean-shaven young Chinese archer with long dark hair tied in high bun, forest-green headband, quiver full of distinct fletched arrows over his left shoulder, warm brown recurved BOW curving into the frame at right.
+BOTTOM RIGHT quarter: helmeted Chinese light cavalryman charging right with a flowing red crest on his metal helmet, a clearly visible dark bay horse's large powerful head in three-quarter profile beside him at right, bridle and bronze fittings, windblown mane. Show both rider and horse heads clearly.
+Four separate paintings, four equal square cells with clean cuts at the exact center both axes. No frame. Grounded, mature and human-scaled. No fantasy, no oversized ornate helmets, no modern objects, no logos, no text.

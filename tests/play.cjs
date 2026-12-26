@@ -55,7 +55,8 @@ async function check(browser,packed){
   assert.equal(png.toString('ascii',1,4),'PNG');assert.ok(png.length>200000);
   await page.keyboard.press('Escape');assert.equal(await read(),initial);
   await page.keyboard.press('j');
-  assert.equal(await page.locator('dialog .vista').count(),36);
+  assert.equal(await page.locator('dialog [data-act^="vista:"]').count(),36);
+  assert.equal(await page.locator('dialog .water-view').count(),8);
   await click('vista:11');await arrived();
   assert.ok(await page.evaluate(()=>{
     const {view,geo}=terrain.ctx,o=geo.vistas[11];

@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const Han=require('../game.js'),world=require('../scene/geography.js'),plans=require('../scene/plans.js');
+const Han=require('../src/game.js'),world=require('../src/world/geography.js'),plans=require('../src/world/cities/plans.js');
 const campaign=Han.create(),geo=world.create();
 const original=JSON.stringify(campaign);
 const near=(a,b,tolerance,message)=>assert.ok(Math.abs(a-b)<=tolerance,message+' '+a+' / '+b);

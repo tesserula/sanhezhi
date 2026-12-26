@@ -2,7 +2,7 @@
 
 **设计稿 1.0 　·　适用于现有第三版战役　·　2026 年 12 月**
 
-[进入实时战役](../../山河志.html)　／　[全图营造手册](成都营造手册.md)　／　[城邑簿](城邑簿.jpg)　／　[建业营造](建业营造.jpg)　／　[汉中出征](汉中出征.jpg)　／　[早期互动推演](成都北郊推演.html)　／　[多城负载实验](bench.cjs)
+[进入实时战役](https://yorkiemakoto.github.io/sanhezhi/)　／　[全图营造手册](成都营造手册.md)　／　[城邑簿](城邑簿.jpg)　／　[建业营造](建业营造.jpg)　／　[汉中出征](汉中出征.jpg)　／　[早期互动推演](成都北郊推演.html)　／　[多城负载实验](bench.cjs)
 
 > **版本说明**　当前游戏已将成都经营推广至 229 座城关。城外支持[四种道路](道路对照.jpg)、自由曲线和沿官道建造。操作见[营造手册](成都营造手册.md#道路)，战役与存档见[实时天下战役](../../README.md#实时天下战役)。下文保留最初的设计目标、实验数据与开发顺序。其中部分设想仍待实现，例如将城郊村落升为独立城池。
 
@@ -392,14 +392,14 @@ node docs/city-management/bench.cjs 32
 
 | 现有位置 | 核对到的现状 | 改造动作 |
 |---|---|---|
-| [game.js](../../game.js) | 提供城池、势力、武将和道路初始数据 | 在 [live-sim.js](../../live-sim.js) 中统一处理战役时钟、日结与事件 |
-| [scene/plans.js](../../scene/plans.js)、[districts.js](../../scene/districts.js) | 30 处专门城制和 199 处逐城布置，已有墙、门、院、渠、桥 | 输出稳定编号、保护面、初始地块与出入口。补录分隔垣、门洞、池苑和桥梁碰撞区 |
-| [scene/cities.js](../../scene/cities.js) | `wards()` 在渲染时生成街巷与民居，卸载时删除 `plan.streets` 等 | 把街道生成提到纯数据模块，补齐交叉口与实际连通。渲染只读布局，按地块版本更新实例与接触阴影 |
-| [scene/settlements.js](../../scene/settlements.js)、[traffic.js](../../scene/traffic.js) | 郊外房屋按种子生成，行人为场景效果 | 规划区内替换为真实布局。未开发远景可留装饰，但不得占用玩家道路或重复统计。人车从当日任务取样 |
-| [scene/geography.js](../../scene/geography.js) | 地图用公里，城图用米，`configure()` 会随镜头切换地形细节 | 预烘焙固定精度坡度、水域、地权和候选走廊。建造判定不能读取随当前镜头变化的高程。地图、二维规划与三维拾取共用转换 |
-| [ui.js](../../ui.js)、[terrain.js](../../terrain.js)、[live-armies.js](../../live-armies.js) | 实时战役已按行军日期更新部队，到达时结算 | 使用独立战役时钟和事件订阅。保留触屏、搜索、城志、观景、二维降级 |
+| [src/game.js](../../src/game.js) | 提供城池、势力、武将和道路初始数据 | 在 [src/campaign/simulation.js](../../src/campaign/simulation.js) 中统一处理战役时钟、日结与事件 |
+| [src/world/cities/plans.js](../../src/world/cities/plans.js)、[districts.js](../../src/world/cities/districts.js) | 30 处专门城制和 199 处逐城布置，已有墙、门、院、渠、桥 | 输出稳定编号、保护面、初始地块与出入口。补录分隔垣、门洞、池苑和桥梁碰撞区 |
+| [src/world/cities/cities.js](../../src/world/cities/cities.js) | `wards()` 在渲染时生成街巷与民居，卸载时删除 `plan.streets` 等 | 把街道生成提到纯数据模块，补齐交叉口与实际连通。渲染只读布局，按地块版本更新实例与接触阴影 |
+| [src/world/cities/settlements.js](../../src/world/cities/settlements.js)、[traffic.js](../../src/world/traffic.js) | 郊外房屋按种子生成，行人为场景效果 | 规划区内替换为真实布局。未开发远景可留装饰，但不得占用玩家道路或重复统计。人车从当日任务取样 |
+| [src/world/geography.js](../../src/world/geography.js) | 地图用公里，城图用米，`configure()` 会随镜头切换地形细节 | 预烘焙固定精度坡度、水域、地权和候选走廊。建造判定不能读取随当前镜头变化的高程。地图、二维规划与三维拾取共用转换 |
+| [src/main.js](../../src/main.js)、[src/world/terrain.js](../../src/world/terrain.js)、[src/campaign/armies.js](../../src/campaign/armies.js) | 实时战役已按行军日期更新部队，到达时结算 | 使用独立战役时钟和事件订阅。保留触屏、搜索、城志、观景、二维降级 |
 | [data/gazetteer.js](../../data/gazetteer.js)、[tests/world.test.js](../../tests/world.test.js) | 编号与地形、高程、路径、镜头和存档相连 | 原 229 个编号不动，动态城池独立索引。战略图另存增量边，更新路线查询、归属、搜索、小地图、胜负与敌军决策 |
-| [build.js](../../build.js)、[tools/pages.cjs](../../tools/pages.cjs) | 单文件内联资源，站点按相对引用收集文件 | 新规则以纯 JS 模块同时支持 Node 测试和浏览器。单文件内嵌工作线程源码，站点显式收录，线程不可用时主线程分片运行 |
+| [tools/build.cjs](../../tools/build.cjs)、[tools/pages.cjs](../../tools/pages.cjs) | 单文件内联资源，站点按相对引用收集文件 | 新规则以纯 JS 模块同时支持 Node 测试和浏览器。单文件内嵌工作线程源码，站点显式收录，线程不可用时主线程分片运行 |
 
 坐标换算沿用现有旋转。城内局部米坐标为 `u,v`，则世界公里坐标为 `x=t.x+(u*t.co+v*t.si)/1000`，`z=t.z+(v*t.co-u*t.si)/1000`。编辑器存定点坐标，碰撞与拾取使用同一投影。不可把战役 UI 的百分比坐标直接当作公里。
 
