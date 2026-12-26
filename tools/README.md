@@ -60,12 +60,14 @@ python tools/gazetteer.py
 python tools/regional.py fetch build
 python tools/gradient.py
 python tools/vegetation.py
+python tools/eurasia.py
 node tools/live-sites.cjs
 npm run build
 npm test
 ```
 
 - `SDC_CACHE/raw` 保存 Natural Earth、Blue Marble 和 Mapzen 原始输入。基础图层会核对 SHA-256，已缓存的高程切片可重复使用。初次构建请检查下载日志，避免缺块。高程切片属于外部维护的数据，未来的更新可能造成差异。
+- 仅重建外围地形时，设置 `SDC_CACHE` 后运行 `python tools/eurasia.py`。脚本会下载缺少的资料，生成 `data/eurasia.bin`。文件包含 4 公里网格的高程、干湿度、水域、植被和简化河道。测试页面加载、远景缩放和离线书签时，先运行 `npm run build`，再启动本机服务并执行 `node tests/world-camera.cjs`。
 - `SDC_OUTPUT` 可重定向地理输出，默认为项目的 `data` 目录。要独立检验重建结果，可在执行 Python 脚本前设置 `export SDC_OUTPUT="$SDC_CACHE/check"`。游戏、测试与单文件构建始终从项目 `data` 目录读取。
 - `places.tsv` 维护城关名、州郡与古称、经度、纬度、阵营、等级、地形分类和今址。`walls.json` 保存三座重点城邑的外垣。行序对应游戏地点编号，改变顺序或数量需同步调整规则、观景镜头、测试与存档版本。
 - `streams.tsv`、`bends.tsv` 与 `channels.py` 补绘河网，`passes.tsv` 控制部分线路经过的地标，`vistas.tsv` 指定山川观景点。`gazetteer.py` 输出 `gazetteer.js` 和 `terrain.bin`，`regional.py` 输出 `detail.bin`。

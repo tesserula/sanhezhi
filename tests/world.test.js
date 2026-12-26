@@ -7,6 +7,55 @@ const campaign=Han.create(),geo=world.create();
 const original=JSON.stringify(campaign);
 const near=(a,b,tolerance,message)=>assert.ok(Math.abs(a-b)<=tolerance,message+' '+a+' / '+b);
 const locate=(t,x,z)=>({x:t.x+x*t.co+z*t.si,z:t.z+z*t.co-x*t.si});
+test('外围实测地形与战役共用投影，山地、半岛、海洋和旧图边缘连续',()=>{
+  const {outer}=geo;
+  assert.equal(outer.step,4);
+  assert.ok(outer.streams.length>100);
+  for(const [name,lon,lat,min,max] of [
+    ['恒河以南',78,21,100,850],['伊朗高原',53,32,950,2400],['阿尔卑斯山',8,46.5,1700,4400],
+    ['喜马拉雅山',86.92,27.98,5700,9000],['黑海',34,43,0,0],['波斯湾',51,26,0,0],
+    ['孟加拉湾',88,15,0,0],['地中海',18,35,0,0],['西太平洋',150,33,0,0]
+  ]){
+    const {x,z}=world.project(lon,lat),h=geo.base(x,z),pt=world.coordinates(x,z);
+    assert.ok(x>=outer.west&&x<=outer.east&&z>=outer.north&&z<=outer.south,name);
+    assert.ok(h>=min&&h<=max,name+' '+h);
+    assert.equal(geo.shore(x,z)<0,max===0,name);
+    near(pt.lon,lon,1e-6,name);near(pt.lat,lat,1e-6,name);
+  }
+  for(let i=1;i<60;i++){
+    const x=i*world.W/60,z=i*world.H/60;
+    for(const u of [0,world.W])near(geo.base(u-.0001,z),geo.base(u+.0001,z),1,'东西接缝');
+    for(const v of [0,world.H])near(geo.base(x,v-.0001),geo.base(x,v+.0001),1,'南北接缝');
+  }
+});
+test('天下镜头限制视野长边，俯仰和旋转后的四角始终落在地形内',()=>{
+  const framing=require('../src/world/framing.js');
+  const {west,north,east,south}=geo.outer;
+  for(const aspect of [.41,.7,1,1.6,1920/890,3.6]){
+    for(const span of [480,1500,1e6])for(const pitch of [.128,.56,1.18,1.57]){
+      for(let i=0;i<24;i++)for(const x of [-1e6,1e6])for(const z of [-1e6,1e6]){
+        const yaw=i*Math.PI/12,view={x,z,yaw,width:span,elevation:pitch};
+        const {tangent}=framing.constrain(view,aspect,geo.outer);
+        const {width,elevation}=view;
+        assert.ok(Math.max(width,width/aspect)<=3840.0001);
+        // Independent ray-plane intersection from the camera position.
+        const d=.5*width/aspect/tangent,sy=Math.sin(yaw),cy=Math.cos(yaw);
+        const s=Math.sin(elevation),c=Math.cos(elevation);
+        for(const near of [-1,1])for(const side of [-1,1])for(const height of [-100,100]){
+          const v=near*tangent,length=(d*s+height)/(s+c*v);
+          assert.ok(length>0);
+          const down=d*c-length*(c-s*v),across=length*tangent*side*aspect;
+          const u=view.x+sy*down+cy*across,w=view.z+cy*down-sy*across;
+          assert.ok(u>west&&u<east&&w>north&&w<south,JSON.stringify({view,aspect,u,w}));
+        }
+      }
+    }
+  }
+  const close={...geo.towns[0],elevation:.173,yaw:.6,width:.2};
+  const before={...close};
+  framing.constrain(close,1.8,geo.outer);
+  assert.deepEqual(close,before);
+});
 test('舆图与政略、兰伯特投影和城名一致',()=>{
   assert.deepEqual([geo.W,geo.H],[3840,3456]);
   assert.equal(geo.towns.length,229);

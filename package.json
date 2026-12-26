@@ -7,6 +7,11 @@
   "scripts": {
     "start": "node tools/serve.cjs",
     "build": "node tools/build.cjs",
+    "build:battle": "node tools/build-moon.cjs battle",
+    "build:world": "node tools/build-moon.cjs world",
+    "bench:battle": "node tools/bench-battle.cjs",
+    "bench:rig": "node tools/bench-battle.cjs --rig",
+    "bench:world": "node tools/bench-world.cjs",
     "build:pages": "node tools/pages.cjs",
     "deploy": "npm test && node tools/pages.cjs --publish",
     "test": "node --test tests/*.test.js"

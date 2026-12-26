@@ -12,7 +12,7 @@ const types = {
   '.webp':'image/webp', '.svg':'image/svg+xml', '.png':'image/png',
   '.txt':'text/plain; charset=utf-8', '.md':'text/plain; charset=utf-8',
   '.mp4':'video/mp4', '.bin':'application/octet-stream', '.tsv':'text/tab-separated-values; charset=utf-8',
-  '.glb':'model/gltf-binary'
+  '.glb':'model/gltf-binary', '.wasm':'application/wasm'
 };
 const port=Number(process.env.PORT||4173);
 const server=http.createServer((request,response)=>{

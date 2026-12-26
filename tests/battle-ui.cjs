@@ -40,6 +40,9 @@ async function check(browser,offline){
   const key=k=>page.keyboard.press(k);
   const dialog=field.locator('dialog');
   await field.waitFor();
+  assert.equal(await field.getAttribute('data-formations'),'moonbit');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-motion'),'moonbit');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-legs'),'moonbit');
   assert.equal(await cmd('style').count(),0,'战场只使用写实画面');
   assert.equal(await field.locator('.battle-card').count(),4);
   assert.ok(await field.locator('.battle-speed').isHidden());
@@ -156,6 +159,9 @@ async function check(browser,offline){
   await cmd('auto').tap();await cmd('confirm').tap();
   await cmd('confirm').and(page.getByText('再演一场')).waitFor();
   await cmd('confirm').tap();await roster.waitFor();
+  assert.equal(await field.getAttribute('data-formations'),'moonbit');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-motion'),'moonbit');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-legs'),'moonbit');
   assert.deepEqual(await slots(),before);
   assert.deepEqual(errors,[]);
   console.log(offline?'离线版':'本机服务','战场布局、近观、暂停转镜、战法、演武换将、再战和战役存档隔离检查通过');

@@ -8,6 +8,8 @@ raw/
 .venv/
 .map-cache/
 /dist/
+/src/battle/moonbit/_build/
+/src/world/moonbit/_build/
 /docs/douyin-shorts/
 
 # 本地构建的离线单文件

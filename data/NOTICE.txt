@@ -12,6 +12,11 @@ https://www.naturalearthdata.com/downloads/10m-physical-vectors/
 The local vegetation indices were estimated from Blue Marble: Next Generation,
 base map, May 2004, NASA Earth Observatory, Reto Stöckli.
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/
+The outer survey in eurasia.bin uses the same projection with 4 km samples.
+Elevation and shelf depth use Mapzen Terrain Tiles at zoom 4. Land,
+lakes and river paths use Natural Earth 1:10m physical vectors. Dryness
+and vegetation are derived from NASA Blue Marble, May 2004, 21600 x 10800.
+These layers provide geographic context outside the playable theatre.
 The map, urban reconstruction, road network, historic hydrography and
 fictional campaign are independent works without endorsement from the above sources.
 

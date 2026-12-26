@@ -1,0 +1,47 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "shanhezhi/field"
+
+// Values
+pub fn bones_ptr() -> FixedArray[Float]
+
+pub fn capacity() -> Int32
+
+pub fn frontage(Int32, Int32, Double, Double, Int32, Int32, Double, Double, Double) -> Double
+
+pub fn head_ptr() -> FixedArray[Int32]
+
+pub fn hull_ptr() -> FixedArray[Double]
+
+pub fn input_ptr() -> FixedArray[Double]
+
+pub fn leg_bind_ptr() -> FixedArray[Double]
+
+pub fn leg_frame_ptr() -> FixedArray[Double]
+
+pub fn measure(Int32, Int32, Double, Double, Double, Double, Double, Double, Double, Double, Int32, Int32) -> Unit
+
+pub fn melee(Int32, Int32, Int32, Int32, Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32, Int32, Double, Double, Double, Double, Double, Double, Double) -> Unit
+
+pub fn neighbor_ptr() -> FixedArray[Int32]
+
+pub fn output_ptr() -> FixedArray[Double]
+
+pub fn prepare_legs(Int32, Int32) -> Int32
+
+pub fn solve_legs(Int32) -> Int32
+
+pub fn step(Int32, Double, Double, Int32) -> Int32
+
+pub fn strike_ptr() -> FixedArray[Double]
+
+pub fn version() -> Int32
+
+pub fn volley(Double, Double, Double, Double, Double, Double, Int32, Double, Double) -> Double
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

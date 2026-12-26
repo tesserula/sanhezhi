@@ -30,6 +30,9 @@ async function restore(browser){
   assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).battle.elapsed,saveKey),elapsed);
   release();
   await page.locator('#battlefield').waitFor();
+  assert.equal(await page.locator('#battlefield').getAttribute('data-formations'),'moonbit');
+  assert.equal(await page.locator('.battle-canvas').getAttribute('data-motion'),'moonbit');
+  assert.equal(await page.locator('.battle-canvas').getAttribute('data-legs'),'moonbit');
   assert.equal(await page.locator('#loading,.battle-loading').count(),0);
   await page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem(k)).battle.elapsed>t,[saveKey,elapsed]);
   assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).battle.speed,saveKey),2);
@@ -73,7 +76,13 @@ async function check(browser){
   await page.route('**/battle_archer_mesh.bin',async r=>{await gate;await r.continue()},{times:1});
   const go=()=>page.goto(base+'?view=horse#演武',{waitUntil:'domcontentloaded'});
   const cover=page.locator('.battle-loading'),field=page.locator('#battlefield');
+  let continueKernel;
+  const waitKernel=new Promise(resolve=>continueKernel=resolve);
+  await page.route('**/assets/field.wasm',async route=>{await waitKernel;await route.continue()},{times:1});
   await go();
+  await cover.getByText('正在准备战场模拟').waitFor();
+  assert.ok(await field.isHidden());
+  continueKernel();
   await cover.getByText('正在载入弓兵').waitFor();
   assert.ok(await field.isHidden());
   assert.ok(await cover.getByRole('button').isHidden());
@@ -84,6 +93,10 @@ async function check(browser){
   assert.deepEqual(await page.evaluate(()=>atEntry.names),[]);
   release();
   await field.waitFor();
+  assert.equal(await field.getAttribute('data-formations'),'moonbit');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-motion'),'moonbit');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-legs'),'moonbit');
+  assert.equal(requests.filter(k=>k==='field.wasm').length,1);
   assert.ok(await cover.count()===0);
   const stats=await page.evaluate(()=>atEntry);
   assert.equal(stats.first.screen,false);
@@ -103,6 +116,8 @@ async function check(browser){
   await page.keyboard.press('4');
   await field.locator('.battle-roster').selectOption('3');
   await field.getByText(/我将 · 诸葛亮/).waitFor();
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-motion'),'moonbit');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-legs'),'moonbit');
   assert.deepEqual(requests.slice(initial),[],'进入后或切换近景不应再发起资源请求');
   console.log('慢速加载、首帧、进度、切换近景和换将检查通过');
 
@@ -118,8 +133,27 @@ async function check(browser){
   await field.waitFor();
   assert.ok(await page.evaluate(()=>atEntry.first.names.includes('Meshy horse / close')));
   assert.deepEqual(errors,[]);
-  await page.close();
   console.log('战马加载失败、原地重试和新模型首帧检查通过');
+  await page.route('**/assets/field.wasm',r=>r.abort(),{times:1});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await field.waitFor();
+  assert.equal(await field.getAttribute('data-formations'),'js');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-motion'),'js');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-legs'),'js');
+  assert.ok(await field.locator('[data-battle-command=start]').isVisible());
+  assert.deepEqual(errors,[]);
+  console.log('Wasm 请求失败时战场可使用 JavaScript 开局');
+  const before=requests.length;
+  await page.goto(base+'?engine=js#演武',{waitUntil:'domcontentloaded'});
+  await field.waitFor();
+  assert.equal(await field.getAttribute('data-formations'),'js');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-motion'),'js');
+  assert.equal(await field.locator('.battle-canvas').getAttribute('data-legs'),'js');
+  assert.ok(!requests.slice(before).includes('field.wasm'));
+  await field.locator('[data-battle-command=start]').click();
+  assert.deepEqual(errors,[]);
+  console.log('强制 JavaScript 演武跳过 Wasm 请求并成功开战');
+  await page.close();
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});

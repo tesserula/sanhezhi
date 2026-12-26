@@ -33,7 +33,7 @@ function chengduSimulation(send){
     const online=grid.map((k,i)=>k===1?dist[i]>=0:k>1&&graph[i].some(j=>dist[j]>=0));
     return {online,dist,queue};
   }
-  let world,links,sitesByCity,officers,districts,armies,active,roadAtlas,battleEngine;
+  let world,links,sitesByCity,officers,districts,armies,active,roadAtlas,battleEngine,fieldKernel;
   let speed=0,focus=true,hidden=false,building=false,clock=0,last=0,showTraffic=true;
   let battleNotice='',waitingForField=false;
   // The follow camera covers about 76 m. An ordinary campaign second can
@@ -816,6 +816,7 @@ function chengduSimulation(send){
       else if(world.cities.every(c=>c.f===world.player))world.status='won';
     };
     battleEngine=makeBattle(world,officers,era.factions,completeBattle);
+    if(fieldKernel)battleEngine.useKernel(fieldKernel);
     armies=makeArmies(world,links,book,officers,districts,report,era.factions,battleEngine);
     battleEngine.restore();
     // Keep an in-progress save at its exact time and speed until the
@@ -888,6 +889,12 @@ function chengduSimulation(send){
     const type=m.type;
     if(type==='hidden'){hidden=!!m.value;last=performance.now();return}
     if(type==='init'){initialize(m);return snapshot(true)}
+    if(type==='battleKernel'){
+      const instantiate=typeof module==='undefined'?battleKernel:require('../battle/engine.js').battleKernel;
+      fieldKernel=instantiate(m.compiled);
+      battleEngine?.useKernel(fieldKernel);
+      return send({kernelReady:!!fieldKernel});
+    }
     if(!world)return;
     if(type==='battleReady'){
       if(m.epoch===epoch&&world.battle?.id===m.id){waitingForField=false;last=performance.now()}
@@ -1019,5 +1026,8 @@ function chengduThread(){
     postMessage(data,buffers);
   });
   onmessage=e=>engine.receive(e.data);
+  // Some engines reject the compiled module when deserializing it in a
+  // worker. Release the pending battle entry with the JS rules intact.
+  onmessageerror=()=>postMessage({kernelReady:false});
   setInterval(()=>engine.tick(performance.now()),80);
 }

@@ -88,7 +88,28 @@
     return {step,size,samples,sites,read,get resident(){return cache.size},lakes:info.lakes||[],
       vistas:vistas.map(([name,x,z,degrees],i)=>({name,x,z,i,heading:degrees==null?null:degrees*rad}))};
   }
-  function decode(raw,survey){
+  // The surrounding survey has its own sampling interval. Keep the original
+  // kilometre grid, city IDs and campaign percentages independent of it.
+  function decodeEurasia(packet){
+    const offset=4+new DataView(packet.buffer,packet.byteOffset,4).getUint32(0,true);
+    const {west,north,cols,rows,step,streams}=JSON.parse(new TextDecoder().decode(packet.subarray(4,offset)));
+    const length=cols*rows;
+    if(offset+4*length!==packet.length)throw Error('外围地形资料不完整');
+    const pixels=new Uint8Array(4*length);
+    for(let i=0,k=offset;i<length;i++,k++){
+      pixels[4*i]=packet[k];pixels[4*i+1]=packet[k+length];
+      pixels[4*i+2]=packet[k+2*length];pixels[4*i+3]=packet[k+3*length];
+    }
+    function sample(x,z,channel){
+      const u=clamp((x-west)/step,0,cols-1.001),v=clamp((z-north)/step,0,rows-1.001);
+      const i=Math.floor(u),j=Math.floor(v),k=4*(i+cols*j)+channel,b=k+4*cols;
+      return mix(mix(pixels[k],pixels[k+4],u-i),mix(pixels[b],pixels[b+4],u-i),v-j);
+    }
+    return {west,north,east:west+(cols-1)*step,south:north+(rows-1)*step,step,cols,rows,pixels,
+      streams:streams.map(([rank,pts])=>({...line(pts,10),rank})),
+      elevation:(x,z)=>sample(x,z,0)**2/7,wet:(x,z)=>sample(x,z,2)>84};
+  }
+  function decode(raw,survey,outer,mapModule=null){
     let offset=0;
     function heights(w,h){
       const length=w*h,v=new Int16Array(length);
@@ -105,12 +126,16 @@
     const fine=heights(R,R*records.places.length);
     const network=JSON.parse(new TextDecoder().decode(raw.subarray(offset)));
     if(network.roads.length!==records.roads.length)throw Error('舆图和道路数据版本不一致');
-    return data={earth,coast,fine,network,survey:decodeSurvey(survey)};
+    return data={earth,coast,fine,network,survey:decodeSurvey(survey),outer:decodeEurasia(outer),mapModule,noiseTable:values};
   }
   async function load(){
     if(data)return data;
     if(isNode)return local();
-    return decode(...await Promise.all([unpack('terrain','HanRelief'),unpack('detail','HanDetail')]));
+    const mode=new URLSearchParams(location.search).get('engine');
+    return decode(...await Promise.all([
+      unpack('terrain','HanRelief'),unpack('detail','HanDetail'),unpack('eurasia','HanEurasia'),
+      loadSimulationModule('assets/atlas.wasm',mode,root.HanAtlasWasm)
+    ]));
   }
   async function unpack(name,key){
     let stream;
@@ -128,17 +153,17 @@
   }
   function local(){
     const read=name=>require('node:zlib').inflateSync(require('node:fs').readFileSync(require('node:path').join(__dirname,'../../data/'+name+'.bin')));
-    return data||decode(read('terrain'),read('detail'));
+    return data||decode(read('terrain'),read('detail'),read('eurasia'));
   }
   function grid(v,w,x,z,offset=0){
     const i=x|0,j=z|0,k=offset+i+j*w;
     return mix(mix(v[k],v[k+1],x-i),mix(v[k+w],v[k+w+1],x-i),z-j);
   }
-  function line(values){
+  function line(values,units=1000){
     const pts=[];
-    let total=0,left=W,top=H,right=0,bottom=0;
+    let total=0,left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
     for(let i=0;i<values.length;i+=2){
-      const x=values[i]/1000,z=values[i+1]/1000;
+      const x=values[i]/units,z=values[i+1]/units;
       const p={x,z};
       if(i)total+=dist(pts[pts.length-1],p);
       left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,z);bottom=Math.max(bottom,z);
@@ -222,7 +247,7 @@
   function create(){
     const raw=isNode?local():data;
     if(!raw)throw Error('地形尚在载入');
-    const {earth,coast,fine,network,survey}=raw;
+    const {earth,coast,fine,network,survey,outer}=raw;
     const towns=records.places.map(c=>({...c,royal:c.rank===5,angle:c.angle*rad,ix:Math.round(c.x*4)/4,iz:Math.round(c.z*4)/4,co:Math.cos(c.angle*rad),si:Math.sin(c.angle*rad)}));
     const rivers=network.rivers.map(([name,width,pts],id)=>Object.assign(line(pts),{id,name,width}));
     const tracks=network.roads.map((v,id)=>{
@@ -255,7 +280,12 @@
       return l;
     });
     function lake(x,z){return lakeIndex.get(lakeKey(x,z))?.find(l=>l.inside(x,z))}
-    const base=(x,z)=>grid(earth,W+1,clamp(x,0,W-.001),clamp(z,0,H-.001));
+    function base(x,z){
+      const rim=Math.min(x,z,W-x,H-z);
+      if(rim<=0)return outer.elevation(x,z);
+      const value=grid(earth,W+1,x,z);
+      return rim>=96?value:mix(outer.elevation(x,z),value,smooth(0,96,rim));
+    }
     // The recorded widths are a visual baseline, not historical surveys.
     // Use cross-valley relief to contract the channel between mountain spurs.
     for(const r of rivers){
@@ -320,6 +350,7 @@
       if(previous!==station)micro=station?survey.read(station):null;
     }
     function shore(x,z){
+      if(x<0||z<0||x>W||z>H)return outer.wet(x,z)?-1:2;
       const n=coast[clamp(Math.round(z),0,H)*(W+1)+clamp(Math.round(x),0,W)];
       if(n>1||n===1&&lakes.length<2||lake(x,z))return -1;
       const p=river(x,z);
@@ -335,7 +366,7 @@
         return p;
       }
     }
-    const geo={W,H,towns,tracks,rivers,raw,base,river,road,nearest,shore,sampleLocal,townDistance,surface,elevation,configure,
+    const geo={W,H,towns,tracks,rivers,outer,raw,base,river,road,nearest,shore,sampleLocal,townDistance,surface,elevation,configure,
       crossings:crossings(tracks,river),vistas,lakes,lake,get highWeight(){return highWeight},get station(){return station},
       get exaggeration(){return scale},get localWeight(){return weight},get panel(){return panel},
       track:(a,b)=>tracks.find(r=>(r.a===a&&r.b===b)||(r.a===b&&r.b===a))};

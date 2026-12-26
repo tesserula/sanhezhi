@@ -3,7 +3,7 @@
  * chart. All anchors, boundaries, distances and roads use one projection. */
 (function(root){
   'use strict';
-  const {W,H,clamp,mix,coordinates}=HanWorld;
+  const {W,H,clamp,mix}=HanWorld;
   const realm=Han.palette.map(c=>'#'+c.slice(1).match(/../g).map(v=>Math.round(68+parseInt(v,16)*.73).toString(16)).join(''));
   function relief(geo,width){
     const canvas=document.createElement('canvas'),height=Math.round(width*H/W);
@@ -40,11 +40,11 @@
     const span=(w<560?68:107)/scale;
     const order=10**Math.floor(Math.log10(span));
     const km=order*(span/order<2?1:span/order<5?2:5);
-    const p=coordinates(x,z),e=Math.round(ctx.geo.elevation(x,z));
+    const e=Math.round(ctx.geo.elevation(x,z));
     const bar=el.firstElementChild,read=el.lastElementChild;
     bar.style.width=(scale*km).toFixed(1)+'px';
     bar.textContent=km<1?Math.round(km*1000)+' 米':Math.round(km)+' 公里';
-    read.textContent=p.lon.toFixed(2)+'°E  '+p.lat.toFixed(2)+'°N  '+(e?e.toLocaleString('zh-CN')+' m':'水域');
+    read.textContent=HanSurvey.coordinateLabel(x,z,2)+'　'+(ctx.geo.shore(x,z)<0?'水域':e.toLocaleString('zh-CN')+' m');
     const key=width>1160?'all':width>18?'region':width>1.1?'city':'gate';
     for(const b of host.querySelectorAll('#ranges [data-scope]'))b.classList.toggle('active',b.dataset.scope===key);
   }
@@ -61,8 +61,11 @@
     const priority=['长江','黄河','汉水','渭水','淮水','嘉陵江','湘水','赣水','泗水','辽水','岷江','钱塘江','汾水','沅水','金沙江','西江','洛水','郫江'];
     const order=r=>priority.includes(r.name)?priority.indexOf(r.name):70;
     const lines=[...geo.rivers].sort((a,b)=>order(a)-order(b)||b.total-a.total);
+    const main=geo.rivers.filter(r=>r.width>=.34&&r.total>145);
+    const outer=geo.outer.streams.filter(r=>r.rank<=4);
+    const tributaries=geo.outer.streams.filter(r=>r.rank>4);
     const font='"STKaiti","Kaiti SC","Songti SC","SimSun",serif';
-    const marks=HanSurvey.ranges.slice().sort((a,b)=>b.r-a.r);
+    const marks=HanSurvey.ranges.concat(HanSurvey.outerRanges).sort((a,b)=>b.r-a.r);
     const pins=geo.vistas.filter(v=>!marks.some(a=>a.name===v.name));
     function draw(selected,kept,overlap){
       const width=view.width;
@@ -81,7 +84,7 @@
       // are smaller than a pixel. Retain the strategic network as a quiet
       // cartographic layer so a country view still communicates the passes
       // and corridors between capitals without drawing every county track.
-      if(width>420&&width<3820){
+      if(width>420){
         const fade=clamp((width-420)/760,0,1)*(.82-.18*clamp((width-2480)/1340,0,1));
         g.save();g.beginPath();
         for(const line of strategic){
@@ -105,11 +108,10 @@
       // dropped below a pixel. Draw a restrained blue-grey cartographic
       // stroke under the place names; close views continue to use the actual
       // dynamic water surface and never receive this overlay.
-      if(width>760&&width<3820){
-        const fade=clamp((width-760)/920,0,1)*(.86-.24*clamp((width-2500)/1320,0,1));
-        const main=geo.rivers.filter(r=>r.width>=.34&&r.total>145);
+      function rivers(paths,fade){
+        if(fade<=0)return;
         g.save();g.beginPath();
-        for(const line of main){
+        for(const line of paths){
           if(!line.contains(view.x,view.z,reach*1.08))continue;
           let started=false,last=null;
           for(const v of line.pts){
@@ -126,6 +128,9 @@
         g.globalAlpha=.62*fade;g.lineWidth=1.05;g.strokeStyle='#82b8c5';g.stroke();
         g.restore();
       }
+      rivers(main,clamp((width-760)/920,0,1)*(.86-.24*clamp((width-2500)/1320,0,1)));
+      rivers(outer,clamp((width-90)/320,0,1)*.93);
+      rivers(tributaries,clamp((width-90)/320,0,1)*(.73-.34*clamp((width-900)/2170,0,1)));
       if(width>14&&width<1390){
         const brightness=Math.min(1,(width-14)/47,(1390-width)/570);
         g.beginPath();
@@ -192,7 +197,7 @@
       for(const a of features){
         if(!inSight(a,reach)||count>=max)continue;
         if(a.r&&(width>a.r*42||width<Math.min(a.r*.31,14)))continue;
-        const water=/湖$|海$|水$|江$/.test(a.name);
+        const water=/[湖海水江洋湾]$/.test(a.name);
          const size=width>1000?17:width<30?14:15;
          if(caption(a.name,project(a),water?1:2,0,w<620?size-2:size,width>720?9:4))count++;
       }

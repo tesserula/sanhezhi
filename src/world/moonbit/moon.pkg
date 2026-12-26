@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "wasm": { "export-memory-name": "memory" } },
+)

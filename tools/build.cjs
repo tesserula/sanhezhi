@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {deflateSync} = require('node:zlib');
-const {root, load, read, entry, notices, images, meshes, stylesheet} = require('./site.cjs');
+const {root, load, read, entry, notices, images, meshes, field, atlas, stylesheet} = require('./site.cjs');
 const mime = {'.svg':'image/svg+xml', '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png'};
 function uri(file) {
   const type = mime[path.extname(file)];
@@ -19,6 +19,7 @@ for (const name of meshes) {
 }
 const relief = load('data/terrain.bin').toString('base64');
 const detail = load('data/detail.bin').toString('base64');
+const eurasia = load('data/eurasia.bin').toString('base64');
 const script = src => `<script>${src.replace(/<\/script/gi, '<\\/script')}</script>`;
 const html = entry()
   .replace(/<link rel="preload"[^>]+>/g, '')
@@ -27,7 +28,7 @@ const html = entry()
     `<style>${stylesheet(file, uri)}</style>`)
   .replace(/<script src="([^"]+)"><\/script>/g, (_, file) => script(read(file)))
   .replace('</body>', () => `<template id="licenses">${notices.map(read).join('\n')}</template></body>`)
-  .replace('</head>', () => script(`window.HanRelief="${relief}";window.HanDetail="${detail}";window.HanAssets=${JSON.stringify(assets)};`) + '\n</head>');
+  .replace('</head>', () => script(`window.HanField="${load(field).toString('base64')}";window.HanAtlasWasm="${load(atlas).toString('base64')}";window.HanRelief="${relief}";window.HanDetail="${detail}";window.HanEurasia="${eurasia}";window.HanAssets=${JSON.stringify(assets)};`) + '\n</head>');
 if (/<(?:link|script) [^>]*(?:href|src)="(?!data:)/i.test(html) || !html.includes('window.HanAssets=')) {
   throw new Error('有资源未打包');
 }

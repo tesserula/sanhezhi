@@ -7,6 +7,10 @@ the game client, simulation, tests and build tools. See LICENSE for the
 full text. The source and its revision history are available at
 https://github.com/yorkiemakoto/sanhezhi
 
+The WebAssembly modules assets/field.wasm and assets/atlas.wasm are compiled
+from the MoonBit sources in src/battle/moonbit/ and src/world/moonbit/,
+respectively. See CONTRIBUTING.md for build and verification instructions.
+
 This Source Code Form is subject to the terms of the Mozilla Public
 License, v. 2.0. If a copy of the MPL was not distributed with this
 file, You can obtain one at https://mozilla.org/MPL/2.0/.

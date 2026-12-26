@@ -28,6 +28,8 @@ npm start
 | 开局势力、行军和城池易主 | `node --test tests/campaigns.test.js tests/realm.test.js` |
 | 新修一条路对粮运的影响 | `node --test tests/live.test.js tests/roads.test.js` |
 | 武将、战法和战场镜头 | `node --test tests/battle.test.js tests/battle-camera.test.js` |
+| MoonBit 与 JavaScript 的战斗结果、士兵动作和故障回退 | `node --test tests/battle-engine.test.js` |
+| 地形纹理、海岸接缝、城池易主与重绘回退 | `node --test tests/world-raster.test.js` |
 | 城关位置、地形与河网 | `node --test tests/world.test.js` |
 
 `npm run build` 在根目录生成 `山河志.html`，可以断网后双击测试。直接通过文件管理器打开 `index.html` 也会跳转到这个文件。使用 `npm start` 则直接读取源码。
@@ -37,6 +39,46 @@ npm start
 ```sh
 GAME_URL=http://127.0.0.1:4173/dist/ node tests/battle-loading.cjs
 ```
+
+## 地图与战场的 MoonBit 模块
+
+运行和打包游戏直接使用仓库里的 [atlas.wasm](assets/atlas.wasm) 和 [field.wasm](assets/field.wasm)。启动 `npm start` 后，打开[天下](http://127.0.0.1:4173/#天下)或[演武](http://127.0.0.1:4173/#演武)。在井号前加上 `?engine=js` 可跳过两个模块，分别进入[天下对照版](http://127.0.0.1:4173/?engine=js#天下)和[演武对照版](http://127.0.0.1:4173/?engine=js#演武)。
+
+| 从页面元素查看当前引擎 | 负责的计算 |
+| --- | --- |
+| `#world canvas[data-map]` | 地形和势力纹理 |
+| `#battlefield[data-formations]` | 阵型与伤亡结算 |
+| `.battle-canvas[data-motion]` | 单兵移动、碰撞和索敌 |
+| `.battle-canvas[data-legs]` | 中远景步兵的腿部动作 |
+
+[大地图模块](src/world/moonbit/) 每批生成 80 行地形纹理，上下各多读 5 行，海岸滤波和地形起伏都能跨越批次边界。划分势力范围时，先按 320 公里网格索引城池，再查找 290 公里内最近的城池。城池易主只需按归属快照重画颜色和边界。[raster.js](src/world/raster.js) 保留完整的 JavaScript 实现，出错时会重算受影响的纹理。
+
+[战场模块](src/battle/moonbit/) 负责阵型接触、交战宽度、近战伤害、骑兵冲击和齐射伤害。JavaScript 处理军令、AI、战斗时钟和存档。战役 Worker 和画面线程各自实例化同一份模块，演武在主线程运行。伤亡按部队结算，镜头和帧率不影响战果。
+
+每次更新单兵时，[actors.js](src/battle/actors.js) 先采样队形，[engine.js](src/battle/engine.js) 再批量传入目标位置和受击状态。MoonBit 按固定编号保留士兵的运动、碰撞、索敌和攻击状态，阵亡补位时只改变队列顺序。每场最多分配 2,048 个单兵编号，当前八队满编最多显示 1,896 人。若超过容量或单兵计算出错，JavaScript 会从上一帧的完整状态重算这一步并继续。
+
+[步态求解](src/battle/moonbit/legs.mbt) 每批处理 64 名步兵，直接写入 Three.js 使用的骨骼矩阵。落脚点和膝盖位置在该批计算完成后一起生效，盾牌用同一帧的膝盖位置判断避让。近景脚下的坡面采样、骑手与战马动作由 [rig.js](src/battle/rig.js) 处理。某批计算失败时，JavaScript 会从原来的落脚点重算这一批。
+
+### 构建与验证
+
+修改 `.mbt` 文件时需要安装 MoonBit 工具链。当前预编译文件使用 `moon 0.1.20261207` 和 `moonc v1.0.0-rc2+ca74ebe6d`，目标为 `wasm`。构建脚本在 PATH 和 `~/.moon/bin` 中查找 `moon` 及随附的 `moon-wasm-opt`。也可以用 `MOON_BIN` 指定 `moon` 的路径。使用 `-O3` 优化时保留严格浮点运算，便于逐帧回放。
+
+```sh
+npm run build:world
+npm run build:battle
+node --test tests/world-raster.test.js tests/battle-engine.test.js
+npm run bench:world
+npm run bench:battle
+npm run bench:rig
+```
+
+三个基准都包含 JavaScript 与 Wasm 之间的读写成本。它们只测 CPU 上的指定步骤，不能据此推算游戏帧率。
+
+- `bench:world` 使用完整地形和城池，预热一次再取五轮中位数，分别记录纹理生成、区域划分和着色。
+- `bench:battle` 用同一组天水军令逐步核对 1,500 步，再为每个引擎计时三轮，每轮 1,500 步。只计单兵模拟耗时。
+- `bench:rig` 逐字节核对前 180 帧的骨骼矩阵，再运行 1,200 帧。只计全身骨骼更新耗时，包含近景采样和盾牌避让。
+
+提交源码时请一并更新对应的 `.wasm` 文件。用相同工具链运行 `npm run build:world -- --check` 或 `npm run build:battle -- --check` 可逐字节核对，保留现有文件。离线版把两个模块嵌入 HTML，Pages 版将其复制到站点的 `assets/` 目录。
 
 ## 提交改动
 
@@ -55,6 +97,8 @@ GAME_URL=http://127.0.0.1:4173/dist/ node tests/battle-loading.cjs
 | [src/city/](src/city/) | 城内规划、营造目录、道路和建造交互 |
 | [src/world/](src/world/) | 地理投影与大地图镜头，`cities/` 负责城郭建筑，`render/` 负责地形、水面和光照 |
 | [src/battle/](src/battle/) | 战斗结算、战场界面、相机、兵种、骨骼与动作 |
+| [src/world/moonbit/](src/world/moonbit/) | 地形、海岸与势力纹理 |
+| [src/battle/moonbit/](src/battle/moonbit/) | 单兵运动、步态、碰撞、阵型接触与伤害计算 |
 | [src/styles/](src/styles/) | 基础样式、战役和战场样式 |
 | [assets/](assets/)、[data/](data/)、[vendor/](vendor/) | 游戏美术资源、地形与剧本数据、第三方库及署名 |
 | [tools/](tools/README.md)、[tests/](tests/)、[docs/](docs/) | 构建与素材制作、自动化测试、图录与设计记录 |

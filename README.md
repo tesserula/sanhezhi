@@ -71,6 +71,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/) with hardware acceleration enabled
 
 - `npm run build` creates a standalone offline copy named `山河志.html`.
 - `npm test` runs the simulation, map, combat and build tests.
+- `npm run bench:world`, `npm run bench:battle` and `npm run bench:rig` compare map preparation, troop movement and animation in JavaScript and [MoonBit](CONTRIBUTING.md#地图与战场的-moonbit-模块). Both WebAssembly modules ship with the game.
 - `npm run build:pages` generates a static site in `dist/`. See the [deployment guide](CONTRIBUTING.md#github-pages) for GitHub Pages.
 
 Saves stay in your browser. The hosted game, local server and offline file keep separate progress. Use **菜单 → 手动存档** to keep a manual save before you start a new campaign.

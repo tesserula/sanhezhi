@@ -58,6 +58,7 @@ npm start
 
 - `npm run build` 生成可双击游玩的离线文件 `山河志.html`。
 - `npm test` 运行模拟、地图、战斗与构建测试。静态站点的构建和发布见[开发指南](CONTRIBUTING.md#github-pages)。
+- `npm run bench:world`、`npm run bench:battle` 和 `npm run bench:rig` 分别对比 JavaScript 与 [MoonBit](CONTRIBUTING.md#地图与战场的-moonbit-模块) 处理地形、单兵运动和骨骼动作的耗时。仓库附带两个编译好的 WebAssembly 模块。
 
 **存档保存在当前浏览器里。** 在线版、本机服务和离线文件各用各的进度。新开战役前，可以先在菜单中手动存档。
 

@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "shanhezhi/atlas"
+
+// Values
+pub fn center_ptr() -> FixedArray[Double]
+
+pub fn dem_ptr() -> FixedArray[Int16]
+
+pub fn house_ptr() -> FixedArray[Byte]
+
+pub fn owner_ptr() -> FixedArray[UInt16]
+
+pub fn paint(Int32, Int32) -> Int32
+
+pub fn palette_ptr() -> FixedArray[Byte]
+
+pub fn partition(Int32, Int32, Int32, Double, Double) -> Int32
+
+pub fn pixel_ptr() -> FixedArray[Byte]
+
+pub fn rows() -> Int32
+
+pub fn seed_ptr() -> FixedArray[Float]
+
+pub fn shore_ptr() -> FixedArray[Byte]
+
+pub fn surface(Int32, Int32, Int32, Int32, Int32) -> Int32
+
+pub fn version() -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

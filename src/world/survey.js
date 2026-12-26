@@ -15,6 +15,33 @@
     ['南岭',112.85,24.95,127],['武夷山',117.76,27.7,74],['东海',124.84,28.64,320],
     ['黄海',123.9,34.9,235],['渤海',119.91,38.5,134],['南海',114.8,19.83,310]
   ].map(([name,lon,lat,r])=>({name,...project(lon,lat),r}));
+  // Geographic labels only. They are independent of the city roster and
+  // do not become targets for a march, a siege or a city visit.
+  const outerRanges=[
+    ['喜马拉雅山',84.3,28.8,365],['塔里木盆地',82.6,39,220],['天山',82.5,42.7,172],
+    ['帕米尔高原',73.4,38.3,185],['昆仑山',82,35.7,213],['兴都库什山',69.8,35.8,132],
+    ['印度河平原',71.3,29.1,166],['恒河平原',82.5,25.9,230],['德干高原',77.3,17.2,295],
+    ['印度洋',76,4,530],['阿拉伯海',65,16.4,365],['孟加拉湾',88.2,15.5,365],
+    ['伊朗高原',54.4,32.7,257],['两河流域',44.4,33,183],['波斯湾',51.6,26.1,105],
+    ['阿拉伯半岛',44.5,22.6,280],['红海',38.3,21.1,138],['里海',51,41.6,189],
+    ['高加索山',44,42.7,115],['小亚细亚',34.1,39.1,207],['黑海',34.6,43.3,207],
+    ['地中海',19,35.6,385],['巴尔干半岛',22.1,42.3,165],['亚平宁半岛',12.6,42.4,135],
+    ['阿尔卑斯山',10,46.6,164],['伊比利亚半岛',-3.7,40.1,201],['喀尔巴阡山',24.8,47.2,142],
+    ['多瑙河平原',19.3,46.3,92],['波罗的海',19.8,57.6,169],['北海',3.5,56.3,178],
+    ['东欧平原',34.6,54,330],['乌拉尔山',59.5,58,156],['贝加尔湖',108.2,53.5,108],
+    ['蒙古高原',105,47.5,313],['大兴安岭',122.4,49.5,118],['鄂霍次克海',148,53,264],
+    ['日本海',134.5,40.1,198],['太平洋',146,28,467],['中南半岛',103.2,14.3,185],
+    ['马来半岛',101.4,5.4,108],['苏门答腊岛',101.6,-.7,157],['吕宋岛',121,16.6,116]
+  ].map(([name,lon,lat,r])=>({name,...project(lon,lat),r}));
+  const regions=[
+    ['印度',79,20.2,3620,-.28],['中东',47,31,3440,-.57],['欧洲',14.8,43.2,3760,-.86]
+  ].map(([name,lon,lat,width,yaw])=>({name,...project(lon,lat),width,yaw,elevation:1.07}));
+  function coordinateLabel(x,z,precision){
+    const {lon,lat}=coordinates(x,z);
+    const east=(lon+540)%360-180;
+    return Math.abs(east).toFixed(precision)+(east<0?'°W':'°E')+'　'+
+      Math.abs(lat).toFixed(precision)+(lat<0?'°S':'°N');
+  }
   function local(t,x,z,width,yaw=.38,elevation=.37){
     return {x:t.x+x*t.co+z*t.si,z:t.z+z*t.co-x*t.si,width,yaw:t.angle+yaw,elevation};
   }
@@ -170,14 +197,17 @@
   function identify(ctx,x,y){
     const {geo,view}=ctx;
     const p=ctx.unproject(x,y,true);
-    if(p.sky||p.x<0||p.z<0||p.x>geo.W||p.z>geo.H)return;
+    if(p.sky)return;
+    const height=geo.shore(p.x,p.z)<0?'水面':'约 '+Math.round(geo.elevation(p.x,p.z))+' 米';
+    const detail=coordinateLabel(p.x,p.z,3)+'　'+height;
+    if(p.x<0||p.z<0||p.x>geo.W||p.z>geo.H){
+      const place=outerRanges.find(a=>Math.hypot(p.x-a.x,p.z-a.z)<a.r);
+      if(place)return {...p,title:place.name,detail};
+      return;
+    }
     const t=geo.nearest(p.x,p.z),d=geo.townDistance(t,p.x,p.z);
     const ratio=view.width/ctx.size().w;
     const river=geo.river(p.x,p.z),road=geo.road(p.x,p.z);
-    const {lon,lat}=coordinates(p.x,p.z);
-    const h=geo.elevation(p.x,p.z);
-    const height=geo.shore(p.x,p.z)<0?'水面':'约 '+Math.round(h)+' 米';
-    const detail=lon.toFixed(3)+'°E　'+lat.toFixed(3)+'°N　'+height;
     let title='',extra='';
     const gatepost=geo.vistas.find(o=>o.heading!=null&&Math.hypot(p.x-o.x,p.z-o.z)<Math.max(.108,ratio*5));
     if(gatepost&&view.width<61)return {...p,title:gatepost.name+' · '+(gatepost.i===35?'栈道':'关楼'),detail};
@@ -216,5 +246,5 @@
     }
     return {...p,title,detail:extra.includes('公里')?extra:detail};
   }
-  root.HanSurvey={pose,detailPose,market,identify,ranges,local,groups,landmark,waters,waterView};
+  root.HanSurvey={pose,detailPose,market,identify,ranges,outerRanges,coordinateLabel,regions,local,groups,landmark,waters,waterView};
 })(window);
