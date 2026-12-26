@@ -44,6 +44,7 @@ async function check(browser){
     if(/WebGLProgram|INVALID_OPERATION|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,200));
   });
   page.on('request',r=>{
+    if(/^https?:/.test(r.url())&&!r.url().startsWith(base))errors.push('请求超出了站点目录 '+r.url());
     if(r.url().startsWith(base+'assets/'))requests.push(r.url().slice(base.length+7));
   });
   await page.addInitScript(()=>{
