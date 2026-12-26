@@ -106,6 +106,7 @@ npm run build
 
 ```sh
 node tests/play.cjs
+node tests/audio.cjs
 node tests/realm.cjs
 node tests/realm-map.cjs
 node tests/campaigns.cjs

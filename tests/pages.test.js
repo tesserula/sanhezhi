@@ -14,6 +14,9 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
   const files = build(out);
   for (const name of ['.nojekyll', 'data/terrain.bin', 'data/detail.bin', 'data/eurasia.bin', 'src/world/framing.js',
     'src/world/raster.js', 'src/wasm.js', 'assets/atlas.wasm', 'docs/城邑图录.html', 'docs/江河湖海对照.html',
+    'src/audio.js', 'src/styles/audio.css', 'assets/audio/realm.mp3', 'assets/audio/city.mp3',
+    'assets/audio/scenic.mp3', 'assets/audio/battle.mp3', 'assets/audio/piece.mp3', 'assets/audio/build.mp3',
+    'assets/audio/drums.mp3', 'assets/audio/volley.mp3', 'assets/audio/hooves.mp3', 'assets/audio/steel.mp3', 'assets/audio/gong.mp3',
     'src/main.js', 'src/game.js', 'src/campaign/simulation.js', 'src/city/roads.js', 'src/world/geography.js',
     'src/styles/base.css', 'src/styles/campaign.css', 'src/styles/battle.css',
     'src/battle/camera.js', 'src/battle/actors.js', 'src/battle/engine.js', 'assets/field.wasm', 'src/battle/motion.js', 'src/battle/rig.js', 'src/battle/equipment.js', 'assets/battle_faces.webp', 'assets/battle_gear.webp',
@@ -36,7 +39,7 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
   for (const file of files) {
     assert.ok(new URL(file, base).href.startsWith(base.href), file);
     assert.ok(fs.statSync(path.join(out, file)).isFile(), file);
-    assert.doesNotMatch(file, /^(?:tools\/|tests\/|serve\.js|build\.js|山河志\.html)|\.mp4$/);
+    assert.doesNotMatch(file, /^(?:tools\/|tests\/|serve\.js|build\.js|山河志\.html|raw\/)|\.(?:mp4|wav|dat)$/);
   }
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   assert.match(html, /SPDX-License-Identifier: MPL-2\.0/);

@@ -115,7 +115,14 @@ async function campaign(browser,{touch=false,packed=false,flat=false}={}){
     assert.equal(saved.districts[7].builds.length,0);
     await p.reload();await city(128);
     assert.deepEqual(await auto(),saved);
-    await click('speed:8');await p.waitForFunction(()=>s.cities[0].f===s.player);
+    await click('speed:8');
+    // A player-led attack now opens the deployment screen on arrival.
+    // Complete the battle before testing capture and the new town's works.
+    for(const command of ['start','auto','confirm']){
+      const control=p.locator('#battlefield [data-battle-command="'+command+'"]');
+      if(touch)await control.tap();else await control.click();
+    }
+    await p.waitForFunction(()=>s.cities[0].f===s.player);
     await click('speed:0');await p.waitForSelector('[data-live="speed:0"].active');
     assert.equal((await auto()).armies.length,0);
     await enter(0,'天水');await click('build');await click('group:military');await click('tool:24');await press(11,12);

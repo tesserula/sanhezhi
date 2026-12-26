@@ -56,6 +56,8 @@ npm start
 
 打开 [127.0.0.1:4173](http://127.0.0.1:4173/)。建议开启浏览器硬件加速。没有 WebGL 2 时，仍可用二维舆图经营和调兵。
 
+首次点击或按键后会响起配乐。右上角「菜单」和战场的扬声器按钮都能分别调整配乐与音效。四首场景配乐、七种音效也随离线版一起提供。
+
 - `npm run build` 生成可双击游玩的离线文件 `山河志.html`。
 - `npm test` 运行模拟、地图、战斗与构建测试。静态站点的构建和发布见[开发指南](CONTRIBUTING.md#github-pages)。
 - `npm run bench:world`、`npm run bench:battle` 和 `npm run bench:rig` 分别对比 JavaScript 与 [MoonBit](CONTRIBUTING.md#地图与战场的-moonbit-模块) 处理地形、单兵运动和骨骼动作的耗时。仓库附带两个编译好的 WebAssembly 模块。

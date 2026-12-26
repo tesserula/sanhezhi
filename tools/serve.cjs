@@ -12,7 +12,7 @@ const types = {
   '.webp':'image/webp', '.svg':'image/svg+xml', '.png':'image/png',
   '.txt':'text/plain; charset=utf-8', '.md':'text/plain; charset=utf-8',
   '.mp4':'video/mp4', '.bin':'application/octet-stream', '.tsv':'text/tab-separated-values; charset=utf-8',
-  '.glb':'model/gltf-binary', '.wasm':'application/wasm'
+  '.glb':'model/gltf-binary', '.wasm':'application/wasm', '.mp3':'audio/mpeg'
 };
 const port=Number(process.env.PORT||4173);
 const server=http.createServer((request,response)=>{
@@ -30,7 +30,7 @@ const server=http.createServer((request,response)=>{
     if(error||!stat.isFile()){response.writeHead(404);response.end();return}
     const headers={'Content-Type':type,'Content-Length':stat.size,'Cache-Control':'no-cache'};
     let slice;
-    if(type==='video/mp4'){
+    if(type==='video/mp4'||type==='audio/mpeg'){
       // Chrome and Safari request single byte ranges when scrubbing a clip.
       headers['Accept-Ranges']='bytes';
       const range=request.method==='GET'&&/^bytes=(\d*)-(\d*)$/i.exec(request.headers.range||'');

@@ -263,7 +263,10 @@ function createBattlefield(canvas){
   const maps={};
   try{
     context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
-    if(!context)throw new Error('此设备未启用 WebGL 2');
+    if(!context){
+      console.warn('此设备未启用 WebGL 2，使用二维战场');
+      return null;
+    }
     renderer=new T.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(1.75,window.devicePixelRatio||1));
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -756,8 +759,26 @@ function createBattlefield(canvas){
       a.range=d;a.flight=travel;
     }
   }
+  // Distance is measured in world metres. Project onto the camera's right
+  // axis, so turning around also swaps the apparent sides of the fighting.
+  const sounds=['volley','hooves','steel'].map(name=>({name,level:0,pan:0}));
+  const [volleySound,hoofSound,metalSound]=sounds;
+  function soundAt(cue,p,strength=1){
+    const dx=p.x-camera.position.x,dz=p.z-camera.position.z;
+    const dy=(p.y??0)-camera.position.y;
+    const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    const far=cue===metalSound?135:360;
+    const level=(1-d/far)*strength;
+    // A distant group appearing earlier in the roster must not drown out
+    // the rider being followed. Keep the loudest event of each type.
+    if(level<=cue.level)return;
+    const right=camera.matrixWorld.elements;
+    cue.pan=(right[0]*dx+right[2]*dz)/Math.max(5,d)*1.45;
+    cue.level=level;
+  }
   function launch(view,info,now,dt){
     if(!dt||!info.n||view.fight<.47)return;
+    const before=flights.length;
     const step=Math.max(1,Math.ceil(info.n/84));
     for(let i=0;i<info.n;i+=step){
       const a=view.actors[i],r=a.rig;
@@ -773,6 +794,7 @@ function createBattlefield(canvas){
       flights.push({side:a.side,x:origin.x,y:origin.y,z:origin.z,vx:r.bowDir.x*speed,vz:r.bowDir.z*speed,
         vy:r.bowDir.y*speed,at:now-age,duration,shaft,linger:hash(a.seed*383+Math.floor(cycle))<.35?6:0});
     }
+    if(flights.length>before)soundAt(volleySound,info.p);
     if(flights.length>900)flights.splice(0,flights.length-900);
   }
   const arrowStart=new T.Vector3(),arrowTip=new T.Vector3(),arrowHit=new T.Vector3();
@@ -829,8 +851,10 @@ function createBattlefield(canvas){
     mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
     let next=0;
     function hit(a,b,p,part,force){
-      if(force<.43||part==='mount'||a.tight>.69||camera.position.distanceToSquared(p)>55*55)return;
+      if(force<.43||part==='mount')return;
       const metal=part==='parry'||part==='armour';
+      if(metal||part==='shield')soundAt(metalSound,p,Math.min(1,force)*(metal?1:.54));
+      if(a.tight>.69||camera.position.distanceToSquared(p)>55*55)return;
       const key=a.seed*375.61+a.serial*31.43;
       if(!metal&&hash(key)<.59)return;
       const count=part==='parry'?7:metal?4:2;
@@ -1076,8 +1100,14 @@ function createBattlefield(canvas){
           const u=view.state;
           const info=placeUnit(view,u,time,dt,this.selection?.has(u.id));
           view.span=info.span;view.depth=info.depth;
+          if(dt&&!deploying&&view.cav&&info.n&&info.walking)
+            soundAt(hoofSound,info.p,Math.min(1,view.speed/6));
           emitDust(view,info,dt);
           if(u.firing&&u.type==='archer')launch(view,info,time,dt);
+        }
+        for(const cue of sounds)if(cue.level>0){
+          if(!prime&&dt)HanAudio.play(cue.name,cue.level,cue.pan);
+          cue.level=0;
         }
         stepArrows(time,dt);
         stepDust(dt);glints.step(dt);

@@ -4,8 +4,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {deflateSync} = require('node:zlib');
-const {root, load, read, entry, notices, images, meshes, field, atlas, stylesheet} = require('./site.cjs');
-const mime = {'.svg':'image/svg+xml', '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png'};
+const {root, load, read, entry, notices, images, audio, meshes, field, atlas, stylesheet} = require('./site.cjs');
+const mime = {'.svg':'image/svg+xml', '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg'};
 function uri(file) {
   const type = mime[path.extname(file)];
   if (!type) throw new Error('请给资源指定文件类型 ' + file);
@@ -13,6 +13,7 @@ function uri(file) {
 }
 
 const assets = Object.fromEntries(Object.entries(images).map(([name, file]) => [name, uri(file)]));
+for (const [name, file] of Object.entries(audio)) assets['audio/' + name] = uri(file);
 for (const name of meshes) {
   const bytes = deflateSync(load('assets/' + name + '.bin'), {level:9});
   assets[name] = 'data:application/deflate;base64,' + bytes.toString('base64');

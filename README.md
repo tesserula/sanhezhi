@@ -69,6 +69,8 @@ npm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173/) with hardware acceleration enabled. Without WebGL 2, you can still manage cities and move troops on the 2D map.
 
+Click or press a key to start the soundtrack. Adjust music and effects separately in **菜单** (Menu) or use the speaker button in battle. The four instrumental themes and seven sound effects also work offline.
+
 - `npm run build` creates a standalone offline copy named `山河志.html`.
 - `npm test` runs the simulation, map, combat and build tests.
 - `npm run bench:world`, `npm run bench:battle` and `npm run bench:rig` compare map preparation, troop movement and animation in JavaScript and [MoonBit](CONTRIBUTING.md#地图与战场的-moonbit-模块). Both WebAssembly modules ship with the game.

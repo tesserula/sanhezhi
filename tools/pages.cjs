@@ -7,13 +7,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {execFileSync} = require('node:child_process');
-const {root, entry, notices, images, meshes, field, atlas, stylesheet} = require('./site.cjs');
+const {root, entry, notices, images, audio, meshes, field, atlas, stylesheet} = require('./site.cjs');
 const dist = path.join(root, 'dist');
 
 function build(out = dist) {
   const html = entry();
   const files = new Set([
-    ...notices, field, atlas, ...Object.values(images), ...meshes.map(name => 'assets/' + name + '.bin'),
+    ...notices, field, atlas, ...Object.values(images), ...Object.values(audio), ...meshes.map(name => 'assets/' + name + '.bin'),
     'data/terrain.bin', 'data/detail.bin', 'data/eurasia.bin', 'docs/城邑图录.html', 'docs/江河湖海对照.html'
   ]);
   for (const [,file] of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)) {
