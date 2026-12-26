@@ -2,7 +2,7 @@
   "name": "shanhe-zhi",
   "private": true,
   "version": "3.0.0",
-  "description": "山河志 · 三国 | 实时城邑经营与三国战略游戏",
+  "description": "A browser-based 3D strategy game set in Three Kingdoms China. Build cities street by street and command armies in real-time battles.",
   "scripts": {
     "start": "node tools/serve.cjs",
     "build": "node tools/build.cjs",

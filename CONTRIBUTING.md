@@ -1,6 +1,6 @@
 # 参与山河志
 
-[项目首页](README.md)　·　[玩家手册](docs/guide.md)　·　[现有问题](https://github.com/yorkiemakoto/sanhezhi/issues)　·　[制作工具](tools/README.md)
+[中文首页](README.zh-CN.md)　·　[English](README.md)　·　[玩家手册](docs/guide.md)　·　[现有问题](https://github.com/yorkiemakoto/sanhezhi/issues)　·　[制作工具](tools/README.md)
 
 地图考证、玩法反馈、文档修订和代码改进都很有帮助。即使只知道一处地名写错了，也可以直接[开一个 Issue](https://github.com/yorkiemakoto/sanhezhi/issues/new)。
 

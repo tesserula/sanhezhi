@@ -1,52 +1,65 @@
 <h1 align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/"><img src="docs/readme/shanhe-zhi.webp" width="100%" alt="山河志 · 三国 — 夕照下的邺城三台，点击进入游戏"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/"><img src="docs/readme/shanhe-zhi.webp" width="100%" alt="Shanhe Zhi · Three Kingdoms — the terraces of Ye at dusk. Play in your browser."></a>
 </h1>
 
 <p align="center">
-  <strong>在成都修路运粮，随张飞北上天水。</strong><br>
-  《山河志》是一款单人 3D 三国策略游戏。浏览器里直接开局，战役实时推进，随时可以暂停。
+  <strong>Lay out the streets of Chengdu. Lead an army across the Qinling Mountains.</strong><br>
+  Shanhe Zhi (山河志) is a single-player 3D strategy game set in Three Kingdoms China.<br>
+  Play in your browser. Pause the real-time action to issue orders.
 </p>
 
 <p align="center">
-  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/">在线游玩</a></strong> · <a href="docs/guide.md">玩家手册</a> · <a href="#运行与构建">本地运行</a> · <a href="docs/README.en.md" lang="en">English</a>
+  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/">Play</a></strong> · <a href="#first-steps">Controls</a> · <a href="#run-locally">Run locally</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#战役/219"><img src="docs/readme/campaign.webp" width="32%" alt="天下战役，选择年代和君主"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#演武"><img src="docs/readme/skirmish.webp" width="32%" alt="天水演武，直接指挥张飞对阵张郃"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#瞿塘峡"><img src="docs/readme/explore.webp" width="32%" alt="山川巡游，从瞿塘峡开始自由观景"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/#战役/219"><img src="docs/readme/campaign-en.webp" width="32%" alt="Choose a scenario and a ruler"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/#演武"><img src="docs/readme/skirmish-en.webp" width="32%" alt="Play the battle of Tianshui without touching your campaign save"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/#瞿塘峡"><img src="docs/readme/explore-en.webp" width="32%" alt="Explore Qutang Gorge in 3D"></a>
 </p>
 
-## 张飞北上，谁守汉中？
+**The game interface is in Simplified Chinese.** The [controls below](#first-steps) pair English instructions with the buttons you’ll see in the game. Try the [Tianshui skirmish](https://yorkiemakoto.github.io/sanhezhi/#演武) without touching your campaign save.
 
-[汉中之战](https://yorkiemakoto.github.io/sanhezhi/#战役/219)，219 年三月。张飞驻守汉中，手里有 **13,200 人**。秦岭另一头，张郃守天水，兵力 **7,100 人**。选「稳进」，一万人的队伍要带上 15,000 份军粮，十三日后才能抵达。出发当天，汉中就只剩 **3,200 人**。
+## Thirteen days to Tianshui
 
-[![战役实机，三月初四，张飞率一万人从汉中向天水行军，距抵达还有九日二十一时](docs/readme/hanzhong.jpg)](docs/guide.md#第一局可以试什么)
+The [Hanzhong campaign](https://yorkiemakoto.github.io/sanhezhi/#战役/219) opens in the spring of 219 CE. Zhang Fei commands **13,200 soldiers**. Across the mountains, Zhang He holds Tianshui with **7,100**.
 
-这十三天里，其他势力也在调兵。你可以点「随军」看队伍翻山，也可以切回后方，从邻城调兵增援汉中。
+Send 10,000 men north at a steady pace (稳进) and the march costs 15,000 rations. It takes thirteen days to reach Tianshui. **Can the 3,200 left behind hold Hanzhong?**
 
-两军接战，天下时钟停下，轮到你布阵。张飞坐镇中军，号令范围内的部队受击时，士气损失减少 20%。让他率[亲骑冲锋](docs/screenshots/野战战马冲锋.webp)，就有机会从侧翼破阵，前排却可能失去主将的照应。
+![Three days into the march from Hanzhong to Tianshui. The green line follows the army’s route across the Qinling Mountains.](docs/readme/hanzhong.jpg)
 
-想先打一场，可以打开[天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武)，按 `Home` 俯瞰两军，点「开战」。空格暂停，`1` 至 `4` 选兵，`C` 跟随前排士兵。演武独立运行，不会改动战役存档。
+While your army is on the road, rival rulers are moving theirs. Follow the column (随军) or send reinforcements from a nearby city. When the armies meet, the campaign clock stops and you take command on the battlefield.
 
-## 成都北门外的 144 米
+Keep Zhang Fei near the front and troops within his command radius lose 20% less morale when hit. Lead a [cavalry charge](docs/screenshots/野战战马冲锋.webp) around the enemy flank and your infantry may lose that protection.
 
-初到成都，城外有 300 份民粮运不进来。按 `B` 打开营造栏，花 **24 金** 修一段街道，把北郊的横街接到东侧门。再点顶栏的「民粮」，每旬结余就从 **80 份涨到 380 份**。下一段路通向田庄、锦坊还是军营，由你选。[照着营造手册试一遍 →](docs/city-management/成都营造手册.md#在成都试三种开局)
+## A 144-metre road in Chengdu
+
+Back in Chengdu, 300 units of grain can’t get through the northern suburbs. Spend **24 gold** to connect the cross street to the eastern gate. Check the grain ledger (民粮) again. Your surplus for each ten-day period has climbed **from 80 to 380**. Where should the next road go?
 
 <p align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#成都/西市/夕照"><img src="docs/readme/chengdu.webp" width="49%" alt="进入夕照下的成都西市"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#吴郡/水巷"><img src="docs/readme/wu.webp" width="49%" alt="进入吴郡水巷，沿河看桥市与舟船"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/#成都/西市/夕照"><img src="docs/readme/chengdu.webp" width="49%" alt="Visit Chengdu’s western market at dusk"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/#吴郡/水巷"><img src="docs/readme/wu.webp" width="49%" alt="Visit the canals of Wu"></a>
   <br>
-  <sub>点击实机画面走进成都西市或吴郡水巷。观景时按 J 巡游山川，按 P 留下无界面截图。</sub>
+  <sub>Click either view to visit Chengdu’s western market or the canals of Wu.</sub>
 </p>
 
-从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/#战役/222)，**253 位武将**分布在 **9 个剧本**中。你可以选择任一势力，沿 **550 条路线**调兵，攻下全部 **229 座城关**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
+Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/#战役/222). The game features 253 officers and **550 routes** connecting **229 cities and passes**. Take every stronghold to win.
 
-[全部剧本](docs/guide.md#实时天下战役) · [城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [水景对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [历史地理](docs/历史地理.md)
+[Scenario list](docs/guide.md#实时天下战役) · [Illustrated atlas](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [Water rendering comparison](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [Historical geography](docs/历史地理.md)
 
-## 运行与构建
+## First steps
 
-安装 **Node.js 20+** 和 Git。游戏运行所需的资源和依赖已随仓库提供。
+| Start here | What to do |
+| --- | --- |
+| [Skirmish · 天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武) | Press `Home` to see both armies and click **开战** to start. Use `1`–`4` to select a unit. Click the ground to move or an enemy flag to attack. Press `Space` to pause and `C` to follow a soldier. |
+| [Campaign · 天下战役](https://yorkiemakoto.github.io/sanhezhi/) | A fresh save opens in Chengdu, paused. Press `Space` to start the clock, `M` for the realm map, `G` for the city list and `B` to build. Choose **军务 → 调兵 / 出征** to dispatch troops. |
+| [Explore · 山川巡游](https://yorkiemakoto.github.io/sanhezhi/#瞿塘峡) | Drag to pan, right-drag to orbit and scroll to zoom. Press `J` to visit another landmark, `P` to save a clean screenshot or `H` to return to the campaign. |
+
+For city planning, battlefield controls and save management, see the [player’s guide](docs/guide.md) in Chinese.
+
+## Run locally
+
+You’ll need Git and **Node.js 20 or newer**. The repository includes the game’s runtime dependencies and assets.
 
 ```sh
 git clone --depth 1 https://github.com/yorkiemakoto/sanhezhi.git
@@ -54,15 +67,18 @@ cd sanhezhi
 npm start
 ```
 
-打开 [127.0.0.1:4173](http://127.0.0.1:4173/)。建议开启浏览器硬件加速。没有 WebGL 2 时，仍可用二维舆图经营和调兵。
+Open [127.0.0.1:4173](http://127.0.0.1:4173/) with hardware acceleration enabled. Without WebGL 2, you can still manage cities and move troops on the 2D map.
 
-- `npm run build` 生成可双击游玩的离线文件 `山河志.html`。
-- `npm test` 运行模拟、地图、战斗与构建测试。静态站点的构建和发布见[开发指南](CONTRIBUTING.md#github-pages)。
+- `npm run build` creates a standalone offline copy named `山河志.html`.
+- `npm test` runs the simulation, map, combat and build tests.
+- `npm run build:pages` generates a static site in `dist/`. See the [deployment guide](CONTRIBUTING.md#github-pages) for GitHub Pages.
 
-**存档保存在当前浏览器里。** 在线版、本机服务和离线文件各用各的进度。新开战役前，可以先在菜单中手动存档。
+Saves stay in your browser. The hosted game, local server and offline file keep separate progress. Use **菜单 → 手动存档** to keep a manual save before you start a new campaign.
 
-## 一起做山河志
+## Contributing and credits
 
-遇到走不通的官道、穿模的兵器，欢迎[提交问题](https://github.com/yorkiemakoto/sanhezhi/issues/new)，附上剧本、地点和复现步骤。想补一条城址考证，或是动手改代码，可以从[贡献指南](CONTRIBUTING.md)开始。
+[Report an issue](https://github.com/yorkiemakoto/sanhezhi/issues/new) with the scenario, location, browser and steps to reproduce it. The [contributor guide](CONTRIBUTING.md) explains the project structure and which tests to run.
 
-仓库尚未指定项目级许可证。第三方资源的来源与许可见[地理数据与材质](data/NOTICE.txt)、[Three.js](vendor/THREE-LICENSE.txt) 和[马善政字体](assets/OFL.txt)。另见[美术制作记录](docs/art-direction.md)。
+Battlefield models were created with [Meshy](https://www.meshy.ai/) and adapted using the project’s [import tools](tools/README.md). See the [art notes](docs/art-direction.md) for the terrain, lighting and water.
+
+The repository has no project-wide license yet. See the individual notices for [geographic data and textures](data/NOTICE.txt), [Three.js](vendor/THREE-LICENSE.txt) and the [Ma Shan Zheng font](assets/OFL.txt).
