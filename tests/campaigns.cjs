@@ -32,7 +32,7 @@ async function check(browser,packed){
     assert.equal(await control('era:184').getAttribute('aria-pressed'),'true');
     assert.match(await control('begin').innerText(),/张角/);
     await click('begin');await arrive(184);
-    assert.deepEqual(await page.evaluate(()=>[s.player,s.selected,F.length,s.hour]),[3,37,14,8]);
+    assert.deepEqual(await page.evaluate(()=>[s.player,s.selected,F.length,s.hour]),[3,37,17,8]);
     await shot('巨鹿白昼');
     await click('speed:8');
     await page.waitForFunction(()=>s.hour>=20);
@@ -49,7 +49,7 @@ async function check(browser,packed){
     await page.reload();await arrive(184);
     assert.deepEqual(await read(),night);
     await click('campaigns');await click('era:190');await shot('群雄讨董');
-    assert.equal(await page.locator('.r-house').count(),23);
+    assert.equal(await page.locator('.r-house').count(),26);
     for(const width of [320,390,720,1024,1440]){
       await page.setViewportSize({width,height:width<500?760:900});
       const clips=await page.evaluate(()=>[...document.querySelectorAll('.realm-new,.r-houses,.r-eras,.r-story,.r-pick,#r-leader,.r-house')].filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>n.className));
@@ -57,13 +57,13 @@ async function check(browser,packed){
       if(width===390)await shot('手机选战役');
     }
     await click('faction:22');await click('begin');await arrive(190);
-    assert.deepEqual(await page.evaluate(()=>[F.length,F[s.player].lord,s.selected,s.hour]),[23,'刘繇',101,8]);
+    assert.deepEqual(await page.evaluate(()=>[F.length,F[s.player].lord,s.selected,s.hour]),[26,'刘繇',101,8]);
     await click('menu');await click('governors');
     await page.selectOption('#r-order','gov');
     await page.fill('#r-officer','张英');await page.locator('#dialog .l-officer:visible').click();
     await page.waitForFunction(()=>G.general(s.cities[s.selected]).name==='张英');
     await click('map');await page.waitForSelector('#realm-bar:visible');await shot('群雄舆图');
-    await click('diplomacy');assert.equal(await page.locator('.r-faction').count(),23);await esc();
+    await click('diplomacy');assert.equal(await page.locator('.r-faction').count(),26);await esc();
     await click('menu');await click('new');await click('era:222');await click('faction:1');await click('begin');await arrive(222);
     assert.deepEqual(await page.evaluate(()=>[F[s.player].lord,s.selected]),['曹丕',2]);
     await click('menu');await click('load');

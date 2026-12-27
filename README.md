@@ -43,7 +43,9 @@ Back in Chengdu, 300 units of grain can’t get through the northern suburbs. Sp
   <sub>Click either view to visit Chengdu’s western market or the canals of Wu.</sub>
 </p>
 
-Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/#战役/222). The game features 253 officers and **550 routes** connecting **229 cities and passes**. Take every stronghold to win.
+Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/#战役/222). The game features 263 officers and **567 routes** connecting **241 cities, settlements and passes**. Take every stronghold to win.
+
+Explore twelve settlements on the Korean Peninsula and in the Japanese archipelago. Visit the [iron market at Gimhae](https://yorkiemakoto.github.io/sanhezhi/#狗邪/铁市), follow the [strait crossings](https://yorkiemakoto.github.io/sanhezhi/#天下/对马海峡) through Tsushima and Iki, or see the [elevated ceremonial hall at Yoshinogari](https://yorkiemakoto.github.io/sanhezhi/#吉野里/北内郭祭殿).
 
 [Scenario list](docs/guide.md#实时天下战役) · [Illustrated atlas](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [Water rendering comparison](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [Historical geography](docs/历史地理.md)
 

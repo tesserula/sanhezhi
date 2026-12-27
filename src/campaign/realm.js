@@ -33,7 +33,7 @@ function liveRealm(helpers){
     const origins=G.neighbors[c.id].filter(i=>s.cities[i].f===s.player);
     const info=st.provinces[c.id];
     const arrivals=st.armies.filter(m=>m.from===c.id||m.to===c.id);
-    const makeButton=(i)=>button('select:'+i,s.cities[i].name,s.cities[i].f!==s.player?'hostile':'');
+    const makeButton=(i)=>button('select:'+i,(G.crossesSea(c.id,i)?'渡海 · ':'')+s.cities[i].name,s.cities[i].f!==s.player?'hostile':'');
     return '<div class="l-title">'+c.name+'军情 <small>'+F[c.f].name+'军 · '+(front(c)?'前线':'腹地')+'</small></div>'+
       (mine&&(!here||atlas.classList.contains('faraway'))?home(c.id):'')+
       row('驻军',fmt(c.troops)+' 人')+row('军仓',fmt(st.cities[c.id][1])+' 份')+
@@ -53,7 +53,7 @@ function liveRealm(helpers){
     const st=getState();
     let owner=faction,by='all';
     modal('天下城邑','<div class="r-find"><div id="realm-filter"></div>'+
-      '<label>'+icon('focus')+'<input id="realm-search" type="search" placeholder="城名、州郡或太守" aria-label="搜索城邑" maxlength="40"></label></div>'+
+      '<label>'+icon('focus')+'<input id="realm-search" type="search" placeholder="城名、地区或太守" aria-label="搜索城邑" maxlength="40"></label></div>'+
       '<div class="r-sort"><div id="realm-by"></div><small id="realm-count"></small></div>'+
       '<section id="realm-cities" aria-label="城池列表"></section>','','wide realm-book');
     const search=$('#realm-search'),list=$('#realm-cities');
@@ -131,7 +131,7 @@ function liveRealm(helpers){
       const err=a.troops-n<500?'须留守至少 500 人':a.stock<cost?'出发城军粮不足':
         !friendly&&st.peace[b.f]>st.day?'停战尚余 '+(st.peace[b.f]-st.day)+' 日':'';
       $('#r-total').textContent=fmt(n)+' 人';$('#r-left').textContent='留守 '+fmt(Math.max(0,a.troops-n));
-      $('#estimate').innerHTML=row('行程',days+' 日后抵达')+row('耗粮 / 军仓',fmt(cost)+' / '+fmt(a.stock))+
+      $('#estimate').innerHTML=row(G.crossesSea(a.id,b.id)?'渡海行军':'行程',days+' 日后抵达')+row('耗粮 / 军仓',fmt(cost)+' / '+fmt(a.stock))+
         (friendly?'':row('预估胜算',chance+'%')+'<p>'+book.tactics[tactic].desc+'。按抵达时兵力结算。</p>')+
         (err?'<p class="warn">'+err+'</p>':'');
       confirm.disabled=!!err;confirm.textContent=friendly?'确认增援':'确认出征';
@@ -214,7 +214,7 @@ function liveRealm(helpers){
     const st=getState();
     modal('各路行军','<div class="l-candidates">'+(st.armies.map((m,i)=>{
       const a=s.cities[m.from],b=s.cities[m.to];
-      return button('route:'+i,'<span>'+emblem(m.f)+'<b>'+a.name+' → '+b.name+'</b><small>'+fmt(m.n)+' 人 · '+
+      return button('route:'+i,'<span>'+emblem(m.f)+'<b>'+a.name+' → '+b.name+'</b><small>'+(G.crossesSea(a.id,b.id)?'渡海 · ':'')+fmt(m.n)+' 人 · '+
         (b.f===m.f?'增援':book.tactics[m.tid].name)+'</small></span><strong>'+G.remaining(s,m)+'后</strong>','l-officer');
     }).join('')||'<p>暂无在途军队。选中己方城池，在军务中向相邻城池派兵。</p>')+'</div>');
   }
@@ -247,7 +247,12 @@ function liveRealm(helpers){
     function render(){
       for(const b of dlg.querySelectorAll('.r-eras button'))b.setAttribute('aria-pressed',b.dataset.live==='era:'+era.id);
       const v=era.factions[f],c=s.cities[v.home];
-      fill(dlg.querySelector('.r-story'),'<b>'+era.id+' 年 '+cn(era.month)+'月</b>'+era.story);
+      const local={
+        海东:'海东推演 · 以不耐侯起兵，北联沃沮，循山海间的谷道接近乐浪、伯济与斯卢。',
+        三韩:'三韩推演 · 辰王坐镇目支，北据汉江土垒，南守狗邪铁市。由狗邪可渡海至对马。',
+        倭地:'倭地推演 · 伊都王据北九州。沿末卢、一支、对马向北渡海，或留守列岛，发展稻作与铸造。'
+      }[c.region];
+      fill(dlg.querySelector('.r-story'),'<b>'+era.id+' 年 '+cn(era.month)+'月</b>'+(local||era.story));
       const aides=G.officers.filter(o=>era.loyalty[o.id]===f&&o.id!==v.hero)
         .sort((a,b)=>Math.max(b.war,b.gov,b.wit)-Math.max(a.war,a.gov,a.wit)).slice(0,4);
       $('#r-leader').className='portrait f'+f;

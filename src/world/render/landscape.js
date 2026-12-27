@@ -251,7 +251,10 @@
             return;
           }
         g.lineWidth=w;g.beginPath();g.moveTo(v[0].x,v[0].z);
-        for(let i=1;i<v.length;i++)g.lineTo(v[i].x,v[i].z);
+        for(let i=1;i<v.length;i++){
+          if(q.sea&&i>q.sea.first&&i<=q.sea.last)g.moveTo(v[i].x,v[i].z);
+          else g.lineTo(v[i].x,v[i].z);
+        }
         g.stroke();
       }
       g.globalCompositeOperation='lighter';
@@ -563,7 +566,7 @@
   const interpolateHeight=interpolateGrid+`
     uniform vec3 outerGrid;
     float coreWeight(vec2 q){
-      vec2 d=min(q,vec2(3840.,3456.)-q);
+      vec2 d=min(q,(vec2(3840.,3456.)-q)*vec2(4./3.,1.));
       return survey.z>0.?1.:smoothstep(0.,96.,min(d.x,d.y));
     }
     vec4 outerSample(vec2 q){

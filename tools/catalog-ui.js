@@ -79,7 +79,7 @@ function choose(key){
     b.classList.toggle('active',picked);
     b.setAttribute('aria-pressed',String(picked));
   }
-  region.replaceChildren(new Option(key==='sites'?'全部地貌':'全部州域',''));
+  region.replaceChildren(new Option(key==='sites'?'全部地貌':'全部地区',''));
   for(const area of new Set(entries().map(p=>p.region||p.detail)))region.add(new Option(area,area));
   search.placeholder=key==='sites'?'搜索山川、关隘或古道':'搜索古今地名、宫苑或城门';
   render();

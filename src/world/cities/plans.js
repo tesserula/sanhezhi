@@ -7,6 +7,7 @@
   'use strict';
   const G=typeof module!=='undefined'?require('../geography.js'):root.HanWorld;
   const D=typeof module!=='undefined'?require('./districts.js'):root.HanDistricts;
+  const eastern=typeof module!=='undefined'?require('./eastern.js'):root.HanEastern;
   const {random,clamp}=G;
   const cases={
     // Major precincts are [centre east, centre south, width, depth, type]
@@ -127,7 +128,7 @@
   cases.xu.moat=16;
   cases.ye.moat=15;
   cases.jianye.moat=15;cases.jianye.open=[1];
-  const variant=t=>cases[t.kind]||seats[t.name];
+  const variant=t=>cases[t.kind]||seats[t.name]||eastern.plan(t);
   function parallel(nodes,distance){
     const N=nodes.length;
     const normals=nodes.map(([x,z],i)=>{
@@ -183,7 +184,7 @@
   }
   function plan(t){
     const rng=random(6341+17017*t.id),w=t.w*1000,d=t.d*1000;
-    const form=variant(t)||D.sketch(t),mountain=['gorge','pass'].includes(t.kind);
+    const custom=variant(t),form=custom||D.sketch(t),mountain=['gorge','pass'].includes(t.kind);
     const water=['port','canal','dyke','bank','gorge','wu','jianye','chengdu'].includes(t.kind);
     const shrink=t.kind==='gorge'?.196:mountain?.108:water?.057:t.kind==='frontier'?.027:.041;
     const corners=[];
@@ -234,7 +235,7 @@
     const districts=(form?.districts||[
       [rng()*.23-.15,-.136-rng()*.105,.243+rng()*.112,.207+rng()*.13,t.rank>=4?'palace':'office'],
       [rng()<.5?-.227:.224,.161,.217,.183,t.kind==='frontier'?'granary':'market']
-    ]).map(([a,b,x,z,kind,title],i)=>({x:a*(form?.metric?1:w),z:b*(form?.metric?1:d),w:x*(form?.metric?1:w),d:z*(form?.metric?1:d),kind,title:title||D.labels[kind],id:i}));
+    ]).map(([a,b,x,z,kind,title,role],i)=>({x:a*(form?.metric?1:w),z:b*(form?.metric?1:d),w:x*(form?.metric?1:w),d:z*(form?.metric?1:d),kind,title:title||D.labels[kind],role,id:i}));
     if(w<325)districts.splice(1);
     const ponds=basins(t,districts);
     const divider=form?.partition!=null?w*form.partition:null;
@@ -295,7 +296,7 @@
       const part=gate.main?'':gate[mark]<0?(gate.side%2?'北':'西'):(gate.side%2?'南':'东');
       gate.title=gate.name||(same.length>3?dir+'门 · '+'一二三四五六'[index]:dir+'门'+(part?' · '+part+'侧':''));
     }
-    return {w,d,area,gates,walls,nodes,districts,links,ponds,divider,cross,inside,water,mountain,note,moat,open,canals,ditches,spans,special:!!variant(t),assigned:!!form};
+    return {w,d,area,gates,walls,nodes,districts,links,ponds,divider,cross,inside,water,mountain,note,moat,open,canals,ditches,spans,special:!!custom,assigned:!!form,eastern:!!form?.eastern};
   }
   const api={plan,cases,seats,variant,parallel};
   if(typeof module!=='undefined')module.exports=api;

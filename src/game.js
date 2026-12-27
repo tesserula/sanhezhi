@@ -23,7 +23,11 @@
     襄阳:[9700,65,72,67,74],汉中:[13200,61,48,71,82],成都:[18600,82,76,85,88],
     永安:[9200,55,52,63,75],江陵:[12600,69,73,64,80],合肥:[11400,57,59,66,80],
     建业:[16300,74,83,78,84],柴桑:[10800,63,63,70,75],长沙:[7600,66,51,55,72],
-    会稽:[8000,71,71,52,60]
+    会稽:[8000,71,71,52,60],
+    沃沮:[3200,63,45,47,75],不耐:[5500,51,63,57,76],伯济:[6000,72,67,76,78],
+    目支:[6700,79,60,56,79],斯卢:[5600,70,65,59,75],狗邪:[5200,49,85,53,77],
+    对马:[2400,25,74,49,79],一支:[3000,56,80,54,71],末卢:[3300,51,62,45,74],
+    伊都:[5700,65,83,58,78],奴国:[5500,62,80,57,77],吉野里:[4100,76,53,71,76]
   };
   const commanders={
     天水:13,长安:9,洛阳:11,邺城:12,许昌:1,襄阳:10,汉中:5,成都:0,永安:6,江陵:4,
@@ -41,6 +45,8 @@
       hero:gov,f:k.f,troops,farm,trade,wall,morale};
   });
   const neighbors=places.map((_,i)=>roads.filter(r=>r.includes(i)).map(([a,b])=>i===a?b:a));
+  const straits=Object.keys(atlas.ferries).map(id=>roads[id]);
+  const crossesSea=(a,b)=>straits.some(([x,y])=>a===x&&b===y||a===y&&b===x);
 
   const general=c=>officers[c.hero]||{name:'守将',id:-1,war:65,gov:60,wit:60};
   const build=typeof module!=='undefined'?require('../data/campaigns.js'):root.campaignRecords;
@@ -68,7 +74,7 @@
     const elapsed=(game.campaignDay-m.start)*24+game.hour-(m.startHour||0)+(fraction||0)-(m.startPhase||0);
     return Math.min(1,Math.max(0,elapsed/Math.max(1,(m.due-m.start)*24-(m.startPhase||0))));
   }
-  const api={remaining,progress,atlas,startCount,factions,officers,roads,neighbors,general,create,scenarios,scenario,legacy,defaultId,palette};
+  const api={remaining,progress,atlas,startCount,factions,officers,roads,neighbors,crossesSea,general,create,scenarios,scenario,legacy,defaultId,palette};
   if(typeof module!=='undefined')module.exports=api;
   root.Han=api;
 })(globalThis);

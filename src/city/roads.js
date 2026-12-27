@@ -27,7 +27,7 @@ function liveRoadSurvey(geo,plans){
     return values;
   });
   return {seats,tracks:geo.raw.network.roads,ends:geo.tracks.map(t=>[t.a,t.b]),w:geo.W*1000,h:geo.H*1000,
-    water:{sea,lakes,streams}};
+    ferries:geo.tracks.map(t=>t.sea),water:{sea,lakes,streams}};
 }
 
 // Shared, deterministic geometry for the pointer preview and the Worker.
@@ -112,8 +112,8 @@ function liveRoads(atlas,shore){
     }
     return [a,b];
   }
-  // A sparse lookup avoids scanning the 550 inter-city routes on a pointer
-  // move. This index is shared across all 229 districts in a simulation.
+  // A sparse lookup avoids scanning all the inter-city routes on a pointer
+  // move. This index is shared across all districts in a simulation.
   const stride=8192,bins=new Map();
   function tiles(x,z,u,v,fn){
     for(let i=Math.floor(Math.min(x,u)/stride);i<=Math.floor(Math.max(x,u)/stride);i++)
@@ -155,7 +155,9 @@ function liveRoads(atlas,shore){
     return Math.sqrt(best)<width*.5+.001;
   }
   tracks.forEach((v,id)=>{
+    const sea=atlas.ferries?.[id];
     for(let j=2;j<v.length;j+=2){
+      if(sea&&j>2*sea.first&&j<=2*sea.last)continue;
       const segment={id,j};
       tiles(v[j-2],v[j-1],v[j],v[j+1],key=>{
         if(!bins.has(key))bins.set(key,[]);

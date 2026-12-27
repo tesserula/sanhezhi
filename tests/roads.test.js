@@ -31,13 +31,18 @@ function shape(road){return curves.shape(road.a,road.b,road.controls)}
 const close=(a,b,tolerance=.025)=>assert.ok(Math.abs(a-b)<tolerance,a+' vs '+b);
 
 test('全图每段官道沿用地形线，河岸与湖岸的 Worker 校验与地图一致',()=>{
-  assert.equal(survey.tracks.length,550);
+  assert.equal(survey.tracks.length,567);
   let checked=0;
   for(const [id,line] of survey.tracks.entries()){
     for(let j=2;j<line.length;j+=2){
       if(line[j]===line[j-2]&&line[j+1]===line[j-1])continue;
       const p=district.local((line[j-2]+line[j])*.5,(line[j-1]+line[j+1])*.5);
       const found=district.official(p,1).find(l=>l.kind==='official'&&l.id===id&&l.peer===j);
+      const sea=survey.ferries[id];
+      if(sea&&j>2*sea.first&&j<=2*sea.last){
+        assert.equal(found,undefined,'不能把航线当作可接驳的官道');
+        continue;
+      }
       assert.ok(found,'route '+id+' edge '+j);
       close(atlas.project(p,found).d,0);checked++;
     }
@@ -50,7 +55,7 @@ test('全图每段官道沿用地形线，河岸与湖岸的 Worker 校验与地
   for(const l of geo.lakes)checkWater((l.w+l.e)/2,(l.n+l.s)/2);
 });
 
-test('229 城保留通达的初始街坊，新开局不在官道上自动生成院落',()=>{
+test('241 城保留通达的初始街坊，新开局不在官道上自动生成院落',()=>{
   let checked=0;
   for(const f of G.factions.keys()){
     const {send}=game(null,f);
@@ -64,10 +69,10 @@ test('229 城保留通达的初始街坊，新开局不在官道上自动生成�
       checked++;
     }
   }
-  assert.equal(checked,229);
+  assert.equal(checked,241);
 });
 
-test('550 条官道均可接支路，逐城在支路旁新建里坊',()=>{
+test('567 条官道均可接支路，逐城在支路旁新建里坊',()=>{
   // Sample both banks of each approach. A nearby bridge, river or
   // starter street may rule out the first plot beside a given junction.
   const center={x:0,z:0},routes=new Set(),built=new Set();
@@ -114,8 +119,8 @@ test('550 条官道均可接支路，逐城在支路旁新建里坊',()=>{
       assert.ok(built.has(city.id),city.name);
     }
   }
-  assert.equal(routes.size,550);
-  assert.equal(built.size,229);
+  assert.equal(routes.size,567);
+  assert.equal(built.size,241);
 });
 
 test('分区、设施都须临路，禁止越境、穿墙、占水、重铺、越权和超支',()=>{

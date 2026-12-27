@@ -62,7 +62,7 @@ async function campaign(browser,{touch=false,packed=false,flat=false}={}){
     await click('roster','#layers');
     assert.equal(await p.locator('#realm-cities button').count(),44);
     await snap('roster');
-    await p.selectOption('#realm-filter select','-1');assert.equal(await p.locator('#realm-cities button').count(),229);
+    await p.selectOption('#realm-filter select','-1');assert.equal(await p.locator('#realm-cities button').count(),241);
     await p.fill('#realm-search','张飞');
     assert.equal(await p.locator('#realm-cities button').count(),1);
     await click('enter:7');await city(7);await snap('hanzhong');
@@ -82,7 +82,7 @@ async function campaign(browser,{touch=false,packed=false,flat=false}={}){
     await p.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).grid[287]===3);
     await click('map');await p.waitForSelector('#realm-bar:visible');await snap('map');
     if(flat){
-      assert.equal(await p.locator('#towns .town:visible').count(),229);
+      assert.equal(await p.locator('#towns .town:visible').count(),241);
       await click('in','#zoom');
       assert.ok(await p.evaluate(()=>world.clientWidth>atlas.clientWidth));
       await click('top','#zoom');

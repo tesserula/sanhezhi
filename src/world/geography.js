@@ -187,6 +187,7 @@
     const buckets=new Map();
     for(const l of lines){
       for(let i=1;i<l.pts.length;i++){
+        if(l.sea&&i>l.sea.first&&i<=l.sea.last)continue;
         const a=l.pts[i-1],b=l.pts[i];
         const dx=b.x-a.x,dz=b.z-a.z,lengthSq=dx*dx+dz*dz;
         const r={a,b,dx,dz,lengthSq,line:l};
@@ -251,7 +252,13 @@
     const towns=records.places.map(c=>({...c,royal:c.rank===5,angle:c.angle*rad,ix:Math.round(c.x*4)/4,iz:Math.round(c.z*4)/4,co:Math.cos(c.angle*rad),si:Math.sin(c.angle*rad)}));
     const rivers=network.rivers.map(([name,width,pts],id)=>Object.assign(line(pts),{id,name,width}));
     const tracks=network.roads.map((v,id)=>{
-      const [a,b]=records.roads[id];return Object.assign(line(v),{a,b,id,bridges:[],width:.014});
+      const [a,b]=records.roads[id],path=Object.assign(line(v),{a,b,id,bridges:[],width:.014});
+      const ferry=records.ferries?.[id];
+      if(ferry){
+        const [first,last]=ferry;
+        path.sea={first,last,start:path.pts[first].s,end:path.pts[last].s};
+      }
+      return path;
     });
     const river=index(rivers),road=index(tracks);
     let scale=1,weight=1,panel=null,station=null,highWeight=0;
@@ -281,7 +288,9 @@
     });
     function lake(x,z){return lakeIndex.get(lakeKey(x,z))?.find(l=>l.inside(x,z))}
     function base(x,z){
-      const rim=Math.min(x,z,W-x,H-z);
+      // Keep the full-resolution surface beneath northern Kyushu, 84 km
+      // from the eastern edge. The other three seams retain their 96 km fade.
+      const rim=Math.min(x,z,(W-x)*4/3,H-z);
       if(rim<=0)return outer.elevation(x,z);
       const value=grid(earth,W+1,x,z);
       return rim>=96?value:mix(outer.elevation(x,z),value,smooth(0,96,rim));
@@ -362,7 +371,9 @@
     }
     for(const path of tracks){
       path.point=s=>{
-        const p=path.sample(s);p.y=surface(p.x,p.z);
+        const p=path.sample(s);
+        p.sailing=!!path.sea&&p.s>=path.sea.start&&p.s<=path.sea.end;
+        p.y=p.sailing?0:surface(p.x,p.z);
         return p;
       }
     }

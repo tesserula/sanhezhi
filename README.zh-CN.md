@@ -40,7 +40,9 @@
   <sub>点击实机画面走进成都西市或吴郡水巷。观景时按 J 巡游山川，按 P 留下无界面截图。</sub>
 </p>
 
-从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/#战役/222)，**253 位武将**分布在 **9 个剧本**中。你可以选择任一势力，沿 **550 条路线**调兵，攻下全部 **229 座城关**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
+从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/#战役/222)，**263 位武将**分布在 **9 个剧本**中。你可以选择任一势力，沿 **567 条路线**调兵，攻下全部 **241 座城邑与关隘**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
+
+朝鲜半岛和日本列岛新增十二处聚落。到[狗邪铁市](https://yorkiemakoto.github.io/sanhezhi/#狗邪/铁市)看铁料交易，沿[对马海峡](https://yorkiemakoto.github.io/sanhezhi/#天下/对马海峡)经一支到北九州，再去[吉野里北内郭](https://yorkiemakoto.github.io/sanhezhi/#吉野里/北内郭祭殿)看高床祭殿。
 
 [全部剧本](docs/guide.md#实时天下战役) · [城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [水景对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [历史地理](docs/历史地理.md)
 

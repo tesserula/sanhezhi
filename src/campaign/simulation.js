@@ -777,7 +777,10 @@ function chengduSimulation(send){
     try{load=JSON.parse(m.save)}catch{}
     const savedEra=lookup(load?.scenarioId??0);
     const valid=(e,f)=>Number.isInteger(f)&&!!e?.factions[f];
-    if(![1,2].includes(load?.v)||!savedEra||load.cities?.length!==m.cities.length||load.grid?.length!==N||
+    // Older realms end at 羸楼. Only accept this known prefix. Each new
+    // district and banner below takes its defaults from the saved era.
+    const oldAtlas=load?.cities?.length===229&&m.cities[229]?.name==='沃沮';
+    if(![1,2].includes(load?.v)||!savedEra||(!oldAtlas&&load.cities?.length!==m.cities.length)||load.grid?.length!==N||
        !Number.isSafeInteger(load.day)||load.day<0||!valid(savedEra,load.player??0)||
        !load.cities.every((c,i)=>c?.id===i&&valid(savedEra,c.f)))load=null;
     era=load?savedEra:lookup(m.scenarioId??campaigns.defaultId);

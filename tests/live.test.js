@@ -38,7 +38,7 @@ test('成都时令盘按旬更新，跨年仍沿用同一季节的收成',()=>{
 test('成都北门接路、水利、开工和住户名册',()=>{
   const {send,init}=campaign();
   assert.equal(init.stats.net,80);
-  assert.equal(init.cities.length,229);
+  assert.equal(init.cities.length,241);
   assert.equal(init.mesh.positions.length,init.mesh.colors.length);
   send('building',{value:true});
   const deny=send('edit',{k:4,ids:[0]});

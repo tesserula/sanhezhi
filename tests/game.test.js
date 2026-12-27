@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const G=require('../src/game.js');
 
 test('默认战役开局、都城与地图连通',()=>{
-  assert.deepEqual(G.startCount,[44,120,42,8,15]);
+  assert.deepEqual(G.startCount,[44,120,42,8,15,2,4,6]);
   for(const [f,faction] of G.factions.entries()){
     const s=G.create(f);
     assert.equal(s.cities.filter(c=>c.f===f).length,G.startCount[f]);
@@ -14,7 +14,7 @@ test('默认战役开局、都城与地图连通',()=>{
     assert.equal(G.general(s.cities[s.selected]).name,faction.lord);
     const seen=new Set([s.selected]);
     for(const id of seen)for(const n of G.neighbors[id])seen.add(n);
-    assert.equal(seen.size,229);
+    assert.equal(seen.size,241);
   }
 });
 

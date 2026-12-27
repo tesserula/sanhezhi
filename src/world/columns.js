@@ -92,7 +92,7 @@
       mast.post(0,0,0,.069,5.7,0x805020,6,.05);
       mast.post(0,5.67,0,.164,.42,0xffcd78,6,0);
       pole=mast.geometry();
-      const hull=new Batch();HanTraffic.junk(hull,false);boat=hull.geometry();
+      const hull=new Batch();HanTraffic.junk(hull,false,true);boat=hull.geometry();
     }
     function create(m){
       prepare();
@@ -134,10 +134,10 @@
         group.visible=false;tag.hidden=true;return;
       }
       const distant=zoom>1100,close=zoom<.72;
-      const size=Math.max(.001,(distant?3.45:close?2:6.6)/at.scale);
+      const size=Math.max(.001,(p.sailing?(distant?1.76:3.37):distant?3.45:close?2:6.6)/at.scale);
       const sign=line.a===m.from?1:-1,heading=p.angle+(sign<0?Math.PI:0);
       const crossing=zoom<4&&line.bridges.find(b=>Math.abs(p.s-b.s)<b.span*.5+.0095);
-      const sailing=!!crossing?.ferry;
+      const sailing=p.sailing||!!crossing?.ferry;
       const files=sailing?2:distant?2:m.n>=5500&&zoom<4?5:3;
       const rows=sailing?4:distant?3:clamp(4+Math.floor(m.n/1100),5,close?12:8);
       const gap=1.57*size;
@@ -161,7 +161,7 @@
         for(let file=0;file<files;file++){
           const side=(file-(files-1)*.5)*(sailing?.96:1.21)*size;
           const x=a.x+ux*side,z=a.z+uz*side;
-          const y=sailing?1.40*size:geo.surface(x,z)-p.y+size*.07+(cross>0?.0004+.00316*cross:0);
+          const y=sailing?.00012+1.22*size:geo.surface(x,z)-p.y+size*.07+(cross>0?.0004+.00316*cross:0);
           const i=r*files+file;
           place(men,i,x-p.x,y,z-p.z,yaw,size);
           place(feet,i,x-p.x,y+.015*size,z-p.z,yaw,size);

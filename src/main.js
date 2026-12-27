@@ -256,7 +256,7 @@ function scenicCities(){
   const points=terrain?.projected?terrain.ctx.cities.plans.map(visitPoints):null;
   const filters=`<div class="find">
     <input type="search" autocomplete="off" id="cityQuery" placeholder="${points?'城名、今址、太守或城内地名':'城名、古称、今址或太守'}" aria-label="查找城池">
-    <select id="province" aria-label="州"><option value="">各州</option>${regions.map(n=>`<option>${n}</option>`).join('')}</select>
+    <select id="province" aria-label="地区"><option value="">各地</option>${regions.map(n=>`<option>${n}</option>`).join('')}</select>
     <select id="faction" aria-label="势力"><option value="">各军</option>${F.map((f,i)=>`<option value="${i}">${profile(i)}</option>`).join('')}</select>
     </div><div class="find-result"><small id="cityCount"></small><label><input id="front" type="checkbox"> 仅看前线</label></div>`;
   modal('选取观景地',filters+'<div id="foundCities"></div>',terrain?.projected?btn('landmarks',icon('mountains')+'山川巡游','plain')+btn('close','返回','plain'):'','gazette');
@@ -278,7 +278,7 @@ function scenicCities(){
       return !!match;
     }).sort((a,b)=>(term?+(b.name===term)-+(a.name===term):0)||
       +(visits.get(b.id)?.[0]===term)-+(visits.get(a.id)?.[0]===term)||b.rank-a.rank||a.id-b.id);
-    $('#cityCount').textContent=`${results.length} / ${all.length} 城　·　${regions.length} 州`;
+    $('#cityCount').textContent=`${results.length} / ${all.length} 城　·　${regions.length} 个地区`;
     list.innerHTML=results.map(t=>{
       const c=s.cities[t.id],active=t.id===sightseeing.index;
       const spot=visits.get(t.id),action=spot?'inspect:'+spot[1]:'viewCity:'+t.id;
@@ -326,7 +326,7 @@ function gazetteer(){
   const pill=t.perimeter?'遗址格局推演':p.special?'专门城图':'推演城图';
   const links=G.neighbors[t.id].map(id=>{
     const r=roads.track(t.id,id);
-    return btn((sightseeing?'viewCity:':'goto:')+id,`${s.cities[id].name} <small>${Math.round(r.total)} 公里</small>`,'mini');
+    return btn((sightseeing?'viewCity:':'goto:')+id,`${s.cities[id].name} <small>${r.sea?'渡海 · ':''}${Math.round(r.total)} 公里</small>`,'mini');
   }).join('');
   const jump=(k,n)=>btn('inspect:'+k,n,'mini'+(sightseeing?.kind===k?' here':''));
   const quarters=p.districts.map(a=>jump('district/'+a.id,a.title)).join('');
@@ -336,7 +336,7 @@ function gazetteer(){
   const ledge=p.districts.find(a=>a.kind==='terraces');
   const sites=ledge?['冰井台','铜雀台','金虎台'].map((n,i)=>jump('platform/'+ledge.id+'/'+i,n)).join(''):'';
   const detail=`<div class="place-plan"><div>${plan}<small>${pill} · 示意</small></div>
-    <div><h3>${t.region}　${t.name}</h3><p>${t.alias}</p><p>今址约在${t.modern}</p>
+    <div><h3>${t.region}　${t.name}</h3><p>${t.alias}</p><p>${p.eastern?'':'今址约在'}${t.modern}</p>
     <small>东经 ${t.lon.toFixed(3)}°　北纬 ${t.lat.toFixed(3)}°<br>地面高程约 ${t.elev} 米</small>
     </div></div>
     <p>${p.note}</p>
@@ -357,8 +357,10 @@ function sources(){
     <small>SRTM data courtesy of the U.S. Geological Survey. NASA, NGA, GMTED2010, NOAA ETOPO1. Land cover estimates from NASA Earth Observatory, May 2004.</small>
     <h3>关隘与古道</h3><p>按 J 可选 36 处山川。剑门、武关、虎牢关、阳平关、潼关、秦汉两处函谷关及褒斜栈道另有近景。点「远观地势」查看山谷。各处取古道附近地望，建筑年代、规模和细部均有推演，部分遗迹跨越多个时代。</p>
     <p>${ref('https://iidos.cn/uploadfiles/2022/11/20221124155246422.pdf#page=9','汉函谷关坐标')} · ${ref('https://www.lingbao.gov.cn/16031/616500000/1265843.html','秦函谷关')} · ${ref('https://www.cssn.cn/skgz/bwyc/202211/t20221111_5563218.shtml','武关道')} · ${ref('https://lishiwenhua.snnu.edu.cn/info/2003/13841.htm','古阳平关')} · ${ref('https://www.htq.gov.cn/hzshtqzf/zjht/lswh/202104/ad1c853e723f40e68b72aa961214665e.shtml','褒斜栈道')}</p>
-    <h3>历史城市</h3><p>州郡、县治和关隘共 ${G.atlas.places.length} 处。30 处重点城关有单独的城制方案，其他各城的院区也分别安排。部分城市能从考古资料确认主要格局，院落与建筑按汉代形制推演。未央宫沧池岸长参考考古勘探记录，渐台和其他池苑为推演。地图兼用古称和便于辨认的常用名。各剧本的势力、武将任地、道路、驻军、桥渡和建筑细节均为游戏设定。</p>
+    <h3>历史城市</h3><p>城邑、聚落和关隘共 ${G.atlas.places.length} 处。42 处有专门城图，其他各城的院区也分别安排。部分城市能从考古资料确认主要格局，院落与建筑结合当地同时期遗存推演。未央宫沧池岸长参考考古勘探记录，渐台和其他池苑为推演。地图兼用古称和便于辨认的常用名。各剧本的势力、武将任地、道路、驻军、桥渡和建筑细节均为游戏设定。</p>
     <p>${ref('https://www.lsdlyj.com.cn/EN/abstract/article/2096-6822/70654','成都')} · ${ref('https://www.cass.cn/xueshuchengguo/xscg_lsyjy/202109/t20210927_5363422.shtml','汉长安城')} · ${ref('https://www.zywhyj.cn/Uploads/PdfFile/2023-04-11/643503e53f1c0.pdf#page=2','洛阳十二门')} · ${ref('https://www.xinhuanet.com/politics/2016-03/24/c_128827877.htm','两宫复道')} · ${ref('https://www.cssn.cn/lsx/lsx_kgx/202210/t20221024_5552623.shtml','三台与戚里')} · ${ref('https://www.hbswwkg.com/2021-12/26/content_8697074.html','邺北城')} · ${ref('https://www.jianan.gov.cn/jagk/002003/20180711/21d701f7-882c-4a7a-9f56-a59b579a75dc.html','许都')} · ${ref('https://nbxc.nanjing.gov.cn/xcdt/202605/t20260528_5848078.html','建业')} · ${ref('https://dfzb.suzhou.gov.cn/dfzb/szdq/202509/594654cf1bd54131abe74ddbbd1eb684.shtml','吴城水陆门')} · ${ref('https://m.bjnews.com.cn/detail/1785282367019095.html','未央宫沧池')} · ${ref('https://www.lsdlyj.com.cn/CN/Y2020/V40/I2/52','江陵城址')}</p>
+    <h3>海东、三韩与倭地</h3><p>部分国名借指中心聚落，旗号与辖地为战役编组。目支、不耐等地采用候选位置，吉野里沿用遗址名。海峡航道、建筑尺度和城防均为场景推演。</p>
+    <p>${ref('https://contents.history.go.kr/front/hm/view.do?levelId=hm_005_0030','弁韩铁贸易')} · ${ref('https://contents.history.go.kr/front/hm/view.do?levelId=hm_007_0020','三韩苏涂')} · ${ref('https://www.iki-haku.jp/harunotsuji/harunotsuji-1.html','原之辻')} · ${ref('https://www.yoshinogari.jp/introduction/restore/kitanaikaku/','吉野里北内郭')}</p>
     <h3>开源与署名</h3><p>《山河志》的自研代码采用 MPL-2.0，模型与美术素材单独授权。</p>
     <p>${ref(project,'游戏源码')} · ${ref(project+'/blob/main/LICENSE','MPL-2.0 全文')} · ${ref(project+'/blob/main/NOTICE.txt','资源与第三方署名')}</p>`,btn('gazetteer','返回城志','plain')+confirmBtn('close','关闭'),'wide');
 }

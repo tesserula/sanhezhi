@@ -672,7 +672,7 @@
         const block=land?{x:cx,z:cz,w:dx,d:dz,yard,courts:0,shops:0,sections:[]}:null;
         const affluent=rand()<.22&&!yard;
         const color=tone(affluent?style.plaster:dry?0xc29d72:south?0xc6bb99:0xb8a27e,.79+rand()*.29);
-        if(shape){
+        if(shape&&!p.eastern){
           surface(b,cx,cz,dx,dz,.204,tone(yard?orchard:soil,.78+rand()*.32),10);
           const height=affluent?2.85:1.71+rand()*.72;
           for(const s of [-1,1]){
@@ -708,7 +708,11 @@
           if(treeGarden){
             const k0=3+Math.ceil(rand()*6);
             for(let k=0;k<k0;k++)plant(x+(rand()-.5)*radius*1.67,z+(rand()-.5)*radius*1.5,4+rand()*11.36);
-            if(rand()<.41)home(x,z-r*6,12.14*r,5.15*r,3.7*r,3);
+            if(rand()<.41)home(x,z-r*6,12.14*r,5.15*r,3.7*r,p.eastern?HanEastern.pit:3);
+            continue;
+          }
+          if(p.eastern){
+            HanEastern.village(t,x,z,r,rand,home,plant,smoke);
             continue;
           }
           const size=(14.33+rand()*4.21)*r,height=(3.31+rand()*2.02)*Math.min(1.24,.51+.49*r);
@@ -940,7 +944,8 @@
   }
   function regional(t,p,ctx,style,rand,kit){
     const group=new T.Group(),b=new Batch(),homes=[];
-    for(const {a,b:end} of p.walls){
+    if(p.eastern)HanEastern.rampart(b,p,t,null,rand,true);
+    else for(const {a,b:end} of p.walls){
       const angle=-Math.atan2(end[1]-a[1],end[0]-a[0]);
       const size=Math.hypot(end[1]-a[1],end[0]-a[0]);
       b.place((end[0]+a[0])/2,0,(end[1]+a[1])/2,angle);
@@ -948,7 +953,7 @@
     }
     b.place(0,0,0);
     for(const e of p.walls)b.tri([0,.15,0],[e.a[0],.15,e.a[1]],[e.b[0],.15,e.b[1]],0x967e60,10);
-    for(const area of p.districts){
+    if(!p.eastern)for(const area of p.districts){
       const w=Math.min(92,area.w*.61),d=Math.min(w*.53,area.d*.47);
       b.box(area.x,0,area.z,w,14,d,style.plaster,9);
       roof(b,area.x,14,area.z,w+12,d+11,Math.min(d*.5,16),style.tile,0);
@@ -957,7 +962,7 @@
     for(let j=0;j<zCount;j++)for(let i=0;i<xCount;i++){
       const x=(i+.48-xCount*.5)*p.w*.9/xCount,z=(j+.48-zCount*.5)*p.d*.88/zCount;
       if(!p.inside(x,z)||rand()<.14)continue;
-      homes.push({x,z,w:p.w/xCount*.56,d:p.d/zCount*.42,angle:0,h:6.3+rand()*5.1,type:Math.floor(rand()*3),light:.65+.76*rand()});
+      homes.push({x,z,w:p.w/xCount*.56,d:p.d/zCount*.42,angle:0,h:6.3+rand()*5.1,type:p.eastern?HanEastern.household(t,rand):Math.floor(rand()*3),light:.65+.76*rand()});
     }
     b.mesh(group,ctx.mat);houses(group,kit,ctx.mat,homes);
     return group;
@@ -1025,16 +1030,24 @@
     function plant(x,z,h){
       if(!p.ponds.some(o=>o.blocked(x-o.x+o.ox,z-o.z+o.oz,1,1)))tree(x,z,h);
     }
-    function home(x,z,w,d,h,type,angle=0,y=.23){homes.push({x,y,z,w,d,h,type,angle,light:.70+rng()*.53})}
+    function home(x,z,w,d,h,type,angle=0,y=.23){
+      if(p.eastern&&type<HanEastern.pit)type=HanEastern.household(t,rng);
+      homes.push({x,y,z,w,d,h,type,angle,light:.70+rng()*.53});
+    }
     function flag(b,x,y,z,w,h){
       const [u,r,v]=b.transform(x,y,z);
       flags.push({x:u,y:r,z:v,w,h,id:t.id,angle:Math.atan2(b.b,b.a)});
     }
     wards(b,p,t,style,rand,plant,home,smoke,land);
-    for(const a of p.districts)precinct(b,a,t,style,rand,plant,home,flag);
-    HanHeritage.pools(b,p,style,random(t.id*444+87),tree,{pavilion,lantern,staircase});
-    HanHeritage.corridor(b,t,p,style,rand,plant,{pavilion,lantern});
-    walls(b,p,t,style,rand,flag);
+    if(p.eastern){
+      HanEastern.precincts(b,p,t,plant,home,smoke,flag,rand);
+      HanEastern.rampart(b,p,t,flag,rand);
+    }else{
+      for(const a of p.districts)precinct(b,a,t,style,rand,plant,home,flag);
+      HanHeritage.pools(b,p,style,random(t.id*444+87),tree,{pavilion,lantern,staircase});
+      HanHeritage.corridor(b,t,p,style,rand,plant,{pavilion,lantern});
+      walls(b,p,t,style,rand,flag);
+    }
     HanCanals.build(b,p,t,style,plant,home,{lantern,pavilion,market,roof});
     HanSettlements.suburbs(ctx.geo,t,p,b,tree,home,market,land);
     if(land){
@@ -1049,7 +1062,7 @@
         }))trees.splice(i,1);
       }
     }
-    HanCourts.inscriptions(group,b,t,p);
+    if(!p.eastern)HanCourts.inscriptions(group,b,t,p);
     group.userData.contact=b.ground.bake(homes,trees);
     b.mesh(group,ctx.mat);
     const groves=ctx.foliage.plant(group,trees,337+t.id);
@@ -1116,6 +1129,13 @@
         }
         if(!node){
           const p=plans[t.id],style=styleFor(t);
+          if(p.eastern&&catalog.low.length===HanEastern.pit){
+            for(let kind=HanEastern.pit;kind<=HanEastern.cottage;kind++)for(const detailed of [false,true]){
+              const b=new Batch();
+              HanEastern.dwelling(b,kind,detailed);
+              catalog[detailed?'high':'low'].push(b.geometry());
+            }
+          }
           const rand=random(1759*t.id+973);
           const group=full?city(t,p,ctx,style,rand,catalog):regional(t,p,ctx,style,rand,catalog.low);
           group.name=t.name;group.rotation.y=t.angle;

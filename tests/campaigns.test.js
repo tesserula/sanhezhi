@@ -17,15 +17,15 @@ function campaign(scenarioId,player=0,save){
   return {init,send,tick,step:hours=>send('step',{hours})};
 }
 const officer=n=>G.officers.find(o=>o.name===n).id;
-test('九个年代独立开局，229 城各有归属，所有武将都有登场剧本',()=>{
+test('九个年代独立开局，241 城各有归属，所有武将都有登场剧本',()=>{
   assert.deepEqual(G.scenarios.map(e=>e.id),[184,190,194,200,208,211,215,219,222]);
   assert.equal(new Set(G.officers.map(o=>o.name)).size,G.officers.length);
   assert.ok(G.officers.length>=250);
   const seen=new Set();
   for(const e of G.scenarios){
     assert.equal(new Set(e.factions.map(v=>v.name)).size,e.factions.length);
-    assert.equal(e.counts.reduce((s,n)=>s+n,0),229);
-    assert.equal(e.owners.length,229);
+    assert.equal(e.counts.reduce((s,n)=>s+n,0),241);
+    assert.equal(e.owners.length,241);
     assert.ok(e.factions.length>3&&e.counts.every(Boolean));
     const heroes=e.heroes.filter(n=>n>=0);
     assert.equal(new Set(heroes).size,heroes.length);
@@ -44,10 +44,10 @@ test('九个年代独立开局，229 城各有归属，所有武将都有登场�
   assert.notEqual(G.scenario(190).loyalty[officer('刘备')],G.scenario(190).loyalty[officer('公孙瓒')]);
 });
 test('高编号势力能开局、任免和逐家议和，轮到各路 AI 出兵，切换战役后可完整恢复',()=>{
-  const e=G.scenario(190),player=e.factions.length-1;
+  const e=G.scenario(190),player=e.factions.findIndex(v=>v.lord==='刘繇');
   const {init,step,send}=campaign(190,player);
   assert.equal(init.cityId,e.factions[player].home);
-  assert.equal(init.peace.length,23);
+  assert.equal(init.peace.length,26);
   const id=officer('太史慈'),g=officer('张英');
   assert.match(send('governor',{hero:id}).msg,/不可任命/);
   assert.equal(send('governor',{hero:g}).cities[init.cityId][6],g);
@@ -134,4 +134,55 @@ test('原三方存档保留 215 年、已占城池和老武将任命，补齐新
   assert.equal(st.hour,8);assert.equal(st.day,78);assert.equal(st.cities[0][2],0);
   assert.equal(st.cities[8][6],5);assert.equal(st.loyalty.length,G.officers.length);
   assert.deepEqual(st.loyalty.slice(0,20),legacy.loyalty);
+});
+
+test('旧档保留原有城邑、将领、军队和时钟，按存档剧本补齐东部诸邑',()=>{
+  const old=campaign(190,1);
+  const {cityId}=old.init;
+  const to=G.neighbors[cityId][0];
+  old.send('march',{from:cityId,to,n:300});
+  const state=JSON.parse(old.step(2).save);
+  state.cities.length=state.districts.length=229;
+  state.peace.length=state.cooldown.length=23;
+  state.loyalty.length=253;
+  state.gold=4137;
+  const {init}=campaign(219,0,JSON.stringify(state));
+  const saved=JSON.parse(init.save);
+  assert.equal(init.scenarioId,190);
+  assert.equal(init.cityId,cityId);
+  assert.equal(init.player,1);
+  assert.equal(init.gold,4137);
+  assert.equal(init.hour,10);
+  assert.equal(init.armies.length,1);
+  assert.deepEqual(saved.armies,state.armies);
+  assert.deepEqual(saved.cities.slice(0,229),state.cities);
+  assert.deepEqual(saved.districts.slice(0,229),state.districts);
+  assert.deepEqual(saved.loyalty.slice(0,253),state.loyalty);
+  assert.equal(saved.loyalty.length,G.officers.length);
+  assert.equal(saved.peace.length,26);
+  const era=G.scenario(190);
+  for(const c of saved.cities.slice(229)){
+    assert.equal(c.f,era.owners[c.id]);
+    assert.equal(c.hero,era.heroes[c.id]);
+    assert.ok(saved.districts[c.id].pop>0);
+  }
+  assert.equal(campaign(219,0,init.save).init.save,init.save);
+});
+test('列岛开局跨海增援与读档，跳过海峡中转城不可直接派兵',()=>{
+  const id=n=>cities.find(c=>c.name===n).id;
+  const player=G.scenario(219).factions.findIndex(f=>f.name==='倭');
+  const start=campaign(219,player);
+  const from=id('一支'),to=id('对马');
+  assert.equal(start.init.cityId,id('伊都'));
+  assert.equal(start.send('switch',{id:from}).cityId,from);
+  assert.match(start.send('march',{from,to:id('狗邪'),n:300}).msg,/相邻/);
+  const launch=start.send('march',{from,to,n:500});
+  assert.ok(launch.deployed);
+  const days=launch.armies[0].due;
+  const halfway=start.step(days*12);
+  assert.equal(halfway.armies.length,1);
+  const end=campaign(219,player,halfway.save).step(days*12);
+  assert.equal(end.armies.length,0);
+  assert.equal(end.cities[to][0],start.init.cities[to][0]+500);
+  assert.equal(end.cities[from][0],start.init.cities[from][0]-500);
 });
