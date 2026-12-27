@@ -294,6 +294,10 @@
       });
       const near=new T.Group(),far=new T.Group();
       if(batch.xyz.length)batch.mesh(group,ctx.mat);
+      if(nearTown&&homes.length&&catalog.low.length>HanEastern.pit){
+        const town=towns.find(t=>ctx.cities.plans[t.id].eastern);
+        if(town)for(const h of homes)h.type=HanEastern.household(town,rand);
+      }
       HanCities.houses(group,catalog.low,ctx.mat,homes);
       ctx.foliage.plant(far,trees,seed+2,true,true);
       group.add(far,near);scene.add(group);

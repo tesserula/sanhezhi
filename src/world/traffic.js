@@ -106,7 +106,7 @@
     return {make,sync(){if(painted!==ctx.game.scenarioId)paint()}};
   }
   const oak=0x77401f,frame=0x4c2815,deck=0xb38251,rope=0x8f754b,silk=0xe7c08a;
-  function junk(b,large=true){
+  function junk(b,large=true,transport=false){
     const hull=[[ -6.3,.62,1.64],[-4.32,1.38,1.22],[-1.85,1.64,.96],[2.36,1.54,.99],[4.89,.98,1.29],[6.48,.12,1.78]];
     for(let i=1;i<hull.length;i++){
       const [z0,w0,h0]=hull[i-1],[z1,w1,h1]=hull[i];
@@ -121,6 +121,16 @@
       }
     }
     b.box(0,.55,-5.98,1.36,1.26,.25,frame,3);
+    if(transport){
+      b.box(0,.93,0,2.56,.29,6.82,deck,3);
+      for(const s of [-1,1])for(let j=-2;j<=2;j++){
+        const z=j*1.37;
+        b.beam([s,1.64,z],[s*3.22,.05,z-.89],.062,oak,3);
+        b.beam([s*2.87,.29,z-.75],[s*3.54,-.21,z-1.03],.117,deck,3);
+      }
+      for(let i=-1;i<=1;i++)b.post(.58*i,1.19,-3.96,.32,.66,oak,8,.29,3);
+      return;
+    }
     b.box(0,.91,-2.71,2.62,1.37,3.38,0x774424,3);
     for(const s of [-1,1])for(let i=0;i<4;i++)b.box(1.32*s,1.24,-3.9+i*.75,.075,.69,.57,0x27221c,5);
     HanCities.roof(b,0,2.26,-2.64,3.22,3.76,.86,large?0x634c3c:0x84673d,0);

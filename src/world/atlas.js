@@ -54,6 +54,7 @@
     page.className='inscriptions';page.setAttribute('aria-hidden','true');
     container.insertBefore(page,container.querySelector('#towns'));
     const tracks=geo.towns.map(a=>geo.tracks.filter(t=>t.a===a.id||t.b===a.id));
+    const seaLanes=geo.tracks.filter(t=>t.sea);
     const strategic=geo.tracks.filter(line=>{
       const a=geo.towns[line.a],b=geo.towns[line.b];
       return Math.max(a?.rank||0,b?.rank||0)>=4;
@@ -131,6 +132,23 @@
       rivers(main,clamp((width-760)/920,0,1)*(.86-.24*clamp((width-2500)/1320,0,1)));
       rivers(outer,clamp((width-90)/320,0,1)*.93);
       rivers(tributaries,clamp((width-90)/320,0,1)*(.73-.34*clamp((width-900)/2170,0,1)));
+      // Water crossings remain discoverable even with an inland city selected.
+      if(width>22&&width<1550){
+        g.save();g.beginPath();
+        for(const line of seaLanes){
+          if(!line.contains(view.x,view.z,reach))continue;
+          let start=true;
+          for(let i=line.sea.first;i<=line.sea.last;i++){
+            const v=line.pts[i],p=ctx.project(v.x,0,v.z);
+            if(p.distance<=ctx.cam.near||p.distance>ctx.distance+reach){start=true;continue}
+            if(start)g.moveTo(p.x,p.y);else g.lineTo(p.x,p.y);
+            start=false;
+          }
+        }
+        g.globalAlpha=Math.min(.83,(width-22)/76,(1550-width)/500);
+        g.lineWidth=2.8;g.strokeStyle='#254c56';g.stroke();
+        g.setLineDash([3.5,5]);g.lineWidth=1.42;g.strokeStyle='#b3efeb';g.stroke();g.restore();
+      }
       if(width>14&&width<1390){
         const brightness=Math.min(1,(width-14)/47,(1390-width)/570);
         g.beginPath();
@@ -294,7 +312,7 @@
     function labels(){
       if(document.body.classList.contains('scenic'))return;
       host.style.setProperty('--north',view.yaw+'rad');
-      const {w,h}=ctx.size(),wide=view.width>490,small=w<720;
+      const {w,h}=ctx.size(),wide=view.width>490||(view.x>3520&&view.width>183),small=w<720;
       container.classList.toggle('distant',wide);
       container.classList.toggle('county',view.width>=17);
       container.classList.toggle('intimate',view.width<1.06);
@@ -364,7 +382,8 @@
     }
     return geo.tracks.map(t=>{
       const d=t.pts.map(p=>[(p.x*1000/W).toFixed(2),(p.z*650/H).toFixed(2)].join(',')).join(' ');
-      return '<polyline class="route '+([t.a,t.b].includes(game.selected)?'adj':'')+'" points="'+d+'"/>';
+      return '<polyline class="route '+([t.a,t.b].includes(game.selected)?'adj':'')+'" points="'+d+'"'+
+        (t.sea?' stroke-dasharray="2 2"':'')+'/>';
     }).join('');
   }
   root.HanAtlas={install,fallback,relief};

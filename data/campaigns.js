@@ -62,13 +62,18 @@ function campaignRecords(places,officers){
     ['张杨',77,65,70],['杨丑',68,42,51],['眭元进',68,46,47],['韩浩',79,85,76],
     ['雍闿',75,60,64],['高定',79,55,65],['朱褒',69,50,57],['孟获',88,55,67],
     ['祝融',84,45,62],['孟优',77,42,56],['沙摩柯',85,34,42],['兀突骨',88,26,39],
-    ['王修',63,87,81]
+    ['王修',63,87,81],
+    // Regional offices stand in for unnamed leaders, across all nine starts.
+    ['不耐侯',81,70,74],['沃沮邑长',71,76,68],['辰王',72,86,82],['伯济君',79,80,75],
+    ['斯卢王',78,77,76],['狗邪长',76,82,72],['伊都王',71,85,81],['奴国长',73,80,78],
+    ['一支卑狗',75,78,74],['对马卑狗',80,68,71]
   ];
   for(const [name,war,gov,wit] of additional)officers.push({id:officers.length,name,war,gov,wit,f:-1});
 
   const palette=['#228563','#386db5','#ba4232','#c99720','#8d56b2','#368ea5','#b86488','#987149',
     '#7e9137','#b06831','#5864a0','#4a967e','#9c4059','#5b8fc7','#976d99','#687549',
-    '#75483e','#468d9a','#86805e','#aa7fbd','#7667c1','#876526','#967148','#678b97'];
+    '#75483e','#468d9a','#86805e','#aa7fbd','#7667c1','#876526','#967148','#678b97',
+    '#439595','#ce724a'];
   const officerIds=new Map(officers.map(o=>[o.name,o.id]));
   const seats=new Map(places.map(c=>[c.name,c.id]));
   const words=text=>text?text.split(' ').filter(Boolean):[];
@@ -76,6 +81,15 @@ function campaignRecords(places,officers){
   // Each row holds a banner, capital, independent court (ruler first), provinces and exceptions.
   // Town grants take precedence over provincial boundaries. Capitals always keep their ruler.
   function era(id,title,month,story,rows,posts={}){
+    // Append both offices and banners to keep saved indices stable. These
+    // are playable regional groups, not claims of political unification.
+    rows=rows.concat([
+      ['濊','不耐','不耐侯 沃沮邑长','海东'],
+      ['辰','目支','辰王 伯济君 斯卢王 狗邪长','三韩'],
+      ['倭','伊都','伊都王 奴国长 一支卑狗 对马卑狗','倭地']
+    ]);
+    posts={...posts,沃沮:'沃沮邑长',伯济:'伯济君',斯卢:'斯卢王',狗邪:'狗邪长',
+      奴国:'奴国长',一支:'一支卑狗',对马:'对马卑狗'};
     const loyalty=officers.map(()=>-1),heroes=places.map(()=>-1),owners=places.map(()=>-1);
     const troops=places.map(c=>c.troops);
     const factions=rows.map(([name,seat,names,regions],f)=>{

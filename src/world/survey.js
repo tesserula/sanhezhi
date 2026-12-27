@@ -34,7 +34,9 @@
     ['马来半岛',101.4,5.4,108],['苏门答腊岛',101.6,-.7,157],['吕宋岛',121,16.6,116]
   ].map(([name,lon,lat,r])=>({name,...project(lon,lat),r}));
   const regions=[
-    ['印度',79,20.2,3620,-.28],['中东',47,31,3440,-.57],['欧洲',14.8,43.2,3760,-.86]
+    ['印度',79,20.2,3620,-.28],['中东',47,31,3440,-.57],['欧洲',14.8,43.2,3760,-.86],
+    ['朝鲜半岛',127.8,37.5,1140,-.19],['日本',129.92,33.8,267,-.19],
+    ['对马海峡',129.45,34.43,462,-.24]
   ].map(([name,lon,lat,width,yaw])=>({name,...project(lon,lat),width,yaw,elevation:1.07}));
   function coordinateLabel(x,z,precision){
     const {lon,lat}=coordinates(x,z);
@@ -128,6 +130,11 @@
     }
     const a=p.districts[i]||p.districts[0];
     const {kind:k,x,z,w,d}=a;
+    if(p.eastern){
+      const scale=Math.min(1.38,w/54,d/48),hall=a.role==='hall'||a.role==='guest';
+      const span=hall?.074:a.role==='tower'?.058:a.role==='store'?.103:.059;
+      return {look:local(t,x*.001,(z-(hall?d*.108:0))*.001,span*scale*ratio,.42,hall?.238:.313),label:a.title};
+    }
     if(k==='terraces'){
       const name=['冰井台','铜雀台','金虎台'];
       const j=type==='platform'?Math.min(2,+kind.split('/')[2]):1;
@@ -155,6 +162,7 @@
       return local(t,a.x*.001,a.z*.001,.164*ratio,t.name==='襄阳'?-.39:.39,.167);
     }
     case 'hall':{
+      if(p.eastern)return detailPose(ctx,id,'district/0').look;
       const a=p.districts[0];
       return local(t,a.x*.001,(a.z-a.d*.111)*.001,(a.kind==='palace'?.228:.163)*ratio,.59,.268);
     }
