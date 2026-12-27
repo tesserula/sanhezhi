@@ -139,9 +139,19 @@
         pack.uniforms.src.value=src.texture;draw(pack,field);
       }finally{renderer.setRenderTarget(saved)}
     }
+    // Prime all three FFT passes while the terrain grid is being built.
+    // Restore the render target immediately, before compileAsync polls.
+    function warm(){
+      const saved=renderer.getRenderTarget(),previous=quad.material;
+      try{
+        renderer.setRenderTarget(a);
+        quad.material=[evolve,butterfly,pack];
+        return renderer.compileAsync(passScene,passCam);
+      }finally{quad.material=previous;renderer.setRenderTarget(saved)}
+    }
     const reset=()=>{last=-Infinity};
     ctx.canvas.addEventListener('webglcontextrestored',reset);
-    return {update,dispose(){
+    return {update,warm,dispose(){
       ctx.canvas.removeEventListener('webglcontextrestored',reset);
       for(const obj of [a,b,field,seed,evolve,butterfly,pack,quad.geometry])obj.dispose();
     }};
@@ -569,7 +579,7 @@
       uniforms.waterHitCount.value=hitCount;
     }
 
-    return {begin,finish,update:spectrum.update,dispose:spectrum.dispose,boat,hit,registerCity,
+    return {begin,finish,warm:spectrum.warm,update:spectrum.update,dispose:spectrum.dispose,boat,hit,registerCity,
       get boatCount(){return boatCount},get hitCount(){return hitCount}};
   }
   root.HanWater={install,sampling,lighting};

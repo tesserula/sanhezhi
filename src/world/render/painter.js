@@ -403,21 +403,58 @@
     };
     return mat;
   }
-  function assets(renderer){
-    const tex={grain:makeNoise()},loader=new T.TextureLoader();
-    const promises=['meadow','stone','cliff','twig','pine','roof','cumulus','horizon','rock_06','grass_path_2','aerial_ground_rock','rough_wood'].map(key=>new Promise((resolve,reject)=>{
-      const url=root.HanAssets?.[key]||'assets/'+key+'.webp';
-      const t=loader.load(url,resolve,undefined,()=>reject(new Error('无法载入材质 '+key)));
-      t.colorSpace=T.SRGBColorSpace;
-      t.wrapS=t.wrapT=key.includes('_')||['stone','cumulus','horizon'].includes(key)?T.RepeatWrapping:T.MirroredRepeatWrapping;
-      t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-      tex[key]=t;
+  async function bitmap(blob,texture){
+    // WebGL ignores UNPACK_FLIP_Y for ImageBitmap. Preserve the material
+    // orientation when decoding, including the north-up survey rasters.
+    if(root.createImageBitmap){
+      try{
+        const image=await createImageBitmap(blob,{
+          imageOrientation:texture.flipY?'flipY':'none',premultiplyAlpha:'none'
+        });
+        texture.flipY=false;
+        return image;
+      }catch{/* Older browsers may not support WebP bitmaps. */}
+    }
+    const url=URL.createObjectURL(blob);
+    try{
+      const image=await new T.ImageLoader().loadAsync(url);
+      await image.decode?.();
+      return image;
+    }finally{URL.revokeObjectURL(url)}
+  }
+  function assets(renderer,launch,signal){
+    const tex={grain:makeNoise()};
+    const surfaces=['meadow','stone','cliff','twig','pine','roof','cumulus','horizon',
+      'rock_06','grass_path_2','aerial_ground_rock','rough_wood'];
+    const keys=['slope','biome',...surfaces];
+    const anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    let received=0,uploaded=0,uploads=Promise.resolve();
+    const ready=Promise.all(keys.map(async key=>{
+      const grid=key==='slope'||key==='biome';
+      const t=tex[key]=new T.Texture();
+      if(grid){t.flipY=false;t.anisotropy=4}
+      else{
+        t.colorSpace=T.SRGBColorSpace;
+        t.wrapS=t.wrapT=key.includes('_')||['stone','cumulus','horizon'].includes(key)?T.RepeatWrapping:T.MirroredRepeatWrapping;
+        t.anisotropy=anisotropy;
+      }
+      const path=(grid?'data/':'assets/')+key+'.webp',inline=root.HanAssets?.[key];
+      const stream=await launch.stream(path,grid?key:null,inline?.slice(inline.indexOf(',')+1),signal);
+      const blob=new Blob([await new Response(stream).arrayBuffer()],{type:'image/webp'});
+      if(!grid)launch.put('materials',++received/surfaces.length);
+      t.image=await bitmap(blob,t);
+      t.needsUpdate=true;
+      // Decode in parallel, but don't put fourteen uploads in a single draw.
+      // Keep the source for WebGL context restoration.
+      uploads=uploads.then(async()=>{
+        await launch.yieldTask();
+        if(signal.aborted){t.image.close?.();return}
+        renderer.initTexture(t);
+        launch.put('textures',++uploaded/keys.length);
+      });
+      return uploads;
     }));
-    for(const key of ['slope','biome'])promises.push(new Promise((resolve,reject)=>{
-      tex[key]=loader.load(root.HanAssets?.[key]||'data/'+key+'.webp',resolve,undefined,()=>reject(Error('地貌网格载入失败 '+key)));
-      tex[key].flipY=false;tex[key].anisotropy=4;
-    }));
-    return {tex,ready:Promise.all(promises)};
+    return {tex,ready};
   }
   root.HanArt={Batch,paint,tone,gradient,painted,assets,crafts};
 })(window,THREE);

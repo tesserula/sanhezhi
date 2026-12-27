@@ -465,19 +465,19 @@
 }
 
 /* Keep the campaign's title and painted backdrop through field entry. */
-.battle-loading{color:#efd293;font:16px/1.5 var(--serif)}
-.battle-loading section{width:min(420px,82vw);padding:12px 0}
+.battle-loading:not(.launch){color:#efd293;font:16px/1.5 var(--serif)}
+.battle-loading:not(.launch) section{width:min(420px,82vw);padding:12px 0}
 .battle-load-place{margin:12px 0 32px;color:#efdeb8;letter-spacing:.3em;text-indent:.3em;font-size:18px}
-.battle-loading [role=progressbar]{
+.battle-loading:not(.launch) [role=progressbar]{
   height:7px;padding:1px;background:#0e1713;border:1px solid #aa8e56;box-shadow:0 1px 8px #0b110e99;
 }
-.battle-loading [role=progressbar] b{display:block;height:100%;background:linear-gradient(90deg,#946029,#dfb364 78%,#ffeac1)}
+.battle-loading:not(.launch) [role=progressbar] b{display:block;height:100%;background:linear-gradient(90deg,#946029,#dfb364 78%,#ffeac1)}
 .battle-load-status{display:flex;justify-content:space-between;align-items:baseline;margin-top:11px;letter-spacing:.12em}
 .battle-load-status output{font:16px Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.03em}
-.battle-loading button{color:#ffe3a3;background:#41321d;border:1px solid #c6a16d;margin-top:26px;padding:8px 24px;font:inherit}
-.battle-loading button:focus-visible,.battle-loading button:hover{outline:1px solid #f1d7a8;outline-offset:3px}
+.battle-loading:not(.launch) button{color:#ffe3a3;background:#41321d;border:1px solid #c6a16d;margin-top:26px;padding:8px 24px;font:inherit}
+.battle-loading:not(.launch) button:focus-visible,.battle-loading:not(.launch) button:hover{outline:1px solid #f1d7a8;outline-offset:3px}
 @media(max-height:400px){.battle-load-place{margin-bottom:16px}}
-.battle-loading button[hidden]{display:none}
+.battle-loading:not(.launch) button[hidden]{display:none}
 
 /* The compass also works as a one-finger orbit handle. The field receives
    any input in the gaps between controls. */

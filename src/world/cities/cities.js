@@ -1020,7 +1020,9 @@
     }
     return {rect,bake};
   }
-  function city(t,p,ctx,style,rand,catalog){
+  // Keep each seeded build in one iterator so yielding during launch never
+  // changes the random sequence, the roads, or the order of building parts.
+  function* city(t,p,ctx,style,rand,catalog){
     const group=new T.Group(),b=new Batch(),trees=[],flags=[],smoke=[],homes=[];
     ctx.water?.registerCity(t,p);
     const land=t.id===ctx.game.liveLand?.cityId?ctx.game.liveLand:null;
@@ -1039,6 +1041,7 @@
       flags.push({x:u,y:r,z:v,w,h,id:t.id,angle:Math.atan2(b.b,b.a)});
     }
     wards(b,p,t,style,rand,plant,home,smoke,land);
+    yield .15;
     if(p.builders){
       p.builders.precincts(b,p,t,plant,home,smoke,flag,rand);
       p.builders.rampart(b,p,t,flag,rand);
@@ -1048,7 +1051,9 @@
       HanHeritage.corridor(b,t,p,style,rand,plant,{pavilion,lantern});
       walls(b,p,t,style,rand,flag);
     }
+    yield .3;
     HanCanals.build(b,p,t,style,plant,home,{lantern,pavilion,market,roof});
+    yield .4;
     HanSettlements.suburbs(ctx.geo,t,p,b,tree,home,market,land);
     if(land){
       // Keep the lots and their short entrances clear without altering the
@@ -1062,9 +1067,11 @@
         }))trees.splice(i,1);
       }
     }
+    yield .5;
     if(!p.builders)HanCourts.inscriptions(group,b,t,p);
     group.userData.contact=b.ground.bake(homes,trees);
     b.mesh(group,ctx.mat);
+    yield .6;
     const groves=ctx.foliage.plant(group,trees,337+t.id);
     const outer=new T.Group(),inner=new T.Group();
     houses(outer,catalog.low,ctx.mat,homes);
@@ -1103,7 +1110,7 @@
     ctx.foliage=HanForests.install(ctx);
     const exterior=root.HanSettlements?.install?.(ctx,catalog);
     let frame=0,currentCount=0;
-    function update(time){
+    function* update(time){
       frame++;
       const {width,x,z}=view;
       let recast=false;
@@ -1138,7 +1145,7 @@
             }
           }
           const rand=random(1759*t.id+973);
-          const group=full?city(t,p,ctx,style,rand,catalog):regional(t,p,ctx,style,rand,catalog.low);
+          const group=full?yield* city(t,p,ctx,style,rand,catalog):regional(t,p,ctx,style,rand,catalog.low);
           group.name=t.name;group.rotation.y=t.angle;
           group.scale.setScalar(.001);group.position.set(t.x,0,t.z);
           scene.add(group);recast=true;
@@ -1177,7 +1184,8 @@
         }
       }
       if(recast){ctx.renderer.shadowMap.needsUpdate=true;ctx.mirror.invalidate(true)}
-      exterior?.update(time);
+      yield .7;
+      if(exterior)yield* exterior.update(time);
     }
     return {update,plans,cache,catalog,get houseCount(){return currentCount}};
   }

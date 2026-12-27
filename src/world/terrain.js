@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
 'use strict';
-function createTerrain(container,initial){
-  if(!window.THREE)return null;
+async function createTerrain(container,initial,launch){
   const host=container.parentElement;
+  const world=HanWorld.load(launch);
   let ctx;
   try{
-    ctx=HanStage.create(container,initial);
+    if(window.THREE)ctx=await HanStage.create(container,initial,world,launch);
   }catch(err){
     console.warn('已切换至兼容舆图',err);
-    ctx?.ready?.catch(()=>{});
-    ctx?.renderer?.dispose();
-    container.querySelector('canvas.gl')?.remove();return null;
+    container.querySelector('canvas.gl')?.remove();
   }
+  // Even the 2D view needs the real road and elevation surveys. Propagate
+  // a missing map so the cover can offer a retry, rather than hanging.
+  await world;
+  if(!ctx)return null;
   const {view,geo,uniforms}=ctx;
   const {clamp,mix}=HanWorld;
-  let ready=false,motion=null,lastFrame=0,lastTick=0,raf,active=true,selection=initial.selected;
+  let running=false,ready=false,motion=null,lastFrame=0,lastTick=0,raf,active=true,selection=initial.selected;
   let layer='terrain',zoomOrigin=null,cruise=null;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const moves=new Set();
@@ -38,7 +40,7 @@ function createTerrain(container,initial){
     zoomOrigin=null;
     cruise=ship?{port:ship,yaw:pose.yaw}:null;
     pose={...pose};
-    if(reduced.matches||!duration){Object.assign(view,pose);motion=null;project();request();return}
+    if(!running||reduced.matches||!duration){Object.assign(view,pose);motion=null;project();request();return}
     if('yaw' in pose)pose.yaw+=Math.round((view.yaw-pose.yaw)/(Math.PI*2))*Math.PI*2;
     const distance=Math.hypot((pose.x??view.x)-view.x,(pose.z??view.z)-view.z);
     const span=pose.width??view.width;
@@ -115,7 +117,7 @@ function createTerrain(container,initial){
     labels();request();
   }
   let dirty=true;
-  function request(){dirty=true;if(!raf&&active&&ready)raf=requestAnimationFrame(frame)}
+  function request(){dirty=true;if(!raf&&active&&ready&&running)raf=requestAnimationFrame(frame)}
   function frame(now){
     raf=0;if(document.hidden||!ready||!active)return;
     const dt=Math.min(75,now-lastTick);lastTick=now;
@@ -183,7 +185,7 @@ function createTerrain(container,initial){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)request()});
   window.addEventListener('blur',()=>moves.clear());
   document.addEventListener('keydown',e=>{
-    if(!active||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
+    if(!running||!active||document.getElementById('game').inert||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
     if('wasd'.includes(e.key.toLowerCase())&&e.key.length===1){moves.add(e.key.toLowerCase());request()}
   });
   document.addEventListener('keyup',e=>moves.delete(e.key.toLowerCase()));
@@ -207,9 +209,9 @@ function createTerrain(container,initial){
       if(blob)resolve(blob);else reject(new Error('当前设备无法导出画面'));
     },'image/png'));
   }
-  let assetsReady=false,contextLost=false;
+  let contextLost=false;
   function restore(){
-    if(!assetsReady||contextLost)return;
+    if(contextLost)return;
     active=true;ready=true;
     ctx.renderer.shadowMap.needsUpdate=true;
     container.classList.add('is3d');
@@ -219,13 +221,18 @@ function createTerrain(container,initial){
     e.preventDefault();contextLost=true;unavailable('图形设备重置');
   });
   ctx.canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;restore()});
-  ctx.ready.then(()=>{
-    assetsReady=true;
-    if(!active)return restore();
+  function prepare(){
+    if(!active)return;
     ready=true;container.classList.add('is3d');resize();sync();
-    ctx.render(0);host.dispatchEvent(new Event('mapready'));
-  }).catch(unavailable);
-  return {ctx,request,rotate,zoom,pan,go,glide,reset,resize,sync,labels,light,capture,update:()=>sync(),
+  }
+  async function firstFrame(){
+    try{
+      if(active)await ctx.firstFrame();
+      if(active)host.dispatchEvent(new Event('mapready'));
+    }catch(error){if(active)unavailable(error)}
+    running=true;request();
+  }
+  return {ctx,prepare,firstFrame,request,rotate,zoom,pan,go,glide,reset,resize,sync,labels,light,capture,update:()=>sync(),
     get projected(){return ready&&active},get active(){return active},
     get cruising(){return !!cruise},
     get moving(){return !!motion||!!moves.size}

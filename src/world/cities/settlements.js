@@ -361,7 +361,7 @@
           }
       }
     }
-    function update(time){
+    function* update(time){
       water.update(time);
       const land=ctx.game.liveLand;
       if(footprint!==land?.clearance){footprint=land?.clearance;refreshFootprint(land)}
@@ -377,7 +377,8 @@
         const radius=Math.min(3.39,.87+width*.888),advance=clamp(width*.171,0,.74);
         const a=x-advance*Math.sin(yaw),b=z-advance*Math.cos(yaw);
         const k=width<1.81;
-        for(let j=Math.floor((b-radius)/cell);j<=Math.floor((b+radius)/cell);j++){
+        const first=Math.floor((b-radius)/cell),last=Math.floor((b+radius)/cell);
+        for(let j=first;j<=last;j++){
           for(let i=Math.floor((a-radius)/cell);i<=Math.floor((a+radius)/cell);i++){
             const d=Math.hypot((i+.5)*cell-a,(j+.5)*cell-b);
             if(d>radius+.47)continue;
@@ -388,6 +389,7 @@
               if(entry)HanCities.clearGroup(entry.group);
               entry=block(i,j);entry.signature=signature;
               stored.set(key,entry);updateShadows=true;
+              yield .7+.3*(j-first)/(last-first+1);
             }
             entry.frame=frame;
             if(!entry.group.visible)updateShadows=true;

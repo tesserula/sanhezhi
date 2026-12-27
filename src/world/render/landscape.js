@@ -9,8 +9,8 @@
     t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;
     return t;
   }
-  function fields(geo,raster){
-    const {fine}=geo.raw,v=raster.surface();
+  function fields(geo,v){
+    const {fine}=geo.raw;
     // Land leaves the ocean-depth byte unused. Below 0.18, store a
     // catchment's suspended sediment instead. Interpolate across banks
     // at the country grid scale, then apply only to the fine water mask.
@@ -67,8 +67,8 @@
     }
     return {t,outer,get near(){return near},update};
   }
-  function territory(raster){
-    const map=raster.political(),tex=texture(map.image,map.cols,map.rows);
+  function territory(map){
+    const tex=texture(map.image,map.cols,map.rows);
     const extent=new T.Vector4(map.x,map.z,map.width,map.height);
     let sig='';
     function draw(cities){
@@ -527,7 +527,7 @@
     };
   }
 
-  function install(ctx){
+  async function install(ctx,launch){
     const {geo,scene,view,tex,uniforms}=ctx;
     const outlets=estuaries(geo,uniforms);
     const basins=lakeForms(geo,uniforms);
@@ -535,7 +535,15 @@
       ctx.canvas.dataset.map='js';
       console.warn('地图计算切换到 JavaScript',error);
     });
-    const relief=fields(geo,raster),regions=territory(raster),map=layers(ctx,basins);
+    const pixels=await launch.batches(raster.bands(),p=>launch.put('world',.4+p*.18));
+    const relief=fields(geo,pixels);
+    launch.put('world',.6);
+    await launch.yieldTask();
+    const borders=await launch.batches(raster.borders(),p=>launch.put('world',.6+p*.09));
+    const regions=territory(borders);
+    launch.put('world',.7);
+    await launch.yieldTask();
+    const map=layers(ctx,basins);
     ctx.canvas.dataset.map=raster.backend;
     Object.assign(uniforms,{
       meadow:{value:tex.meadow},rockMap:{value:tex.cliff},grain:{value:tex.grain},outcrop:{value:tex.rock_06},gravel:{value:tex.grass_path_2},
@@ -565,6 +573,8 @@
        .replace('#include <opaque_fragment>',lightWater)
        .replace('#include <fog_fragment>',boundary);
     };
+    launch.put('world',.8);
+    await launch.yieldTask();
     const mesh=new T.Mesh(new T.PlaneGeometry(2,2,innerWidth<720?352:612,innerWidth<720?316:486),mat);
     // Let city walls, roofs and courtyards fill depth first. The expensive
     // ground shader then runs only where the terrain can be seen.

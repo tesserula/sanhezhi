@@ -3,7 +3,7 @@
  * The browser only selects a seat, presents estimates and submits commands. */
 function liveRealm(helpers){
   'use strict';
-  const {button,row,fill,book,getState,post,enter,select,route,reset,manual}=helpers;
+  const {button,row,fill,book,rules,getState,post,enter,select,route,reset,manual}=helpers;
   const bar=document.createElement('nav');
   bar.id='realm-bar';bar.className='framed';bar.hidden=true;bar.setAttribute('aria-label','天下军政');
   atlas.append(bar);
@@ -40,7 +40,7 @@ function liveRealm(helpers){
       meter('士气',c.morale,'#dbab72')+meter('城防',c.wall,'#88b6d9')+
       (mine&&here?foldout('arms',line(6,'军械',st.arms+' 套'),row('每批训练',st.stats.batch+' 人 · '+st.stats.drill+' 日')+
         row('本城出兵','省 '+info.stable+' 日 · 节粮 '+info.depot*20+'%')+
-        button('ship','拨民粮 500 至军仓','l-ledger')):'')+
+        button('council:law','议定军输与兵役','l-ledger')):'')+
       foldout('neighbors',line(15,'邻城',G.neighbors[c.id].length+' 座'),
         '<div class="l-links">'+G.neighbors[c.id].map(makeButton).join('')+'</div>')+
       (mine?button('send','调兵 / 出征','march'):origins.length?button('attack:'+c.id,'进攻'+c.name,'march'):
@@ -72,14 +72,14 @@ function liveRealm(helpers){
       else fill($('#realm-filter'),[s.player,...F.map((_,i)=>i).filter(i=>i!==s.player),-1].map(i=>
         tab('side:'+i,i<0?'全图 '+s.cities.length:emblem(i)+(i===s.player?'己方 ':'')+counts[i],owner===i)).join(''));
       const filters=[['all','全部'],['front','前线']];
-      if(owner===s.player||owner<0)filters.push(['works','在建'],['need','缺粮']);
+      if(owner===s.player||owner<0)filters.push(['works','营造'],['need','缺粮']);
       fill($('#realm-by'),filters.map(([k,v])=>tab('listby:'+k,v,k===by)).join(''));
       const terms=search.value.trim().toLowerCase().split(/\s+/);
       const matches=s.cities.filter(c=>{
         const p=st.provinces[c.id],place=G.atlas.places[c.id];
         if(owner>=0&&c.f!==owner||area&&!areas[area].includes(c.region))return false;
-        if(by==='front'&&!front(c)||by==='works'&&(c.f!==s.player||!p.works)||by==='need'&&(c.f!==s.player||p.net>=0&&p.food>0))return false;
-        const keywords=[c.name,c.region,F[c.f].name,F[c.f].lord,G.general(c).name,place.alias,place.modern].join(' ').toLowerCase();
+        if(by==='front'&&!front(c)||by==='works'&&(c.f!==s.player||!(p.works||p.planned))||by==='need'&&(c.f!==s.player||p.net>=0&&p.food>0))return false;
+        const keywords=[c.name,c.region,F[c.f].name,F[c.f].lord,G.general(c).name,place.alias,place.modern,rules.aims[p.aim]?.name].join(' ').toLowerCase();
         return terms.every(k=>keywords.includes(k));
       });
       matches.sort((a,b)=>Number(threats.has(b.id))-Number(threats.has(a.id))||
@@ -90,10 +90,10 @@ function liveRealm(helpers){
       list.innerHTML=matches.map(c=>{
         const p=st.provinces[c.id],owned=c.f===s.player;
         const danger=threats.has(c.id);
-        const status=danger?'告急':by==='need'?(!p.food?'粮尽':'缺粮'):by==='works'?'在建 '+p.works:
-          c.id===st.cityId?'当前':owned&&p.works?'在建 '+p.works:front(c)?'前线':owned&&p.village?'已立村':'';
+        const status=danger?'告急':by==='need'?(!p.food?'粮尽':'缺粮'):by==='works'?(p.works?'在建 '+p.works:'待办 '+p.planned):
+          c.id===st.cityId?'当前':owned&&p.aim!=null?rules.aims[p.aim].name:owned&&p.works?'在建 '+p.works:front(c)?'前线':owned&&p.village?'已立村':'';
         const totals=by==='need'?art(1)+fmt(p.food)+' <small>'+sign(p.net)+' / 旬</small>':by==='works'?
-          art(15)+'最近 '+p.next+' 日后落成':art(2)+fmt(c.troops)+(owned?art(0)+fmt(p.gold):'<small>查看军情</small>');
+          art(15)+(p.works?'最近 '+p.next+' 日后落成':'待审规划'):art(2)+fmt(c.troops)+(owned?art(0)+fmt(p.gold):'<small>查看军情</small>');
         const body='<span class="r-city-name">'+heading(c)+'<small>'+c.region+'</small><em class="'+(danger?'warn':'')+'">'+status+'</em></span>'+
           '<span class="r-quantity">'+totals+icon('right')+'</span>';
         return button((owned?'enter:':'select:')+c.id,body,'r-city f'+c.f+(c.id===st.cityId?' current':''));

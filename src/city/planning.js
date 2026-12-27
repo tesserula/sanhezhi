@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* City plans inside the walls. Read-only ids are outside the address space of
  * both the 23 × 15 suburban grid and the individually surveyed vacant lots. */
-function chengduPlanning(plan,land){
+function chengduPlanning(plan,land,rules){
   'use strict';
   // Variable-length street frontages follow the infill ids. Historic ids
   // must not move when a new frontage is added or demolished.
@@ -125,10 +125,12 @@ function chengduPlanning(plan,land){
       const match=visible.get(o.id);
       if(!match)continue;
       const {path,p}=match,k=state.grid[o.id];
-      const tint=k?colors[k]:'#ffe394';
-      g.fillStyle=tint+(k?'74':'70');g.fill(path);
+      const tint=k?colors[k]:'#ffe394',held=state.civic?.plots.includes(o.id);
+      g.fillStyle=tint+(held?'30':k?'74':'70');g.fill(path);
+      if(held)g.setLineDash([4,3]);
       g.strokeStyle='#332211cb';g.lineWidth=3;g.stroke(path);
       g.strokeStyle=tint;g.lineWidth=1.6;g.stroke(path);
+      if(held)g.setLineDash([]);
       if(k||o.id===hover||p.distance<=near)continue;
       const r=w<510?5.25:6.6;
       g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fillStyle='#332711';g.fill();
@@ -144,8 +146,9 @@ function chengduPlanning(plan,land){
         const k=state.grid[selected],forbidden=blocked(selected,tool,state.grid);
         const color=forbidden?'#ffac8f':tool?colors[tool]:o.tint;
         g.fillStyle=color+'4a';g.strokeStyle=color;g.lineWidth=2.4;g.fill(path);g.stroke(path);
-        const status=k?state.names[k]+(state.builds.some(b=>b.i===selected)?' · 在建':' · 禁拆'):
-          o.type==='lot'?tool&&!forbidden?'补建'+state.names[tool]:'可补建':'不可拆';
+        const status=state.civic?.plots.includes(selected)?rules.title(k)+' · 留地，可撤回':
+          k?state.names[k]+(state.builds.some(b=>b.i===selected)?' · 在建':' · 禁拆'):
+          o.type==='lot'?tool&&!forbidden?'规划'+rules.title(tool):'可补建':'不可拆';
         tag({x:p.x,y:p.y-21},o.label+' · '+status,color);
       }
     }

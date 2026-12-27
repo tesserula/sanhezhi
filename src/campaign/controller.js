@@ -11,13 +11,14 @@ async function startCampaign(){
     if(old?.v===2&&s.cities[old.cityId])opening=old.cityId;
     if(old?.v===1&&!read('shanhe.chengdu.legacy'))write('shanhe.chengdu.legacy',previous);
   }catch{}
-  const source=[chengduCatalog,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,liveCurves,liveRoads,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
+  const source=[chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,liveCurves,liveRoads,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   const worker=new Worker(url);
   URL.revokeObjectURL(url);
   const post=(type,params={})=>worker.postMessage({type,epoch:state?.epoch,...params});
   let town,land,angle,co,si,origin,suburb,gateName,secondGate,villageName,product,pending=null;
   const book=chengduCatalog(),{groups,tools,policies,advisors}=book;
+  const rules=cityGovernance(book);
   function mountLand(id){
     town=G.atlas.places[id];
     const site=HanSites[id],dir='北西南东'[site.turn];
@@ -34,6 +35,10 @@ async function startCampaign(){
     advisors.splice(0,advisors.length,...local.advisors);
   }
   mountLand(opening);
+  const launch=HanLaunch;
+  launch.start(town.name+suburb);
+  let firstUpdate;
+  const cityReady=new Promise(resolve=>{firstUpdate=resolve});
   const defs=tools.map(t=>t.color);
   const row=(a,b)=>'<div class="l-row"><span>'+a+'</span><strong>'+b+'</strong></div>';
   const button=(cmd,str,cls='')=>'<button data-live="'+cmd+'" class="'+cls+'">'+str+'</button>';
@@ -74,14 +79,14 @@ async function startCampaign(){
   $('#orient').setAttribute('aria-label','经营模式');
   $('#orient').innerHTML='<span class="l-detail"><span class="l-dot"></span><span id="detail">街坊精算</span></span>'+
     '<div id="live-mode" role="group" aria-label="操作模式" class="framed">'+
-    button('normal',icon('observe')+'正常模式')+button('build',icon('birdview')+'建造模式')+'</div>';
+    button('normal',icon('observe')+'巡视城邑')+button('build',icon('birdview')+'用地规划')+'</div>';
   const normalButton=$('[data-live="normal"]'),buildButton=$('[data-live="build"]');
-  normalButton.title='正常模式 · 查看与调度（Esc）';
-  buildButton.title='建造模式 · 规划道路、分区和设施（B）';
+  normalButton.title='巡视城邑 · 查看与调度（Esc）';
+  buildButton.title='用地规划 · 划区、规划道路和公共设施（B）';
   buildButton.setAttribute('aria-controls','bottom plots');
   const roadArt=new Map(groups.road.tools.map(k=>[k,liveRoadModel(tools[k])]));
   const model=k=>roadArt.get(k)||'<i class="model" aria-hidden="true" style="--col:'+k%6+';--row:'+Math.floor(k/6)+'"></i>';
-  const palette=chengduBuildBar($('#bottom'),book,{model,blockedTool,atLimit,fill});
+  const palette=chengduBuildBar($('#bottom'),book,{model,blockedTool,atLimit,fill,rules});
   const roadBar=liveRoadBar($('#bottom')),ruler=roadBar.settings;
   const groupTabs=palette.tabs;
   function renderMode(){
@@ -97,8 +102,6 @@ async function startCampaign(){
   function blockedTool(i,count=1){
     const t=tools[i];
     if(t.limit&&state.stats.placed[i]+count>t.limit)return t.name+'全城限建 '+t.limit+' 处，含在建及断路地块';
-    const minimum=isRoad(i)?1:count*state.costs[i];
-    if(minimum>state.gold)return '府库不足，还差 '+fmt(minimum-state.gold)+' 金';
     return '';
   }
   function waterAdvice(change){
@@ -116,7 +119,7 @@ async function startCampaign(){
       if(failure)return palette.hint(failure,'warn');
       if(k&&stroke){
         const blocked=blockedTool(k);
-        return palette.hint(blocked||inside.get(id).label+' · '+tools[k].name+' · '+state.costs[k]+' 金，松开确认',blocked?'warn':'draft');
+        return palette.hint(blocked||inside.get(id).label+' · '+rules.title(k)+(rules.uses[k]?' · 按需兴建':' · 预计 '+state.costs[k]+' 金')+'，松开确认',blocked?'warn':'draft');
       }
     }
     if(!k&&area==='overview')hint=state.stats.vacant?'城内禁拆 · 选工具后点金色 ＋ 补建':'城内已建满 · 点街坊查看详情';
@@ -129,19 +132,25 @@ async function startCampaign(){
       if(stake)return palette.hint(ruler.mode==='link'?'选择要接入的道路':ruler.mode==='straight'?'选终点 · 右键取消':'定转向点 · 右键取消');
       return palette.hint(roadBar.hint);
     }
-    if(k===10)return palette.hint(draft?.error||'拆除 · '+state.costs[k]+' 金 / 处 · 城内与官道禁拆','warn');
+    if(k===10)return palette.hint(draft?.error||(draft?.planned?'撤回规划 · 免费':'迁拆规划 · '+state.costs[k]+' 金 / 处 · 城内与官道禁拆'),'warn');
     const count=draft?.items?.length||1,blocked=blockedTool(k,count);
     if(blocked||draft?.error)return palette.hint(blocked||draft.error,'warn');
-    if(draft?.isolated)return palette.hint('可建造 · 接通官道或城门后运作','warn');
+    if(draft?.isolated)return palette.hint(rules.title(k)+' × '+count+' · 待道路接通后动工','warn');
     if(k===11&&(draft?.well||state.waterPreview[id]))hint=waterAdvice(draft?.well||state.waterPreview[id]);
     else if(draft?.items?.length){
       const name=field.region.label(draft.l);
-      return palette.hint(name+' · '+tools[k].name+' × '+count+' · '+fmt(draft.cost)+' 金','draft');
+      return palette.hint(name+' · '+rules.title(k)+' × '+count+(rules.uses[k]?' · 按需兴建':' · 预计 '+fmt(draft.cost)+' 金'),'draft');
     }else if(k)hint='靠近道路选址，院门自动朝向街道';
-    palette.hint((k?tools[k].name+' · ':'')+hint);
+    palette.hint((k?rules.title(k)+' · ':'')+hint);
   }
   function profile(t){
     const st=state.stats,k=t.id;
+    if(rules.uses[k]){
+      const use=rules.uses[k];
+      return '<section class="l-profile c-profile" style="--zone:'+t.color+'"><div>'+model(k)+
+        '<div><small>用地规划 · 已划 '+st.planned[k]+' 处</small><h2>'+use.name+'</h2><span>划区免费 · 按需动工</span></div></div>'+
+        '<p>沿街拖动划区。官吏择需兴建'+use.types.map(i=>tools[i].name).join('、')+'。</p></section>';
+    }
     const price=isRoad(k)?'每 48 米 '+state.costs[k]+' 金':state.costs[k]+' 金 · '+state.days[k]+' 日落成';
     const help=!isRoad(k)?t.detail:({
       straight:'拖动或点选两端。金线为官道，两侧可直接建设。接通官道或城门，沿线地块即可运作。',
@@ -175,7 +184,12 @@ async function startCampaign(){
   foldCity(false);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const hud=chengduHud($('#hud'),{row,button,fill,reduced});
-  const realm=liveRealm({button,row,fill,book,getState:()=>state,post,enter:enterCity,select:selectLive,route:showRoute,reset:restart,manual});
+  const council=cityCouncilUI({book,rules,button,model,row,fill,post,getState:()=>state,locate:locatePlan,workPoint,
+    visit(id){
+      enterCity(id);
+      if(pending)pending.council=true;
+    }});
+  const realm=liveRealm({button,row,fill,book,rules,getState:()=>state,post,enter:enterCity,select:selectLive,route:showRoute,reset:restart,manual});
   let mapReady;
   const campaignReady=new Promise(resolve=>{mapReady=resolve});
   // Install once, before the first battleReady. The Worker owns its own
@@ -242,7 +256,9 @@ async function startCampaign(){
   function line(i,label,value){return art(i)+'<span>'+label+'</span><b>'+value+'</b>'}
   function priority(st){
     if(st.offline)return ['道路中断',st.offline+' 处未连通','接通官道或城门路网，恢复沿线生产。',1];
-    if(st.short.length)return ['人手不足',st.short.length+' 处停用','增建里坊安置居民，或调低募兵目标。',2];
+    if(st.winterReserve&&state.food+state.reserve<st.winterReserve)
+      return ['冬粮告急','尚缺 '+fmt(st.winterReserve-state.food-state.reserve)+' 份','可转重农、暂缓征募，或与同令邻城互市补粮。',4];
+    if(st.short.length)return ['人手不足',st.short.length+' 处停用','规划安居区，或在城令中选择休兵。',2];
     if(st.homes<state.pop)return ['住房不足','缺 '+fmt(state.pop-st.homes)+' 个住位','沿街补建里坊，或给现有里坊供水。',2];
     if(st.arrivals<st.gross)return ['粮道拥堵','每旬积压 '+fmt(st.gross-st.arrivals)+' 份',st.second?'增建驿站或粮仓，提升运力。':'接通'+secondGate+'可多运 500 份，建驿站可多运 400 份。',20];
     if(st.net<0)return ['口粮短缺','每旬缺粮 '+fmt(-st.net)+' 份','增建田庄，或用陂渠、碓坊提高收成。',4];
@@ -271,23 +287,18 @@ async function startCampaign(){
       content='<section class="l-budget"><div class="l-title">每旬收支 <small id="l-tax" data-clock></small></div>'+
         '<div class="l-days" data-clock aria-hidden="true">'+'<i></i>'.repeat(10)+'</div>'+
         '<div class="l-totals">'+balance(1,'粮食',st.net)+balance(0,'金钱',st.trade)+'</div></section>'+
-        foldout('issue',model(k||6)+'<span>'+subject+'<small>'+subtitle+'</small></span>',
+        council.summary(state)+foldout('issue',model(k||6)+'<span>'+subject+'<small>'+subtitle+'</small></span>',
           '<p>'+advice+'</p>'+meter('道路负荷',st.traffic,st.traffic>100?'#ed9160':'#8fcda4')+
           row('收成 / 入仓',fmt(st.gross)+' / '+fmt(st.arrivals))+row('口粮 / 运力',fmt(st.need)+' / '+fmt(st.cap))+
-          (k?button('prepare:'+k,icon('birdview')+'进入建造 · '+tools[k].name,'l-ledger'):''),
+          (k?button('prepare:'+k,icon('birdview')+'规划 · '+rules.title(k),'l-ledger'):''),
           'l-priority '+(k?'urgent':'calm'))+
         foldout('home',line(8,state.village?'安居':'立村进度',state.village?fmt(state.pop)+' 人':village),
           row('可住房位',fmt(st.homes))+meter('坊地身价',st.value,'#e8c075')+
           (state.village?'':'<p>乡亭运作，存粮充足，人口和住位均达 1,200 后开始累计。</p>')+
           button('tab:people','查看户籍','l-ledger'))+
-        foldout('levy',line(2,'募兵目标',state.target+' 人'),
-          '<div class="l-step"><button data-live="levy:-20" aria-label="减少二十人" '+(state.target?'':'disabled')+'>−</button><b>'+state.target+' 人</b><button data-live="levy:20" aria-label="增加二十人" '+(state.target<1200?'':'disabled')+'>+</button></div>'+
+        foldout('levy',line(2,'兵役 · '+(state.civic?.signed?rules.enlist[state.civic.law.draft].name:'常备'),state.target+' 人'),
           row('营位 / 在训',st.beds+' / '+st.training)+row('每批训练',st.batch+' 人 · '+st.drill+' 日')+
-          '<p>每次调整 20 人。优先招募平民，再从田间抽调。</p>');
-      if(state.builds.length){
-        const next=state.builds.reduce((a,b)=>a.due<=b.due?a:b);
-        content+='<div class="l-works">'+model(state.grid[next.i])+'<span>在建 '+state.builds.length+' 处<small>'+tools[state.grid[next.i]].name+' · '+(next.due-d)+' 日后落成</small></span></div>';
-      }
+          '<p>官吏每五日查看余粮、营位和劳力，再招募或复员。</p>'+button('council:law','议定兵役','l-ledger'));
       content+=ledgerButton;
     }else if(tab==='people'){
       const jobs=st.roles.filter(([,v])=>v);
@@ -300,8 +311,8 @@ async function startCampaign(){
           row('城内补建',st.inner+' 处已落成')+'<p>乡亭运作、有存粮，且人口与住位均达 1,200，维持 '+st.villageDays+' 日可立村。</p>')+
         '<p class="l-tip">每五日可从'+town.name+'安置至多 '+st.settle+' 人。</p>';
     }else if(tab==='affairs'){
-      const working=k=>st.ops[k]?'运作中':st.pending[k]?'在建':st.counts[k]?'缺人停用':st.placed[k]?'道路中断':'尚未修建';
-      content='<div class="l-title">'+town.name+'政务 <small>每旬 · 商税 '+fmt(st.business)+' 金</small></div>'+
+      const working=k=>st.ops[k]?'运作中':st.pending[k]?'在建':st.planned[k]?'已规划':st.counts[k]?'缺人停用':st.placed[k]?'道路中断':'尚未修建';
+      content=council.summary(state)+'<div class="l-title">'+town.name+'政务 <small>每旬 · 商税 '+fmt(st.business)+' 金</small></div>'+
         meter('治安',st.order,st.order>=80?'#97d1ad':'#ddb770')+
         '<div class="l-decree">'+row('县署 · 赋役',working(25))+
           '<div class="l-options">'+policies.map((p,i)=>'<button data-live="policy:'+i+'" aria-pressed="'+(i===st.policy)+'" '+(st.ops[25]?'':'disabled')+'>'+p.name+'</button>').join('')+'</div>'+
@@ -376,6 +387,20 @@ async function startCampaign(){
     const o=extraParcel(id);
     return o?fieldProject(o,o.h):project(id%land.width,Math.floor(id/land.width),.003);
   }
+  function workPoint(job){
+    const {i,j}=job,urban=infill(i);
+    if(!ctx&&urban!==(area==='overview'))return null;
+    let p;
+    if(j!=null){
+      const r=state.roads[j],curves=roadAtlas.curves;
+      const line=curves.shape(r.a,r.b,r.controls,j,job.k);
+      p=fieldProject(curves.pose(line,line.len/2));
+    }else if(urban){
+      const o=inside.get(i);
+      p=cityProject(o.x,o.z);
+    }else p=parcelProject(i);
+    return ctx&&p.distance<=ctx.cam.near?null:p;
+  }
   function viewport(key,w,h){
     const center=ctx?field.region.local(ctx.view.x*1000,ctx.view.z*1000):land.point(11+east,7+south);
     // The relief camera measures kilometres. The road index and clipping
@@ -436,7 +461,7 @@ async function startCampaign(){
     if(sightseeing){mesh?.update();return}
     if(!inside){
       const actual=ctx?.cities.plans[town.id];
-      inside=chengduPlanning(actual?.wards&&actual.streets?actual:HanCities.streetPlan(town,land),land);
+      inside=chengduPlanning(actual?.wards&&actual.streets?actual:HanCities.streetPlan(town,land),land,rules);
     }
     const w=atlas.clientWidth,h=atlas.clientHeight,ratio=Math.min(1.5,devicePixelRatio);
     const camera=ctx?.view;
@@ -489,6 +514,7 @@ async function startCampaign(){
         street.strokeStyle='#31291c';street.beginPath();street.arc(p.x,p.y,1.55,0,Math.PI*2);street.fill();street.stroke();
       }
     }
+    if(!building&&level==='街坊精算')council.project(key,w,h);
     if(!building||level!=='街坊精算')return;
     // Pointer movement changes the ghost. Traffic does not invalidate the road overlay.
     const signature=[key,hover,tool,buildGroup,revision,stroke?.size,state.day,state.gold,state.target].join('/');
@@ -582,7 +608,7 @@ async function startCampaign(){
       const p=o?cityProject(o.x,o.z):parcelProject(id);
       if(p.x<0||p.x>w||p.y<4||p.y>=bottom||ctx&&p.distance<=ctx.cam.near)continue;
       const k=state.grid[id],t=tools[k],b=state.builds.find(item=>item.i===id);
-      const issue=!state.live[id]?'断路':state.stats.short.includes(id)?'缺员':'';
+      const issue=state.civic?.plots.includes(id)?'候建':!state.live[id]?'断路':state.stats.short.includes(id)?'缺员':'';
       const color=b?'#f4cc85':issue?'#ffa581':t.color;
       const text=t.name+(b?' · '+(b.due-state.day)+'日':issue?' · '+issue:'');
       const r=g.measureText(text).width/2+7,x=Math.max(r+2,Math.min(w-r-2,p.x));
@@ -688,6 +714,29 @@ async function startCampaign(){
       refresh();draw();return;
     }
   }
+  function locatePlan(i,zone,road=null){
+    const urban=i!=null&&infill(i),segment=road!=null&&state.roads[road];
+    const funded=segment?segment.due:state.builds.some(b=>b.i===i);
+    s.selected=town.id;
+    command(urban?'overview':'local');
+    setBuilding(!funded);
+    if(i==null&&!segment){switchGroup('plan');choose(zone);return}
+    choose(0);
+    const curves=roadAtlas.curves;
+    const path=segment&&curves.shape(segment.a,segment.b,segment.controls,road,segment.k||1);
+    const q=path?curves.pose(path,path.len/2):urban?inside.get(i):extraParcel(i)||land.point(i%land.width,Math.floor(i/land.width));
+    if(ctx){
+      const aspect=ctx.size().aspect;
+      const width=path?Math.max(.28,path.len*.0016*Math.max(1,aspect)):Math.min(.56,Math.max(.17,aspect*.226));
+      terrain.glide({...cityLoc(q.x,q.z+8),width,
+        yaw:angle+(urban?0:land.angle)+.06,elevation:flat?1.56:.92},0);
+    }else{
+      if(urban)focusSite=q;
+      else{const v=land.local(q.x,q.z);east=v.x-11;south=v.y-7}
+      fallbackScale=2.5;
+    }
+    hover=i??-1;revision++;refresh();draw();
+  }
   // Changing cities is a single transaction, including the terrain survey.
   // Don't let a late drag, household request or pointer-up reach another city.
   function change(type,id,place,params={}){
@@ -779,6 +828,14 @@ async function startCampaign(){
       if(building&&parcel)toast(parcel.label+' 可补建，选中工具后点击金框。');
       return;
     }
+    if(state.civic?.plots.includes(i)){
+      const choice=rules.propose(state,st,state.civic,state.survey);
+      const order=choice.queue.concat(choice.blocked).find(x=>x.i===i);
+      modal(rules.title(k)+' · 规划中',row('工费','尚未支取')+
+        row('拟办',order?.reason||tools[order?.k||k].name)+'<p>'+order.why+'。动工前可免费撤回。</p>',
+        button('unzone:'+i,'撤回规划','plain')+button('council:land','查看营造图','gold confirm'));
+      return;
+    }
     if(k===2&&state.live[i]){post('household',{i});return}
     const t=tools[k],build=state.builds.find(b=>b.i===i),short=st.short.includes(i);
     const status=build?'施工中，剩余 '+(build.due-state.day)+' 日':!state.live[i]?'道路中断，暂时停用':
@@ -793,8 +850,8 @@ async function startCampaign(){
   function record(k,status='',extra=''){
     const t=tools[k],st=state.stats;
     if(!t?.group)return;
-    const offline=st.placed[k]-st.counts[k]-st.pending[k],vacant=st.counts[k]-st.ops[k];
-    const detail=(st.pending[k]?row('在建',st.pending[k]+' 处'):'')+(offline?row('道路中断',offline+' 处'):'')+
+    const offline=st.placed[k]-st.counts[k]-st.pending[k]-st.planned[k],vacant=st.counts[k]-st.ops[k];
+    const detail=(st.planned[k]?row('留地',st.planned[k]+' 处'):'')+(st.pending[k]?row('在建',st.pending[k]+' 处'):'')+(offline?row('道路中断',offline+' 处'):'')+
       (vacant?row('缺人停用',vacant+' 处，需 '+t.job+' '+vacant*t.crew+' 人'):'');
     const header='<div class="l-record">'+model(k)+'<div><h3>'+groups[t.group].name+' · '+t.name+'</h3><p>'+t.hint+'</p></div></div>';
     modal(town.name+' · '+t.name,header+(status?'<p>'+status+'</p>':'')+extra+row('全城在用 / 已设',st.ops[k]+' / '+st.placed[k])+detail+
@@ -817,7 +874,10 @@ async function startCampaign(){
       box('府库　'+sign(st.trade)+' 金',row('商税 / 户税',st.business+' / '+st.poll)+row(product+'收入',st.revenue+' 金')+
         row('军饷 / 设施维护',st.salary+' / '+st.expenses)+row('学舍节省',st.saved+' 金'))+
       box('民粮　'+sign(st.net)+' 份',row('灌溉农民',st.wet+' / '+st.farmers)+row('碓坊加工',sign(st.milled)+' 份')+
-        row('义仓存粮',fmt(state.reserve)+' / '+fmt(st.reserveMax))+row('每旬自动拨军粮','至多 '+fmt(a[24]*500)+' 份'))+
+        row('义仓存粮',fmt(state.reserve)+' / '+fmt(st.reserveMax))+
+        (st.winterReserve?row('预计冬粮缺口',fmt(st.winterReserve)+' 份'):'')+
+        (st.shipmentLimit?row('军输前留粮',fmt(st.shipmentHold)+' 份'):'')+
+        row('每旬自动拨军粮','至多 '+fmt(st.shipmentLimit)+' 份'))+
       box(product+'　'+st.unitPrice+' 金 / 匹',row('存丝 / 存锦',state.silk+' 束 / '+state.brocade+' 匹')+
         row('产丝 / 织造',st.silk+' 束 / '+st.woven+' 匹')+row('售出 / 销路',st.sales+' / '+st.demand+' 匹')+
         '<small>'+silkAdvice()+'</small>')+
@@ -826,7 +886,7 @@ async function startCampaign(){
       '</div><h3>全城设施 · 在用 / 已设</h3><div class="l-inventory">'+
       tools.filter(t=>t.crew&&st.placed[t.id]).map(t=>button('record:'+t.id,model(t.id)+'<span>'+t.name+'<small>'+
         a[t.id]+' / '+st.placed[t.id]+'</small></span>',a[t.id]<st.placed[t.id]?'partial':'')).join('')+
-      '</div><p class="l-intro">含在建、断路和缺人的设施。粮食结余未扣义仓收储和自动拨粮。</p>','','l-book');
+      '</div><p class="l-intro">含留地、在建、断路和缺人的设施。粮食结余未扣义仓收储和转运。</p>',button('council:report','查本旬收支','gold confirm'),'l-book');
   }
   function appoint(){
     const st=state.stats;
@@ -847,12 +907,15 @@ async function startCampaign(){
     if(warning){toast(warning);return}
     if(blockedTool(tool)){toast(blockedTool(tool));return}
     const parcel=inside.get(i);
-    modal('补建'+state.names[tool]+' · '+parcel.label,
-      row('接入道路','城内街巷')+row('造价',state.costs[tool]+' 金')+row('工期',state.days[tool]+' 日')+
+    const use=rules.uses[tool];
+    const plan=use?row('可设',use.types.map(k=>tools[k].name).join('、'))+'<p>太守按城令与需求选定设施，再核算工料。</p>':
+      row('预计造价',state.costs[tool]+' 金')+row('工期',state.days[tool]+' 日')+
       (tools[tool].crew?row('用人 / 每旬维护',tools[tool].crew+' 人 / '+tools[tool].upkeep+' 金'):'')+
-      (tool===11?row('预计供水',waterAdvice(state.waterPreview[i])):'')+'<p>'+tools[tool].detail+'</p>'+
-      '<p class="warn">城内地块受保护。确认后不能拆除或改建。</p>',
-      cancel()+button('infill:'+i,'确认补建','gold confirm'));
+      (tool===11?row('预计供水',waterAdvice(state.waterPreview[i])):'')+'<p>'+tools[tool].detail+'</p>';
+    modal('规划'+rules.title(tool)+' · '+parcel.label,
+      row('接入道路','城内街巷')+plan+
+      '<p class="warn">开工前可免费撤回。城内地块开工后受保护，不可拆改。</p>',
+      cancel()+button('infill:'+i,'确认规划','gold confirm'));
   }
   function command(value){
     if(!state||pending)return;
@@ -901,7 +964,7 @@ async function startCampaign(){
     }
     hud.hide();
     if(cmd==='log')hud.readNews();
-    if(realm.command(cmd,arg))return;
+    if(council.command(cmd,arg)||realm.command(cmd,arg))return;
     if(cmd==='ports'&&!ctx)return;
     if(cmd==='visit'||cmd==='scenery'||cmd==='vistas'||cmd==='ports'){
       if(dlg.open)dlg.close();
@@ -945,7 +1008,7 @@ async function startCampaign(){
     }
     if(cmd==='vacant')findVacancy();
     if(cmd==='infill'&&building&&dlg.open&&infill(n)&&tool>1&&!isRoad(tool)&&tools[tool]?.group){
-      dlg.close();visibility();post('edit',{k:tool,ids:[n]});
+      dlg.close();visibility();post('plan',{k:tool,ids:[n]});
     }
     if(cmd==='map'){
       foldCity(false);tab='war';updateMarkers();
@@ -974,25 +1037,25 @@ async function startCampaign(){
     if(cmd==='ledger')ledger();
     if(cmd==='record')record(n);
     if(cmd==='appoint')appoint();
-    if(cmd==='levy')post('levy',{delta:n});
-    if(cmd==='ship')post('ship');
     if(cmd==='resume')dlg.close();
     if(cmd==='help')modal('天下战役 · 经营指南',
       '<h3>调度天下</h3><p>点左上角城名或按 G 打开城邑簿。用 [ 和 ] 轮换己方城邑。按 M 俯瞰天下，点城名查看军情，再点己方城名进入经营。攻下敌城后可接管其产业。可从菜单新开战役或手动存读档。</p>'+
       '<h3>各地天气</h3><p>天下图上，城名旁的图标表示当地天气。选中城池，点左上角天气牌看风向、风速和未来一天的预报，也可收起云层与天气图标。按 H 观景后，点「天气」试看雨雪和风沙，退出即恢复。</p>'+
       '<h3>随军行进</h3><p>出兵后镜头会展开路线。点军旗或「随军」跟着队伍走，点「全程」看沿途进度。在「天下」点行军可追踪任意队伍。暂停时可点「继续行军」恢复时间。</p>'+
       '<h3>开局与时令</h3><p>从菜单进入「新开战役」，先选年代，再选独立势力。各军自行出兵，可分别议和。</p><p>常速每 2 秒推进 1 小时，零点结算每日收支。点日期查看剧本、收税、募兵和换季时间。点府库、民粮、人口或驻军可查明细，时间继续推进。按空格暂停或继续，点倍速切换流速。</p>'+
-      '<h3>正常模式与建造模式</h3><p>默认进入正常模式，点里坊查看户籍。点击「建造模式」或按 B，显示道路、分区和工具。按 Esc 返回正常模式，已开工的项目继续建设。</p>'+
-      '<h3>修路与临街选址</h3><p>放大到己方城郊，在「道路」选路种。卡片标出路宽、相对街道的通行速度和每 48 米造价。路长至少 8 米，按预览米数结算。避开水面、旧城与已有建筑。金色虚线是官道，两侧空地可直接建造。</p>'+
+      '<h3>先颁城令，再看旬报</h3><p>在己方城池按 V，选方略、用地、工费、粮令和兵役。选「官吏择地」可让太守自行寻地。选「依图营造」只审办你划出的地块。选择「颁令并推至旬报」，到下个旬末会自动暂停，途中仍可改速或暂停。</p>'+
+      '<p>城令可以颁给本城、同州或全部辖城。「辖城总览」汇总最近一旬账本，点「待解」查缺粮、断路和工费不足等问题。选择城名就能单独改令。</p>'+
+      '<h3>规划用地</h3><p>在「营造规划」选用途，再点临街的十字，可一次选多处。也可按 B 在实景划区、规划道路和公共设施。官吏每日核定需求、用人和府库。开工才支钱，未开工可在工役簿免费撤回。按 Esc 退出规划。</p>'+
+      '<h3>修路与临街选址</h3><p>放大到己方城郊，在「道路」选路种。卡片标出路宽、相对街道的通行速度和每 48 米造价。路长至少 8 米，按预览米数结算。避开水面、旧城与已有建筑。金色虚线是官道，两侧空地可划区。</p>'+
       '<p>直线可拖动或点选两端。弧线按起点、转向点、终点依次点选。连续曲线之后每点一次自动续接。连接线只需点选两条道路。右键或「撤点」撤回一步。按住 Alt 临时关闭吸附。点「查看」可比较路速，车马优先走用时短的路线。</p>'+
-      '<p>沿路拖动可连续划区，设施逐处点建。独立路段允许先行施工，接到官道或城门后才有产出。点「查看」可平移地图或查道路通行情况。</p>'+
-      '<h3>建造分组</h3>'+Object.values(groups).map(g=>row(g.name,g.tools.map(i=>state.names[i]).join('、'))).join('')+
-      '<p>切换分组会取消未提交的操作，回到「查看」。鼠标悬停或用 Tab 聚焦可预览工期和用人。数字键 1 到 5 对应本组从左到右的工具，再按一次取消选择。按 Esc 或点营造栏右侧的 × 退出建造。</p>'+
-      '<h3>查看城情</h3><p>旬刻每格一天。点开民生中的提示，查看原因和建造建议。选择「进入建造」只会选中工具，落地后才花费金钱。地图右边的箭头可收起或展开城池栏。</p>'+
-      '<h3>城内补建</h3><p>点「城郭」查看原有街坊。建造模式下，金框加号代表临街空地，点「城内空地」可逐处定位。城内已有道路，无须铺路。补建需要确认，开工后不可拆除或改建。</p>'+
-      '<h3>一条支路解粮荒</h3><p>在「道路」中选街道，从下方横街接到'+secondGate+'。切换到「规划」，沿路划出田庄、里坊和营屯。按空格开始计时。道路立即通行，其余项目的工期见所选工具。</p>'+
+      '<p>沿路拖动可连续划区，公共设施逐处留地。先规划路，再划区。沿线工程须等道路建成并接通官道或城门后才会动工。点「查看」可平移地图或查道路通行情况。</p>'+
+      '<h3>规划分组</h3>'+Object.values(groups).map(g=>row(g.name,g.tools.map(i=>rules.title(i)).join('、'))).join('')+
+      '<p>切换分组会取消未提交的操作，回到「查看」。鼠标悬停或用 Tab 聚焦可预览工期和用人。数字键 1 到 5 对应本组从左到右的工具，再按一次取消选择。按 Esc 或点营造栏右侧的 × 退出规划。</p>'+
+      '<h3>查看城情</h3><p>旬刻每格一天。点开民生中的提示，查看原因和施政建议。未颁令先划区，默认依图营造，每旬最多用 300 金，留库 300 金。地图右边的箭头可收起或展开城池栏。</p>'+
+      '<h3>城内补建</h3><p>点「城郭」查看原有街坊。用地规划时，金框加号代表临街空地，点「城内空地」可逐处定位。城内已有道路，无须铺路。补建需要确认，开工后不可拆除或改建。</p>'+
+      '<h3>一条支路解粮荒</h3><p>在「道路」中选街道，从下方横街接到'+secondGate+'。切换到「规划」，沿路划出农桑区，再颁「重农积谷」令。待支路修通，查看工役簿与旬报中的粮运变化。</p>'+
       '<h3>织锦与政务</h3><p>桑园产丝，锦坊织锦，商贩每旬售锦。建市亭和邸店可增销路。建县署后可在「政务」中调整赋税，建招贤馆后可选任一名本地人才。「经营簿」可查各项收支与缺员情况。</p>'+
-      '<h3>以民养兵</h3><p>每旬十日。在「民生」点开募兵目标，观察农夫转职、军粮与训练。常住 1,200 人，具备乡亭、足额住房和存粮，坚持 30 日立村。</p>'+
+      '<h3>以民养兵</h3><p>每旬十日。兵役可选休兵、守备、募勇。选择军输，每旬先留足两旬民粮，再给军仓转粮。常住 1,200 人，具备乡亭、足额住房和存粮，坚持 30 日立村。</p>'+
       '<h3>近看街坊，远看天下</h3><p>左键拖动平移，右键旋转，滚轮缩放。军务可调兵、出征。远景关闭街坊人车模拟，沿用同一套粮账。</p>'+
       '<h3>港口观景</h3><p>在天下舆图点「港口」或按 K，选择商港、水寨、漕港、渔埠、渡港或海港。点船名近看各个泊位，按 P 留影、Esc 返回。观景不改变战役进度。</p>');
   }
@@ -1016,7 +1079,7 @@ async function startCampaign(){
     command(b.dataset.live);
   },true);
   document.addEventListener('keydown',e=>{
-    if(pending||dlg.open||!ready||!workerReady||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+    if($('#game').inert||pending||dlg.open||!ready||!workerReady||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
     if(sightseeing){
       if(e.code==='KeyH'||e.key==='Escape')sight();
       if(e.code==='KeyG'){e.preventDefault();scenicCities()}
@@ -1027,6 +1090,7 @@ async function startCampaign(){
       return;
     }
     if(e.code==='KeyK'&&ctx){command('ports');return}
+    if(e.code==='KeyV'){e.preventDefault();command('council:law');return}
     if(e.code==='KeyH'||e.code==='KeyC'||e.code==='KeyJ'){
       command(e.code==='KeyH'?'scenery':e.code==='KeyC'?'visit':'vistas');return;
     }
@@ -1149,7 +1213,7 @@ async function startCampaign(){
           }
           else if(isRoad(tool)&&draft?.aiming){anchorRoad(draft.a,draft.b);return}
           else if(draft){
-            post('construct',{k:tool,a:plain(draft.a),b:plain(draft.b),heights:draft.heights,style:draft.style});
+            post('plan',{k:tool,a:plain(draft.a),b:plain(draft.b),heights:draft.heights,style:draft.style});
             if(isRoad(tool)&&roadBar.continuous&&draft.l){
               const v=roadAtlas.curves.pose(draft.l,draft.l.len);
               anchorRoad(draft.b,null,ruler.mode==='free'?{x:v.dx,z:v.dz}:null);return;
@@ -1167,15 +1231,17 @@ async function startCampaign(){
       const q=p&&field.roadAt(p,limit);
       if(q){
         const l=q.l,custom=l.kind==='road',fixed=l.kind!=='lane'&&!custom;
-        const detail=fixed?'官道与城门通道长期开放。可在两侧的空地上划区、建设施或接出支路。':
+        const detail=q.order?(q.due?'施工中，预计 '+(q.due-state.day)+' 日后通行。':'尚未开工。可先沿路划区，待通路后动工。'):
+          fixed?'官道与城门通道长期开放。可在两侧的空地上划区、建设施或接出支路。':
           q.active?'已接入路网，沿街地块可以运作。':'尚未连通。接到官道或城门后，沿线地块即可运作。';
         modal(q.name,row('道路宽度',Math.round(l.width)+' 米')+row('通行速度',l.speed+' 倍')+(custom?row('路段长度',Math.round(roadAtlas.curves.whole(l).len)+' 米'):'')+
-          row('通行',q.active?'通路':'断路')+'<p>'+detail+'</p>');
+          row('通行',q.order?q.due?'在建':'已规划':q.active?'通路':'断路')+'<p>'+detail+'</p>',
+          q.order?button('council:land','查看工役簿','gold confirm'):'');
       }
     }
   });
   function visibility(){
-    const value=document.hidden||dlg.open||!!sightseeing;
+    const value=!document.body.classList.contains('playing')||document.hidden||dlg.open||!!sightseeing;
     if(value)interrupt();
     post('hidden',{value});
   }
@@ -1202,20 +1268,18 @@ async function startCampaign(){
     drawVillage.paper=drawVillage.data=null;
     terrain.resize();updateMarkers();draw();
   });
-  function reveal(){
-    if(!ready||!workerReady||document.body.classList.contains('playing'))return;
-    document.body.classList.add('playing');$('#loading')?.remove();mapReady();draw();
-    const bookmark=()=>{
-      if(!pending&&state.status==='playing')visitBookmark(command);
-    };
-    window.addEventListener('hashchange',bookmark);
-    bookmark();
-    scoreScene();
+  function bookmark(){
+    if(!pending&&state.status==='playing')visitBookmark(command);
   }
-  worker.onerror=e=>{console.error(e.message);const p=$('#loading p');if(p)p.textContent='经营线程未能启动，请刷新页面。'};
+  worker.onerror=e=>{
+    console.error(e.message);
+    launch.fail('城邑模拟未能启动，请重新加载');
+    firstUpdate();
+  };
   worker.onmessage=e=>{
     const data=e.data;
     if(data.kernelReady!==undefined)return;
+    if(data.rooms||data.forecast||data.audit){council.update(data);return}
     if(data.battleOnly){
       if(data.epoch!==state?.epoch)return;
       autoOK=write(key,data.save);
@@ -1260,6 +1324,7 @@ async function startCampaign(){
       if(s.tracked)marchInfo();
       autoOK=write(key,data.save);
       hud.update(state);
+      if(state.reviewDay)council.progress(state);
       syncWeather();
       if(ctx&&!ctx.scenic){
         ctx.lighting.cycle(s.season,s.hour,s.speed);
@@ -1271,6 +1336,7 @@ async function startCampaign(){
     }
     const geometry=data.mesh;delete data.mesh;
     const fresh=state&&data.epoch!==state.epoch;
+    const inspect=fresh&&pending?.council&&pending.id===data.cityId;
     const notice=fresh&&pending?.notice,keepView=fresh&&pending?.place==='field';
     if(fresh||!state&&town.id!==data.cityId){
       clearTimeout(notifyTimer);$('#toasts').classList.remove('show');$('#toasts').textContent='';
@@ -1316,9 +1382,9 @@ async function startCampaign(){
       if(c.f!==f||c.troops!==troops)changed=true;
       Object.assign(c,{troops,stock,f,morale,tax,wall,hero,appointed});
     });
-    hud.update(state);
+    hud.update(state);council.works(state);
     if(geometry){
-      field??=liveRoadUI(roadAtlas,land,ctx?.geo||fallbackGeo,fieldProject);
+      field??=liveRoadUI(roadAtlas,land,ctx?.geo||fallbackGeo,fieldProject,rules);
       field.apply(state);
     }
     if(fresh&&ctx&&!keepView)home();
@@ -1345,7 +1411,14 @@ async function startCampaign(){
       toast(report?.msg||s.cities[priorColumn.to].name+'方向的行军已结束');
     }
     if(notice||data.msg)toast(notice||data.msg);
-    workerReady=true;reveal();
+    council.update(data);
+    if((data.reviewReady||inspect)&&!pending&&!dlg.open&&!battleUI.active&&state.status==='playing')
+      council.open(inspect?'law':'report');
+    if(!workerReady){
+      workerReady=true;
+      launch.put('worker');
+      firstUpdate();
+    }
     if(state.status!=='playing'){
       setBuilding(false);
       if(prior!==state.status)modal(state.status==='won'?'一统山河':'大势已去',
@@ -1439,25 +1512,42 @@ async function startCampaign(){
     if(ctx)geo.configure(ctx.view.x,ctx.view.z,ctx.view.width);
     return values;
   }
-  $('#loading p').textContent='正在铺设'+town.name+suburb+'街巷';
-  try{
-    await HanWorld.load();
-    atlas.addEventListener('mapready',()=>{
-      if(!terrain?.active){ctx=null;document.body.classList.add('no-volume')}
-      ready=true;reveal();
-    },{once:true});
-    terrain=createTerrain(world,s);
-    if(terrain?.active){
-      ctx=terrain.ctx;ray=new THREE.Vector3();
-      const render=ctx.render;
-      ctx.render=t=>{draw();render(t)};
-      home();updateMarkers();
-    }else{ctx=null;document.body.classList.add('no-volume');ready=true;reveal()}
-  }catch(err){
-    console.error(err);ctx=null;document.body.classList.add('no-volume');ready=true;reveal();
+  await launch.yieldTask();
+  terrain=await createTerrain(world,s,launch);
+  if(terrain?.active){
+    ctx=terrain.ctx;ray=new THREE.Vector3();
+    const render=ctx.render;
+    ctx.render=t=>{draw();render(t)};
+    home();updateMarkers();
+  }else{
+    ctx=null;
+    document.body.classList.add('no-volume');
+    for(const name of ['world','slope','biome','materials','textures'])launch.put(name);
   }
+  await launch.yieldTask();
   const survey=liveRoadSurvey(ctx?.geo||(fallbackGeo??=HanWorld.create()),ctx?.cities.plans);
   roadAtlas=liveRoads(survey,(ctx?.geo||fallbackGeo).shore);
+  post('hidden',{value:true});
   post('init',{waitForField:true,cities:saveBase,links:G.neighbors,sites:HanSites,survey,officers:G.officers,save:previous,
     campaigns:{defaultId:G.defaultId,scenarios:G.scenarios,legacy:G.legacy},elevation:elevation()});
+  await cityReady;
+  if(launch.failed)return;
+  // Apply the saved city and any direct scenic link while still covered.
+  // Keep the simulation paused until the controls are available.
+  terrain?.prepare();
+  window.addEventListener('hashchange',bookmark);
+  if(!battleUI.active)bookmark();
+  await terrain?.firstFrame();
+  ready=true;
+  draw();
+  if(!battleUI.active){
+    if(!terrain?.active){launch.put('settlements');launch.put('lighting')}
+    await launch.nextFrame();
+    await launch.finish();
+  }
+  if(launch.failed)return;
+  document.body.classList.add('playing');
+  mapReady();
+  visibility();
+  scoreScene();
 }

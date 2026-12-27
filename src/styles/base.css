@@ -186,7 +186,7 @@ dialog.wide{width:540px}
 .row small{flex:none}
 .row .face{border:1px solid #ae8a4f;border-radius:3px}
 .grow{flex:1}
-.scene{padding:30px 0;background:linear-gradient(#1d262224,#1d262241),url(../../assets/campaign.webp) center/cover;margin:-16px -22px 16px;text-align:center;font:56px var(--brush);color:#ffeaa8;text-shadow:0 3px 5px #200e02,0 0 17px #401100;min-height:128px}
+.scene{padding:30px 0;background:linear-gradient(#1d262224,#1d262241),var(--campaign-art) center/cover;margin:-16px -22px 16px;text-align:center;font:56px var(--brush);color:#ffeaa8;text-shadow:0 3px 5px #200e02,0 0 17px #401100;min-height:128px}
 .center,.warn{text-align:center}
 .warn{color:#ffa889;font-size:14px}
 .warn:empty{display:none}
@@ -388,14 +388,12 @@ footer{background:#0d12127d}
 .portrait{height:60px}.meter,.meter b{line-height:1.03}
  footer{height:37px;padding-block:2px}.stat .art,.tools .tool:nth-child(2){display:none}
 }
+/* The same painting is used on entry to a campaign or battle. */
+:root{--campaign-art:url(../../assets/campaign.webp)}
+.battle-loading:not(.launch){position:fixed;inset:0;z-index:4000;display:grid;place-items:center;text-align:center;background:linear-gradient(#0d191be0,#151e18e8),var(--campaign-art) center/cover no-repeat,#172623}
+.battle-loading:not(.launch) strong{font:clamp(52px,7vw,98px)/1.2 var(--brush);letter-spacing:.066em;color:#f1dfad;filter:drop-shadow(0 6px 12px #0008)}
+.battle-loading:not(.launch) i{font:23px/1.2 var(--brush);color:#ffe0b9;background:#8d2a1e;border:1px solid #bb795a;writing-mode:vertical-rl;padding:4px 1px;transform:translateY(5px)}
 /* Historical gazetteer and geographic scales */
-:is(#loading,.battle-loading){position:fixed;inset:0;z-index:4000;display:grid;place-items:center;text-align:center;background:linear-gradient(#0d191be0,#151e18e8),url(../../assets/campaign.webp) center/cover no-repeat,#172623}
-:is(#loading,.battle-loading) strong{font:clamp(52px,7vw,98px)/1.2 var(--brush);letter-spacing:.066em;color:#f1dfad;filter:drop-shadow(0 6px 12px #0008)}
-:is(#loading,.battle-loading) i{font:23px/1.2 var(--brush);color:#ffe0b9;background:#8d2a1e;border:1px solid #bb795a;writing-mode:vertical-rl;padding:4px 1px;transform:translateY(5px)}
-:is(#loading,.battle-loading) p{color:#dac397;font:15px var(--serif);letter-spacing:.21em}
-.loading-line{height:1px;width:100%;background:#c9ad7959;margin:15px auto;position:relative;overflow:hidden}
-.loading-line:after{content:'';position:absolute;left:-51%;width:50%;inset-block:0;background:linear-gradient(90deg,transparent,#fff8d7,transparent);animation:loading 1.63s infinite}
-@keyframes loading{to{left:110%}}
 #world.is3d .town{width:19px;height:19px;display:block}
 #world.is3d .town[hidden]{display:none}
 #world.is3d.county .town:before,#world:not(.is3d) .town:before{content:'';position:absolute;left:50%;top:50%;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);background:var(--realm);outline:1px solid #0b0c0a7a;border:1px solid var(--rim);box-shadow:1px 1px 2px #1118}

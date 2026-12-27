@@ -135,34 +135,33 @@
     const fine=heights(R,R*records.places.length);
     const network=JSON.parse(new TextDecoder().decode(raw.subarray(offset)));
     if(network.roads.length!==records.roads.length)throw Error('舆图和道路数据版本不一致');
-    return data={earth,coast,fine,network,survey:decodeSurvey(survey),outer:decodeEurasia(outer),mapModule,noiseTable:values};
+    return data={earth,coast,fine,network,survey:decodeSurvey(survey),outer,mapModule,noiseTable:values};
   }
-  async function load(){
+  async function load(launch){
     if(data)return data;
     if(isNode)return local();
     const mode=new URLSearchParams(location.search).get('engine');
-    return decode(...await Promise.all([
+    const [raw,survey,outer,mapModule]=await Promise.all([
       unpack('terrain','HanRelief'),unpack('detail','HanDetail'),unpack('eurasia','HanEurasia'),
       loadSimulationModule('assets/atlas.wasm',mode,root.HanAtlasWasm)
-    ]));
-  }
-  async function unpack(name,key){
-    let stream;
-    if(root[key]){
-      const b=atob(root[key]);root[key]=undefined;
-      const v=new Uint8Array(b.length);
-      for(let i=0;i<b.length;i++)v[i]=b.charCodeAt(i);
-      stream=new Blob([v]).stream();
-    }else{
-      const res=await fetch('data/'+name+'.bin');
-      if(!res.ok)throw Error('地形数据载入失败 '+res.status);stream=res.body;
+    ]);
+    launch.put('world',.1);
+    await launch.yieldTask();
+    const rim=decodeEurasia(outer);
+    launch.put('world',.2);
+    await launch.yieldTask();
+    return decode(raw,survey,rim,mapModule);
+
+    async function unpack(name,key){
+      const stream=await launch.stream('data/'+name+'.bin',name,root[key]);
+      if(root[key])root[key]=undefined;
+      const inflated=stream.pipeThrough(new DecompressionStream('deflate'));
+      return new Uint8Array(await new Response(inflated).arrayBuffer());
     }
-    const inflated=stream.pipeThrough(new DecompressionStream('deflate'));
-    return new Uint8Array(await new Response(inflated).arrayBuffer());
   }
   function local(){
     const read=name=>require('node:zlib').inflateSync(require('node:fs').readFileSync(require('node:path').join(__dirname,'../../data/'+name+'.bin')));
-    return data||decode(read('terrain'),read('detail'),read('eurasia'));
+    return data||decode(read('terrain'),read('detail'),decodeEurasia(read('eurasia')));
   }
   function grid(v,w,x,z,offset=0){
     const i=x|0,j=z|0,k=offset+i+j*w;

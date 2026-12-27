@@ -6,14 +6,30 @@
   'use strict';
   const {clamp,mix,smooth}=HanWorld;
   const ptr=new T.Vector3();
-  function create(container,game){
+  async function create(container,game,world,launch){
     const canvas=document.createElement('canvas');
     canvas.className='gl';canvas.setAttribute('aria-hidden','true');
     const context=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance',alpha:false});
     if(!context)throw new Error('此设备未启用 WebGL 2');
     const renderer=new T.WebGLRenderer({canvas,context,antialias:true,powerPreference:'high-performance',alpha:false});
     container.prepend(canvas);
-    const {tex,ready}=HanArt.assets(renderer);
+    const textures=new AbortController();
+    const {tex,ready}=HanArt.assets(renderer,launch,textures.signal);
+    try{
+      const [ctx]=await Promise.all([
+        world.then(()=>!textures.signal.aborted&&build(container,game,renderer,tex,launch)),ready
+      ]);
+      return ctx;
+    }catch(error){
+      textures.abort();
+      renderer.dispose();canvas.remove();
+      throw error;
+    }
+  }
+  async function build(container,game,renderer,tex,launch){
+    const canvas=renderer.domElement,context=renderer.getContext();
+    launch.put('world',.3);
+    await launch.yieldTask();
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.01,5200);
     scene.background=new T.Color(0x8fa7af);
     scene.fog=new T.Fog(0xc4c9bb,1700,2300);
@@ -27,11 +43,15 @@
     shadow.mapSize.set(shadowSize,shadowSize);
      const uniforms={clock:{value:0},winter:{value:0},summer:{value:0},autumn:{value:0},political:{value:0},lamps:{value:0},night:{value:0}};
      const geo=HanWorld.create(),view={x:140,z:435,width:3,yaw:.36,elevation:.456};
-     const ctx={scene,cam,renderer,canvas,container,tex,mat:null,uniforms,geo,view,game,ready,sky,sun};
+     const ctx={scene,cam,renderer,canvas,container,tex,mat:null,uniforms,geo,view,game,sky,sun};
      const weather=ctx.weather=HanWeatherRender.install(ctx);
      const water=ctx.water=HanWater.install(ctx);
      ctx.mat=HanArt.crafts(tex,uniforms);
-    const landscape=ctx.landscape=HanLandscape.install(ctx);
+    launch.put('world',.4);
+    await launch.yieldTask();
+    const [landscape]=await Promise.all([HanLandscape.install(ctx,launch),water.warm?.()]);
+    ctx.landscape=landscape;
+    await launch.yieldTask();
     const mirror=ctx.mirror=root.HanReflections?.create(ctx)||{invalidate(){},refresh(){},dispose(){}};
     const lighting=ctx.lighting=HanLighting.create(ctx,mirror);
     let w=0,h=0,aspect=1,scale=1,projectionDirty=true;
@@ -192,8 +212,7 @@
       for(const resource of resources)resource.dispose();
       finish?.frame.dispose();mirror.dispose();mirror.invalidate(true);shadow.dispose();
     });
-    function render(t=0){
-      if(context.isContextLost())return;
+    function updateScene(t){
       if(projectionDirty)compose();
       uniforms.clock.value=t;
       lighting.update();
@@ -202,21 +221,71 @@
       water.update(t);
       ctx.columns?.afloat(t);
       landscape.update();
-      ctx.updateObjects?.(t);
+    }
+    function fitScene(){
       water.finish();
       lighting.fit();
-      mirror.refresh(t);
       if(ctx.scenic&&view.width<62)finish??=root.HanFinish?.create(ctx);
+    }
+    function drawScene(){
       if(ctx.scenic&&finish&&view.width<62)finish.render();else {renderer.render(scene,cam);ctx.lastScene=null}
     }
-    Object.assign(ctx,{resize,compose,bounds,zoomWidth,reset,render,project,delta,unproject,setGame,
+    function* objects(t){
+      ctx.ports.update(t);
+      yield* ctx.cities.update(t);
+      ctx.passes.update(t);ctx.atmosphere.update(t);ctx.grass.tick();
+    }
+    function render(t=0){
+      if(context.isContextLost())return;
+      updateScene(t);
+      const work=objects(t);
+      while(!work.next().done){/* finish the current frame */}
+      fitScene();mirror.refresh(t);drawScene();
+    }
+    async function firstFrame(){
+      updateScene(0);
+      launch.put('settlements',.2);
+      await launch.yieldTask();
+      await launch.batches(objects(0),p=>launch.put('settlements',.2+.8*p));
+      launch.put('settlements');
+      await launch.yieldTask();
+      fitScene();
+      await mirror.refresh(0,true);
+      launch.put('lighting',.25);
+      await launch.yieldTask();
+      mirror.refresh(0);
+      launch.put('lighting',.5);
+      await launch.yieldTask();
+      if(finish)await finish.warm();
+      else await renderer.compileAsync(scene,cam);
+      launch.put('lighting',.75);
+      await launch.yieldTask();
+      drawScene();
+      launch.put('lighting');
+      // GPU commands can still be queued when render() returns. Poll a
+      // fence on successive frames without blocking input or the progress UI.
+      const fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(!fence)throw Error('无法准备舆图画面');
+      context.flush();
+      try{
+        let status;
+        do{
+          await launch.nextFrame();
+          status=context.clientWaitSync(fence,0,0);
+        }while(status===context.TIMEOUT_EXPIRED);
+        if(status===context.WAIT_FAILED)throw Error('舆图画面准备失败');
+      }finally{context.deleteSync(fence)}
+    }
+    Object.assign(ctx,{resize,compose,bounds,zoomWidth,reset,render,firstFrame,project,delta,unproject,setGame,
       size:()=>({w,h,aspect,scale}),stats:()=>({...(ctx.lastScene||renderer.info.render),...renderer.info.memory})});
     reset(game.selected);setGame(game);
+    launch.put('world',.9);
+    await launch.yieldTask();
     ctx.ships=HanShips.install(ctx);
     ctx.ports=HanHarbors.install(ctx);
     ctx.cities=HanCities.install(ctx);ctx.atmosphere=HanAtmosphere.install(ctx);ctx.grass=HanGrasses.install(ctx);
     ctx.passes=HanPasses.install(ctx);
-    ctx.updateObjects=time=>{ctx.ports.update(time);ctx.cities.update(time);ctx.passes.update(time);ctx.atmosphere.update(time);ctx.grass.tick()};
+    launch.put('world');
     return ctx;
   }
   root.HanStage={create};
