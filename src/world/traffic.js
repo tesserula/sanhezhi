@@ -105,51 +105,6 @@
     }
     return {make,sync(){if(painted!==ctx.game.scenarioId)paint()}};
   }
-  const oak=0x77401f,frame=0x4c2815,deck=0xb38251,rope=0x8f754b,silk=0xe7c08a;
-  function junk(b,large=true,transport=false){
-    const hull=[[ -6.3,.62,1.64],[-4.32,1.38,1.22],[-1.85,1.64,.96],[2.36,1.54,.99],[4.89,.98,1.29],[6.48,.12,1.78]];
-    for(let i=1;i<hull.length;i++){
-      const [z0,w0,h0]=hull[i-1],[z1,w1,h1]=hull[i];
-      b.quad([-w0,h0,z0],[-w1,h1,z1],[w1,h1,z1],[w0,h0,z0],deck,3);
-      for(const s of [-1,1]){
-        const A=[s*w0,h0,z0],B=[s*w1,h1,z1];
-        b.quad(A,B,[w1*s*.58,-.42,z1*.83],[w0*s*.58,-.42,z0*.83],oak,3);
-        b.beam(A,B,.094,frame);
-        b.beam([A[0],A[1]+.38,A[2]],[B[0],B[1]+.38,B[2]],.045,deck);
-        b.beam([A[0]*.92,A[1]-.27,A[2]*.976],[B[0]*.92,B[1]-.27,B[2]*.976],.083,0xcca567);
-        b.post(s*w0,h0,z0,.053,.55,oak,4);
-      }
-    }
-    b.box(0,.55,-5.98,1.36,1.26,.25,frame,3);
-    if(transport){
-      b.box(0,.93,0,2.56,.29,6.82,deck,3);
-      for(const s of [-1,1])for(let j=-2;j<=2;j++){
-        const z=j*1.37;
-        b.beam([s,1.64,z],[s*3.22,.05,z-.89],.062,oak,3);
-        b.beam([s*2.87,.29,z-.75],[s*3.54,-.21,z-1.03],.117,deck,3);
-      }
-      for(let i=-1;i<=1;i++)b.post(.58*i,1.19,-3.96,.32,.66,oak,8,.29,3);
-      return;
-    }
-    b.box(0,.91,-2.71,2.62,1.37,3.38,0x774424,3);
-    for(const s of [-1,1])for(let i=0;i<4;i++)b.box(1.32*s,1.24,-3.9+i*.75,.075,.69,.57,0x27221c,5);
-    HanCities.roof(b,0,2.26,-2.64,3.22,3.76,.86,large?0x634c3c:0x84673d,0);
-    if(!large)return;
-    b.post(0,.62,.83,.133,9.43,oak,7,.067);
-    b.beam([0,9.72,.83],[0,1.85,5.72],.032,rope);
-    b.beam([0,9.72,.83],[0,1.86,-5.83],.033,rope);
-    const pos=(u,v)=>[(u-.5)*(6.33-v*2.61)+v*.38,2.17+v*6.97+.43*u,1.07+Math.sin(u*Math.PI)*.64+u*.51];
-    for(let i=0;i<7;i++){
-      for(let j=0;j<5;j++){
-        const a=pos(j/5,i/7),c=pos((j+1)/5,i/7);
-        b.quad(a,c,pos((j+1)/5,(i+1)/7),pos(j/5,(i+1)/7),j%2?silk:0xffdfa7,4);
-        b.beam(a,c,.041,0x72502b);
-      }
-    }
-    b.beam(pos(0,1),pos(1,1),.072,frame);
-    b.tri([0,9.98,.86],[0,9.21,.86],[-2.64,9.11,1.24],0xb7341b);
-  }
-
   function townsfolk(){
     // Sleeve and leg pivots are local to the torso. A shared geometry kit
     // lets people in different poses travel on the same bridge.
@@ -358,6 +313,6 @@
       boats?.(time,x,z,width);
     };
   }
-  root.HanTraffic={urban,standards,junk,crowd,walkers};
+  root.HanTraffic={urban,standards,crowd,walkers};
 
 })(window,THREE);

@@ -37,44 +37,47 @@
     }
     const t=texture(v,W+1,H+1);
     const outer=texture(geo.outer.pixels,geo.outer.cols,geo.outer.rows);
-    const u=new Uint8Array(R*R*4),near=texture(u,R,R);
-    const {sites,read}=geo.raw.survey;
-    const sheets=new Map();
-    for(const {size} of sites)if(!sheets.has(size))sheets.set(size,texture(new Uint8Array(size*size*4),size,size));
-    let micro=sheets.get(sites[0].size);
-    let id=-1,highId=-1;
+    // Stack the 129-row collar and the active survey in one texture.
+    // The Eurasia atlas stays bound even on a western street, with no
+    // increase in the number of WebGL fragment samplers.
+    const {sites,read}=geo.raw.survey,sheets=new Map();
+    for(const {size} of sites)if(!sheets.has(size)){
+      sheets.set(size,texture(new Uint8Array(size*(size+R)*4),size,size+R));
+    }
+    let near=sheets.get(sites[0].size),id=-1,highId=-1;
     function update(panel,station){
       if(station&&station.id!==highId){
         highId=station.id;
-        const {size}=station;
-        const values=read(station);
-        micro=sheets.get(size);
-        const detailed=micro.image.data;
-        for(let i=0;i<size*size;i++){
-          detailed[i*4]=values[i]>>8;detailed[i*4+1]=values[i]&255;
+        const {size}=station,values=read(station);
+        near=sheets.get(size);
+        const data=near.image.data;
+        for(let i=0,k=4*size*R;i<values.length;i++,k+=4){
+          data[k]=values[i]>>8;data[k+1]=values[i]&255;
         }
-        micro.needsUpdate=true;
+        id=-1;
+        near.needsUpdate=true;
       }
       if(!panel||panel.id===id)return;
       id=panel.id;
-      for(let i=0,j=id*R*R;i<R*R;i++,j++){
-        u[i*4]=fine[j]>>8;u[i*4+1]=fine[j]&255;
+      const {data,width}=near.image;
+      for(let row=0,j=id*R*R;row<R;row++)for(let i=0,k=4*row*width;i<R;i++,j++,k+=4){
+        data[k]=fine[j]>>8;data[k+1]=fine[j]&255;
       }
       near.needsUpdate=true;
     }
-    return {t,near,outer,get micro(){return micro},update};
+    return {t,outer,get near(){return near},update};
   }
   function territory(raster){
-    const tex=texture(raster.colors,raster.w,raster.h);
+    const map=raster.political(),tex=texture(map.image,map.cols,map.rows);
+    const extent=new T.Vector4(map.x,map.z,map.width,map.height);
     let sig='';
-    raster.partition();
     function draw(cities){
       const key=cities.map(c=>c.f).join(',');
       if(sig===key)return;
-      raster.paint(cities);
+      map.draw(cities);
       sig=key;tex.needsUpdate=true;
     }
-    return {tex,draw};
+    return {tex,draw,extent};
   }
   function canvas(size){
     const c=document.createElement('canvas');c.width=c.height=size;
@@ -193,7 +196,7 @@
     const regional=canvas(innerWidth<700?1024:1536);
     const origin=new T.Vector4(),chartRect=new T.Vector4();
     let catchment=0,rx=0,rz=0;
-    Object.assign(uniforms,{chart:{value:all.tex},chartRect:{value:chartRect},sheet:{value:local.tex},frame:{value:origin}});
+    Object.assign(uniforms,{chart:{value:all.tex},chartRect:{value:chartRect},sheet:{value:local.tex},frame:{value:origin},sheetOffset:{value:new T.Vector2()}});
     function paint({ink:g,size,tex},x,z,r,whole){
       const scale=size/(r*2),thin=1/scale;
       g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';
@@ -287,7 +290,39 @@
         g.strokeStyle='rgba(255,0,0,'+strength+')';
         stroke(river,Math.max(thin*(whole?(river.width>.39?4.1:1.88):river.width>.4?1.9:1.12),river.width));
       }
-      if(!whole&&r<1370){
+      if(!whole&&r<2.8){
+        // Store a 6.8 m half-width distance ramp in the road channel. Stroke
+        // all segments together so a joined bend never doubles in strength.
+        // Limit the path to this tile before laying down the nested strokes.
+        const pad=r+.01;
+        let drawing=false;
+        g.beginPath();
+        for(const route of geo.tracks)if(route.contains(x,z,pad)){
+          const {pts,sea}=route;
+          let active=false;
+          for(let i=1;i<pts.length;i++){
+            const a=pts[i-1],b=pts[i];
+            if((sea&&i>sea.first&&i<=sea.last)||Math.min(a.x,b.x)>x+pad||
+              Math.max(a.x,b.x)<x-pad||Math.min(a.z,b.z)>z+pad||Math.max(a.z,b.z)<z-pad){
+              active=false;continue;
+            }
+            if(!active)g.moveTo(a.x,a.z);
+            g.lineTo(b.x,b.z);
+            active=drawing=true;
+          }
+        }
+        for(const p of ctx.ports?.sites||[]){
+          if(Math.abs(p.x-x)>pad+.7||Math.abs(p.z-z)>pad+.7)continue;
+          p.path??=HanPorts.approach(geo,p,ctx.landscape.coastDistance);
+          g.moveTo(p.path[0].x,p.path[0].z);
+          for(let i=1;i<p.path.length;i++)g.lineTo(p.path[i].x,p.path[i].z);
+          drawing=true;
+        }
+        if(drawing){
+          g.strokeStyle='#000600';
+          for(let i=0;i<34;i++){g.lineWidth=(i+.5)*.0004;g.stroke()}
+        }
+      }else if(!whole&&r<1370){
         for(const route of geo.tracks)if(route.contains(x,z,r+.1)){
           if(r<8){g.strokeStyle='rgba(0,255,0,.16)';stroke(route,.021)}
           g.strokeStyle='#00ff00';
@@ -295,6 +330,13 @@
         }
       }
       g.fillStyle='#0000ff';
+      if(!whole&&r<8)for(const p of ctx.ports?.sites||[]){
+        if(Math.abs(p.x-x)>r+.2||Math.abs(p.z-z)>r+.2)continue;
+        g.save();g.translate(p.x,p.z);g.rotate(-p.yaw);
+        g.fillRect(-.001*p.radius,-.024,p.radius*.002,.025);
+        g.fillRect(-.00072*p.radius,-.055,p.radius*.00144,.031);
+        g.restore();
+      }
       if(r<27)for(const o of geo.vistas){
         if(o.heading==null||Math.abs(o.x-x)>r+1||Math.abs(o.z-z)>r+1)continue;
         g.save();g.translate(o.x,o.z);g.rotate(-o.heading);
@@ -497,8 +539,9 @@
     ctx.canvas.dataset.map=raster.backend;
     Object.assign(uniforms,{
       meadow:{value:tex.meadow},rockMap:{value:tex.cliff},grain:{value:tex.grain},outcrop:{value:tex.rock_06},gravel:{value:tex.grass_path_2},
-      heights:{value:relief.t},localHeights:{value:relief.near},province:{value:regions.tex},incline:{value:tex.slope},
-      survey:{value:new T.Vector4()},detailHeights:{value:relief.micro},
+      heights:{value:relief.t},localHeights:{value:relief.near},province:{value:regions.tex},provinceRect:{value:regions.extent},incline:{value:tex.slope},
+      quayFrame:{value:new T.Vector4()},quaySize:{value:new T.Vector4()},
+      survey:{value:new T.Vector4()},outerHeights:{value:relief.outer},
       outerGrid:{value:new T.Vector3(geo.outer.west,geo.outer.north,1/geo.outer.step)},
       field:{value:new T.Vector4()},center:{value:new T.Vector4()},heading:{value:new T.Vector4()},climate:{value:tex.biome},crowns:{value:crowns()},
       mirrorImage:{value:tex.grain},mirrorAmount:{value:0},mirrorView:{value:new T.Matrix4()},
@@ -507,6 +550,12 @@
     const mat=new T.MeshLambertMaterial({side:T.DoubleSide});
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,uniforms);
+      // Reflections fade out by 14.3 km. The regional weather grid starts
+      // at 16 km. Bind just one of the two to stay within 16 texture units
+      // without changing the reflection input of boats or city canals.
+      shader.uniforms.mirrorImage={get value(){
+        return uniforms.useGrid.value?uniforms.weatherGrid.value:uniforms.mirrorImage.value;
+      }};
       shader.vertexShader=layersV+reliefShade+shader.vertexShader
        .replace('#include <beginnormal_vertex>',placeVertex)
        .replace('#include <begin_vertex>','vec3 transformed=vec3(delta.x,land.y,delta.y);');
@@ -530,20 +579,56 @@
       // Keep the grid in view-local kilometres through projection. Adding
       // the world origin on the GPU would snap nearby waves to a 24 cm grid.
       mesh.position.set(view.x,0,view.z);
-      // City surveys and the peripheral atlas never overlap. Share a
-      // sampler so the full water shader still fits 16 fragment units.
-      uniforms.detailHeights.value=s&&geo.highWeight?relief.micro:relief.outer;
+      uniforms.localHeights.value=relief.near;
       uniforms.survey.value.set(s?.x||0,s?.z||0,s?geo.highWeight:0,s?.step||16);
       uniforms.field.value.set(c?.ix||0,c?.iz||0,c?geo.localWeight:0,geo.exaggeration*.001);
       uniforms.center.value.set(view.x,view.z,view.width,aspect);
+      // Share the sheltered basin between elevation, water and the shore
+      // material. Camera-relative metres keep the quay fixed when panning.
+      const pier=view.width<4&&ctx.ports?.nearby(view.x,view.z,.74);
+      const port=uniforms.quaySize.value;
+      port.w=0;
+      if(pier){
+        const x=pier.x-view.x,z=pier.z-view.z;
+        const weight=(1-smooth(.41,.74,Math.hypot(x,z)))*(1-smooth(1.78,4,view.width));
+        uniforms.quayFrame.value.set(x*1000,z*1000,pier.co,pier.si);
+        port.set(pier.radius,pier.reach+11,HanPorts.level(geo,pier),pier.sea?weight:-weight);
+      }
       uniforms.heading.value.set(Math.cos(view.yaw),Math.sin(view.yaw),Math.sin(ctx.pitch),Math.cos(ctx.pitch));
     }
     function update(){
       map.update();
+      // Subtract the kilometre origins in double precision. A cart rut is
+      // narrower than one float step at the western end of the map.
+      const f=uniforms.frame.value;
+      uniforms.sheetOffset.value.set((view.x-f.x)*f.z,(view.z-f.y)*f.z);
       woodland();
       uniforms.sunlight.value.subVectors(ctx.sun.position,ctx.sun.target.position).normalize();
     }
-    return {regions,mesh,compose,update,basins,coastDistance:coastSampler(relief.t,tex.grain)};
+    // Vegetation follows the same rain shadow as the terrain. Keep just
+    // one byte per 8 km cell, not a second copy of the full biome map.
+    let dry;
+    function aridity(x,z){
+      const rim=Math.min(x,z,(W-x)*4/3,H-z);
+      if(rim<=0)return geo.outer.aridity(x,z);
+      const w=W/8,h=H/8;
+      if(!dry){
+        const image=tex.biome.image;
+        if(!image)return 0;
+        const grid=document.createElement('canvas');
+        grid.width=w;grid.height=h;
+        const ink=grid.getContext('2d');
+        ink.imageSmoothingQuality='high';
+        ink.drawImage(image,0,0,w,h);
+        const pixels=ink.getImageData(0,0,w,h).data;
+        dry=Uint8Array.from({length:w*h},(_,i)=>pixels[4*i]);
+      }
+      const u=clamp((x+.5)/8-.5,0,w-1.001),v=clamp((z+.5)/8-.5,0,h-1.001);
+      const i=Math.floor(u),j=Math.floor(v),a=j*w+i,b=a+w;
+      const local=mix(mix(dry[a],dry[a+1],u-i),mix(dry[b],dry[b+1],u-i),v-j)/255;
+      return rim>=96?local:mix(geo.outer.aridity(x,z),local,smooth(0,96,rim));
+    }
+    return {regions,mesh,compose,update,basins,aridity,coastDistance:coastSampler(relief.t,tex.grain)};
   }
 
   // Some drivers quantise an interpolated high byte before it is combined
@@ -563,35 +648,37 @@
       return mix(north,south,f.y);
     }
   `;
-  const interpolateHeight=interpolateGrid+`
+  const atlasHeight=interpolateGrid+`
     uniform vec3 outerGrid;
     float coreWeight(vec2 q){
       vec2 d=min(q,(vec2(3840.,3456.)-q)*vec2(4./3.,1.));
-      return survey.z>0.?1.:smoothstep(0.,96.,min(d.x,d.y));
+      return smoothstep(0.,96.,min(d.x,d.y));
     }
     vec4 outerSample(vec2 q){
-      vec2 uv=((q-outerGrid.xy)*outerGrid.z+.5)/vec2(textureSize(detailHeights,0));
-      return textureLod(detailHeights,uv,0.);
+      vec2 uv=((q-outerGrid.xy)*outerGrid.z+.5)/vec2(textureSize(outerHeights,0));
+      return textureLod(outerHeights,uv,0.);
     }
-    float heightAt(vec2 q){
+    float baseHeight(vec2 q){
       float core=coreWeight(q);
-      if(core<1.){
-        float v=outerSample(q).r*255.;
-        float broad=v*v/7.;
-        if(core<=0.)return broad;
-        return mix(broad,interpolateGrid(heights,q),core);
-      }
+      if(core>=1.)return interpolateGrid(heights,q);
+      float v=outerSample(q).r*255.;
+      float h=v*v/7.;
+      if(core<=0.)return h;
+      return mix(h,interpolateGrid(heights,q),core);
+    }
+  `;
+  const interpolateHeight=atlasHeight+`
+    float heightAt(vec2 q){
       vec2 h=q-survey.xy;
       float blend=survey.z*(1.-smoothstep(7.4,10.91,max(abs(h.x),abs(h.y))));
       float fine=0.;
       if(blend>0.){
-        fine=interpolateGrid(detailHeights,(h+11.)*survey.w);
+        fine=interpolateGrid(localHeights,(h+11.)*survey.w+vec2(0.,129.));
         if(blend>=1.)return fine;
       }
       vec2 k=q-field.xy;
       float factor=field.z*(1.-smoothstep(11.,15.5,max(abs(k.x),abs(k.y))));
-      float large=0.;
-      if(factor<1.)large=interpolateGrid(heights,q);
+      float large=factor<1.?baseHeight(q):0.;
       if(factor>0.)large=mix(large,interpolateGrid(localHeights,k*4.+64.),factor);
       return mix(large,fine,blend);
     }
@@ -654,6 +741,15 @@
 
   `;
   const basinProfile=`
+    uniform vec4 quayFrame,quaySize;
+    vec3 quayAt(vec2 meters){
+      if(quaySize.w==0.)return vec3(0.);
+      vec2 d=meters-quayFrame.xy;
+      vec2 p=vec2(d.x*quayFrame.z-d.y*quayFrame.w,d.y*quayFrame.z+d.x*quayFrame.w);
+      float mask=1.-smoothstep(quaySize.x-2.,quaySize.x+11.,abs(p.x));
+      mask*=1.-smoothstep(quaySize.y,quaySize.y+17.,p.y);
+      return vec3(p,mask*abs(quaySize.w));
+    }
     uniform vec4 lakeBounds;
     uniform vec2 lakeStage;
     float lakeWeight(vec2 q){
@@ -662,7 +758,8 @@
     }
   `;
   const layersV=`
-    uniform sampler2D heights,localHeights,detailHeights,grain,sheet;
+    ${HanWeatherRender.vertex}
+    uniform sampler2D heights,localHeights,outerHeights,grain,sheet;
     uniform vec4 survey;
     uniform vec4 frame;
     uniform vec4 field,center,heading;
@@ -688,6 +785,7 @@
     vec2 delta=wScene*vec2(dx*heading.x+dz*heading.y,dz*heading.x-dx*heading.y);
     vec2 ground=center.xy+delta;
     surfacePoint=delta*1000.;
+    airColumn=airAt(ground,wScene);
     ${elevationGLSL()}
     // The DEM can contain sloping water and small terrain islands. Hold
     // the basin level still while preserving peaks above the waterline.
@@ -730,6 +828,14 @@
       float dry=mix(land.y,foreSlope,smoothstep(-55.,.0,coastD));
       land.y=mix(land.y,mix(dry,height*.001,seaLevel),interior);
     }
+    // A straight working edge lies under the masonry. Fill the last
+    // metres cut from the bank instead of exposing the river raster's
+    // individual triangles. Keep a little swell in the lee of sea piers.
+    if(quaySize.w!=0.){
+      vec3 wharf=quayAt(surfacePoint);
+      float wet=wharf.z*smoothstep(-2.1,-.5,wharf.y);
+      land.y=mix(land.y,quaySize.w>0.?land.y*.223:quaySize.z,wet);
+    }
     vTop=objectNormal;
     trueAltitude=alti;
     localRelief=vec3(0.);
@@ -749,7 +855,8 @@
     vec2 rel=(ground-frame.xy)*frame.z;
     float nearFade=frame.w*(1.-smoothstep(.39,.499,max(abs(rel.x),abs(rel.y))));
     vec3 features=texture2D(sheet,rel+.5).rgb*nearFade;
-    float mountains=smoothstep(.023,.39,length(vec2(hx,hz))*.0005/r);
+    float gradeM=length(vec2(hx,hz))*.0005/r;
+    float mountains=smoothstep(.023,.39,gradeM);
     // Sub-grid debris and rock spurs follow the terrain, with a short
     // wavelength confined to the immediate foreground.
     vec3 a=texture2D(grain,ground*.0091).rgb;
@@ -764,7 +871,17 @@
     vec3 shards=texture2D(grain,grooved*.136+seams.rb*.0033).rgb;
     float facets=(.239-abs(seams.r-.49))*34.+(shards.x-.5)*8.2;
     heightDetail+=facets*mountains*smoothstep(.64,4.35,wScene)*(1.-smoothstep(10.,25.,wScene));
-    heightDetail*=1.-smoothstep(.031,.79,max(features.g,features.r+features.b));
+    // Drainage chutes break through the ridge at several wavelengths.
+    // Most of the displaced surface is on exposed grades, above the
+    // homesteads. Tree instances and the land grid evaluate the same field.
+    float face=smoothstep(.4,.95,gradeM)*smoothstep(45.,235.,alti);
+    float ridges=.237-abs(b.r-.5);
+    float gully=smoothstep(.72,.98,seams.b*.69+b.g*.31);
+    float flutes=(.21-abs(seams.g-.5))*55.-gully*21.;
+    float teeth=(.216-abs(shards.g-.54))*23.+(c.r-.5)*5.2;
+    float detailWeight=smoothstep(.29,1.86,wScene)*(1.-smoothstep(12.,34.,wScene));
+    heightDetail+=face*detailWeight*(118.*ridges+1.31*flutes+1.22*teeth*(1.-smoothstep(4.,11.,wScene)));
+    heightDetail*=1.-smoothstep(.013,.42,max(features.g,features.r+features.b));
     float carve=-smoothstep(.05,.68,features.r)*1.88*(1.-smoothstep(10.,32.,wScene));
     float bumps=(c.r-.5)*2.39*smoothstep(.07,1.8,wScene)*(1.-max(features.b,features.g));
     vec3 land=vec3(ground.x,(alti+carve+heightDetail+bumps*(1.-features.r)) * field.w,ground.y);
@@ -799,13 +916,21 @@
         if(seed.w>border*weight)return;
         ${elevationGLSL()}
         vec4 shoreCell=textureLod(heights,(ground+.5)/vec2(3841.,3457.),0.);
-        if(shoreCell.b>.4&&shoreCell.a>.344)return;
+        float core=coreWeight(ground);
+        vec4 outside=vec4(0.);
+        if(core<1.)outside=outerSample(ground);
+        if(core>=.5?shoreCell.b>.4&&shoreCell.a>.344:outside.b>.33)return;
         if(alti>3680.||alti<6.||max(max(features.b,features.g),features.r)>.162)return;
         float grade=length(vec2(hx,hz))*.0005/r;
-        if(grade>.96)return;
+        if(grade>1.34)return;
         vec3 biome=texture2D(climate,(ground+.5)/vec2(3841.,3457.)).rgb;
+        biome=mix(vec3(outside.g,.44+.32*outside.g-.23*outside.a,outside.a),biome,core);
         float fertility=.18+.65*biome.b+.28*a.b+.31*b.g+.19*c.g-.69*biome.r;
-        float probability=smoothstep(.023,.19,grade)*(1.-smoothstep(.38,.904,grade))
+        // Irregular rock shelves carry pockets of pine above the continuous
+        // canopy. Exposed ribs shed soil even below the usual tree line.
+        float ledge=(b.r-.5)*.38+(seams.b-.5)*.47+(c.b-.5)*.41;
+        float stress=grade-ledge;
+        float probability=smoothstep(.023,.19,grade)*(1.-smoothstep(.316,.92,stress))
           *(1.-smoothstep(1710.,3570.,alti))*smoothstep(.29,.84,fertility);
         // Shelterbelts along field drains, floodplains and village edges.
         // Plant in strands with openings rather than evenly over a field.
@@ -822,16 +947,19 @@
         if(seed.z>probability)return;
         float high=smoothstep(435.,2200.,alti);
         pin=step(.85-.51*high-.24*seams.r,seed.g);
-        float size=(.0069+stride*.426)*(.48+.79*seed.x+.21*seams.r+.17*soil.b);
-        float widen=.86+.26*seed.g-.12*pin;
+        float size=(.0069+stride*.426)*(.43+.94*seed.x+.24*seams.r+.16*soil.b);
+        size*=1.-.41*smoothstep(.47,1.17,grade);
+        float widen=.73+.41*seed.r+.22*seams.r-.31*pin;
         vec4 mvPosition=viewMatrix*vec4(land+vec3(0.,size*.255,0.),1.);
-        mvPosition.xy+=position.xy*size*vec2(widen,1.15);
+        mvPosition.xy+=position.xy*size*vec2(widen,1.02+.34*pin);
+        mvPosition.x+=tc.y*(soil.g-.5)*size*.29;
         gl_Position=projectionMatrix*mvPosition;
         float exposure=clamp(dot(sunlight,objectNormal),.0,1.);
         float hidden=heightAt(ground+normalize(sunlight.xz)*.468)-alti;
         float shade=smoothstep(.04,.96,hidden*.00255*length(sunlight.xz)/sunlight.y);
         float lum=(.36+.89*exposure-.19*shade)*(.55+seed.b*.25+seams.r*.46+.29*tc.y);
         light=mix(vec3(.84,.89,.68),vec3(.50,.84,1.01),high*.68+.3*pin);
+        light*=mix(vec3(.68,.88,1.13),vec3(1.17,1.02,.71),.63*b.b+.37*soil.z);
         light*=mix(vec3(1.),vec3(.79,.93,.77),summer);
         light=mix(light,vec3(1.86,.715,.3),autumn*(1.-pin)*.83);
         light=mix(light,vec3(1.53,1.56,2.43),winter*.87);
@@ -848,8 +976,10 @@
       #include <fog_pars_fragment>
       void main(){
         vec4 leaf=mix(texture2D(broadleaf,tc),texture2D(conifer,tc),pin);
-        if(leaf.a<.468)discard;
-        vec3 col=leaf.rgb*light*vec3(.63,.64,.98);
+        float taper=max(0.,tc.y-.26)*.48*pin;
+        float spray=sin(21.8*tc.y)*pin*.041;
+        if(leaf.a<.468||abs(tc.x-.5)+taper+spray>.498)discard;
+        vec3 col=leaf.rgb*light*vec3(.61,.64,1.03);
         col=mix(col,vec3(.57,.601,.638)*light,winter*smoothstep(.245,.75,tc.y)*.54);
         vec3 air=mix(vec3(.24,.32,.36),vec3(.41,.315,.226),.79*lamps);
         gl_FragColor=vec4(mix(col,air*(1.-.78*night),veil),1.);
@@ -890,19 +1020,24 @@
      // Keep the sampler count within the WebGL2 minimum (16). The cliff map
      // also supplies the granite triplanar branch; the separate outcrop map
      // is not worth spending a texture unit that the FFT field needs.
-     uniform sampler2D heights,localHeights,detailHeights,chart,sheet,meadow,rockMap,grain,province,mirrorImage,incline,climate,crowns,gravel;
+    uniform vec4 provinceRect;
+     uniform sampler2D heights,localHeights,outerHeights,chart,sheet,meadow,rockMap,grain,province,mirrorImage,incline,climate,crowns,gravel;
     uniform vec4 survey;
     uniform vec4 center,heading,frame,field,chartRect;
+    uniform vec2 sheetOffset;
     uniform mat4 mirrorView;
     uniform float clock,political,winter,autumn,summer,night,lamps,mirrorPass,mirrorAmount;
     float sat(float v){return clamp(v,0.,1.);}
+    float coreWeight(vec2 q);
     vec3 country(vec2 q){
       vec2 rel=(q-frame.xy)*frame.z;
       float fade=frame.w*(1.-smoothstep(.389,.499,max(abs(rel.x),abs(rel.y))));
       if(fade>=1.)return texture2D(sheet,rel+.5).rgb;
       vec2 farCoord=(q-chartRect.xy)*chartRect.z;
       vec3 a=texture2D(chart,farCoord+.5).rgb;
-      a*=1.-chartRect.w*smoothstep(.443,.498,max(abs(farCoord.x),abs(farCoord.y)));
+      // Only the fixed national chart ends at the old boundary. The
+      // local and regional masks already use the camera's signed origin.
+      a*=chartRect.w<.5?coreWeight(q):1.-smoothstep(.443,.498,max(abs(farCoord.x),abs(farCoord.y)));
       if(fade>0.)a=mix(a,texture2D(sheet,rel+.5).rgb,fade);
       return a;
     }
@@ -910,6 +1045,7 @@
     ${interpolateHeight}
     ${reliefShade}
     vec4 samples(vec2 q){return texture2D(grain,q*(1./256.));}
+    ${HanWeatherRender.fragment}
     float hash2(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
     float cheby(vec2 p){return max(abs(p.x),abs(p.y));}
     // Average the water mask over a physical footprint, instead of
@@ -991,8 +1127,10 @@
     vec4 n2=samples(q*.57+n1.xy*2.05);
     vec4 n3=samples(q*3.1+n2.xy*1.38);
     vec4 n4=samples(q*19.7+n3.xy*1.37);
-    vec4 n5=samples(q*151.+n4.xy);
-    vec4 n6=samples(q*826.);
+    // Periods divide 2048 m, the origin shared with the water renderer.
+    vec2 groundM=surfacePoint+waterOrigin.zw;
+    vec4 n5=texture2D(grain,groundM*(1./2048.)+n4.xy*(1./256.));
+    vec4 n6=texture2D(grain,groundM*(7./2048.));
     float h=trueAltitude;
     float waterPixel=max(.01,.5*(length(dFdx(surfacePoint))+length(dFdy(surfacePoint))));
     float coastD=coastMetres(surfacePoint,data,waterPixel);
@@ -1005,7 +1143,10 @@
       swellPhase=swashPhase(q,clock);
       tide=2.07*cos(swellPhase-.84)+.69*sin(1.62*swellPhase+.94*n5.r);
     }
-    float tideD=coastD+tide;
+    vec3 quay=quayAt(surfacePoint);
+    float harbor=quay.z*smoothstep(-1.8,-.5,quay.y);
+    float shelter=quaySize.w>0.?harbor:0.;
+    float tideD=mix(coastD+tide,max(coastD,quay.y+4.),shelter);
     float shoreAA=clamp(max(waterPixel*.74,fwidth(tideD)*.67),.24,316.);
     float sea=smoothstep(-shoreAA,shoreAA,tideD);
     float salt=sea;
@@ -1014,16 +1155,17 @@
     vec2 beachNormal=vec2(grad.y,-grad.x)*sign(px.x*py.y-px.y*py.x)/max(.0001,length(grad));
 
     vec2 jitter=(n3.yx-.5)*.009+(n4.zx-.5)*.004+(n5.rg-.5)*.0027+(n6.bg-.5)*.0011;
-    vec3 net=country(q+jitter*(.53+1.31*smoothstep(1.,7.,width)))*core;
+    vec3 net=country(q+jitter*(.53+1.31*smoothstep(1.,7.,width)));
     float river=smoothstep(.137,.67-.11*farView,net.r);
     float pool=lakeWeight(q);
     float island=smoothstep(23.,29.,h-lakeStage.x);
     river*=1.-island*pool;
+    if(quaySize.w<0.)river=max(river,harbor);
     float water=max(sea,river);
     if(mirrorPass>.5&&water>.02)discard;
     // On the open water the road halos, farms, cliffs and crown atlas
     // have zero contribution. Keep relief shadows and the beach gradient.
-    float slope=0.,rough=0.,lightGrade=0.;
+    float slope=0.,rough=0.,lightGrade=0.,microHeight=0.;
     vec2 hn=vec2(0.);
     if(water<1.||(salt>.001&&tideD<365.)){
       // Multi-scale slope shading. A separate, gently exaggerated reference
@@ -1041,22 +1183,26 @@
       shade*=smoothstep(.36,.5,width);
     }
     if(water<1.){
-      float road=smoothstep(.051,.86,net.g);
       float settlement=smoothstep(.02,.54,net.b);
-      // Roads and town footprints are raster masks, not hard-edged decals. A
-      // small four-tap halo lets the exposed shoulder remain visible between
-      // the packed road and the surrounding crop/yard, especially where the
-      // broad camera filters the mask to a single pixel.
-      float roadNear=net.g;
-      roadNear=max(roadNear,country(q+vec2(.17,0.)).g);
-      roadNear=max(roadNear,country(q-vec2(.17,0.)).g);
-      roadNear=max(roadNear,country(q+vec2(0.,.17)).g);
-      roadNear=max(roadNear,country(q-vec2(0.,.17)).g);
-      float settlementNear=net.b;
-      settlementNear=max(settlementNear,country(q+vec2(.24,0.)).b);
-      settlementNear=max(settlementNear,country(q-vec2(.24,0.)).b);
-      settlementNear=max(settlementNear,country(q+vec2(0.,.24)).b);
-      settlementNear=max(settlementNear,country(q-vec2(0.,.24)).b);
+      float road=smoothstep(.051,.86,net.g);
+      float laneD=8.,laneBlend=0.;
+      vec2 localUV=sheetOffset+surfacePoint*(.001*frame.z);
+      if(width<1.06&&frame.z>.1786){
+        laneBlend=(1.-smoothstep(.38,1.06,width))*(1.-smoothstep(.36,.485,cheby(localUV)));
+        float ink=texture2D(sheet,localUV+.5).g;
+        laneD=max(0.,(.8-ink)*8.5);
+        float edge=laneD+1.46*(n5.b-.5)+.91*(n6.g-.5)+1.34*(n4.r-.5);
+        road=mix(road,(1.-smoothstep(3.62,5.82,edge))*smoothstep(.006,.118,ink),laneBlend);
+        net.g=mix(net.g,ink,laneBlend);
+      }
+      // A low mip is a continuous neighbourhood, including through bends.
+      // Sampling four fixed offsets produced parallel ghosts in the fields.
+      vec2 nearby=net.gb;
+      if(width<190.&&cheby(localUV)<.47){
+        float lod=log2(max(1.,.096*frame.z*float(textureSize(sheet,0).x)));
+        nearby=max(nearby,textureLod(sheet,localUV+.5,lod).gb);
+      }
+      float roadNear=nearby.x,settlementNear=nearby.y;
       vec3 fineShade=texture2D(incline,coords).rgb;
       fineShade=mix(vec3(.5)+vec3(.33*hn.x,-.33*hn.y,.0),fineShade,core);
       float surfaceLight=dot(fineShade,vec3(.29,.61,.10))-.5;
@@ -1091,7 +1237,7 @@
       // Distant ridges, rock outcrops and high alpine meadows.
       float dryness=clamp(.36*arid+.51*highland,0.,1.);
       float crags=n2.b*.17+n3.a*.28+n4.r*.221+n5.b*.103-.383;
-      float strataSlope=slope+dryness+crags-.134*ecology.b;
+      float strataSlope=slope+dryness+crags-.134*ecology.b+(.23*(n3.r-.5)+.15*(n4.b-.5))*detail*rough;
       float cliffs=smoothstep(.40,.865,strataSlope);
       vec3 stone=mix(vec3(.247,.234,.207),vec3(.094,.114,.113),smoothstep(.22,.79,n2.y*.68+n1.y*.32));
       stone*=mix(vec3(1.),vec3(1.48,1.16,.97),arid*.7);
@@ -1151,8 +1297,23 @@
       rice*=(1.-smoothstep(.014,.073,slope))*(1.-smoothstep(390.,1750.,h))*(1.-autumn)*(1.-summer*.81);
       fields=mix(fields,vec3(.17,.238,.205)*(.87+n4.y*.23),rice*.82);
       fields*=1.-hedge*(.18+.372*n5.y);
-      float bunds=sin(farms.x*99.)*.083*(1.-smoothstep(.017,.067,aa));
-      earth=mix(earth,fields*(1.+bunds),fieldwork*(.9-.73*farView));
+      if(width<23.){
+        // The ridge, the shaded side of the bund and its damp ditch are
+        // separate features, all confined to the existing cultivated plots.
+        float border=.5-cheby(tile);
+        float faceAA=clamp(aa*.63,.002,.13);
+        float ditch=1.-smoothstep(.004,.011+faceAA,abs(border-.031));
+        float dike=1.-smoothstep(.003,.016+faceAA,border);
+        float falloff=(1.-smoothstep(.023,.112,aa))*(1.-smoothstep(4.,23.,width));
+        float furrow=sin(farms.x*100.531+sw*4.+n5.r*.83)*(1.-smoothstep(.014,.044,aa));
+        float bedding=.1+.084*n4.x+.06*crop;
+        fields*=1.+falloff*(furrow*bedding*(1.-hedge)-ditch*(.19+.19*rice));
+        vec3 berm=mix(vec3(.218,.179,.075),vec3(.076,.114,.031),n4.g);
+        fields=mix(fields,berm,falloff*dike*.74);
+        float damp=smoothstep(.34,.86,n4.b+.21*(n5.x-.5));
+        fields=mix(fields,vec3(.238,.317,.306),rice*damp*falloff*(.14+.43*ditch));
+      }
+      earth=mix(earth,fields,fieldwork*(.9-.73*farView));
       // The old-map palette is carried by the seams between fields rather than
       // by a uniform brown overlay. Broken loam at the bunds also softens the
       // transition from cultivated squares to grass and bare soil.
@@ -1180,28 +1341,69 @@
         earth*=1.-.226*belt*tillable*(1.-smoothstep(7.,26.,width));
       }
       if(width<82.){
-        vec3 turf=texture2D(meadow,(q+n4.xy*.003)*38.).rgb;
-        // Stratified rock faces are projected on the three geological axes.
-        vec3 weight=pow(abs(n),vec3(4.));
-        weight/=max(.001,weight.x+weight.y+weight.z);
-        vec3 seam=vec3(q.x,h*.001+q.x*.19-q.y*.15,q.y);
-        seam+=vec3(n3.g-.5,n3.x-.5,n3.b-.5)*.026+vec3(n4)*.007;
-        vec3 stoneSample=texture2D(rockMap,seam.zy*vec2(1.17,2.21)).rgb*weight.x+
-          texture2D(rockMap,seam.xz*vec2(1.41,1.73)).rgb*weight.y+
-          texture2D(rockMap,seam.xy*vec2(1.58,1.82)).rgb*weight.z;
-        vec3 granite=texture2D(rockMap,seam.zy*vec2(1.95,3.47)).rgb*weight.x+
-          texture2D(rockMap,seam.xz*vec2(2.29,2.43)).rgb*weight.y+
-          texture2D(rockMap,seam.xy*vec2(2.35,2.86)).rgb*weight.z;
-        float stone=dot(granite,vec3(.29,.57,.14));
-        float strata=fract(seam.y*52.+n4.z*.082);
-        float band=smoothstep(.08,.27,strata)*(1.-smoothstep(.74,.95,strata));
-        stoneSample*=.82+band*.21+.21*n5.r;
-        float cragTex=clamp(.43+3.7*stone,.38,1.84);
-        vec3 veins=(.44+stoneSample*2.85)*mix(.68+.5*cragTex,cragTex,.82);
-        float exposed=smoothstep(.39,.88,strataSlope+.19*(stone-.17)+.19*(n5.y-.5));
-        earth=mix(earth,vec3(.17,.179,.092)*(.74+n2.x*.36),sat(4.*cliffs*(1.-cliffs))*(1.-exposed)*.54);
+        vec3 turf=texture2D(meadow,(groundM+3.*n4.xy)*(78./2048.)).rgb;
         float blades=dot(turf,vec3(.21,.68,.11));
-        earth*=mix(vec3(1.),mix(vec3(.53+blades*2.91),veins,exposed),1.-smoothstep(33.,79.,width));
+        float fade=1.-smoothstep(33.,79.,width);
+        earth*=mix(1.,.53+blades*2.91,fade*(1.-cliffs));
+        if(strataSlope>.29&&rough>.01){
+          // Coarse, dipping beds and smaller jointed rock share an axis but
+          // not a repeat length. Project along the actual three face normals.
+          vec3 weight=pow(abs(n),vec3(5.));
+          weight/=max(.001,weight.x+weight.y+weight.z);
+          vec3 axis=vec3(q.x,h*.001+q.x*.157-q.y*.223,q.y);
+          axis+=vec3(n3.g-.5,n3.x-.5,n3.b-.5)*.052+vec3(n4)*.005;
+          vec3 bed=texture2D(rockMap,axis.zy*vec2(2.83,3.31)).rgb*weight.x+
+            texture2D(rockMap,axis.xz*vec2(3.27,2.73)).rgb*weight.y+
+            texture2D(rockMap,axis.xy*vec2(2.13,3.52)).rgb*weight.z;
+          vec3 seam=axis+vec3(n4.y,n4.b,n4.g)*.0064;
+          vec3 chip=texture2D(rockMap,seam.zy*vec2(12.37,9.87)).rgb*weight.x+
+            texture2D(rockMap,seam.xz*vec2(8.19,11.63)).rgb*weight.y+
+            texture2D(rockMap,seam.xy*vec2(9.15,8.52)).rgb*weight.z;
+          float grit=dot(chip,vec3(.31,.57,.12));
+          float grainStone=dot(bed,vec3(.32,.61,.07));
+          float face=smoothstep(.29,.86,strataSlope+.23*(grit-.17)+.21*(n5.y-.5))*rough*fade;
+          float block=.5-abs(n4.b-.48);
+          float joint=smoothstep(.34,.49,block+.12*(n5.b-.5))*(1.-smoothstep(.3,.79,n3.b));
+          float lamina=abs(fract(axis.y*29.6+.065*(n5.z-.5))-.5);
+          float split=(1.-smoothstep(.017,.083,lamina))*smoothstep(.18,.65,n4.a)*(1.-smoothstep(2.,12.,waterPixel));
+          vec3 shelf=texture2D(grain,(q+.019*n4.bg)*.073).rgb;
+          float groove=1.-smoothstep(.015,.125,abs(shelf.r-.44+.11*(n5.b-.5)));
+          float rift=groove*smoothstep(.33,.76,n3.y+.19*n4.r)*(1.-smoothstep(4.,15.,waterPixel));
+          float vein=.99+.27*(n4.y-.5)-.19*split-.26*joint-.23*rift;
+          vec3 mineral=(.41+bed*3.36)*(.63+chip*2.09)*vein;
+          mineral*=mix(vec3(.83,.96,1.16),vec3(1.14,1.02,.9),n3.y);
+          earth*=mix(vec3(1.),clamp(mineral,vec3(.38),vec3(2.24)),face);
+          float talus=smoothstep(.39,.85,strataSlope)*(1.-smoothstep(.66,1.19,strataSlope));
+          vec3 scree=stone*(.47+2.67*grit+.27*n5.b);
+          earth=mix(earth,scree,talus*.32*rough*fade);
+          float pocket=.42*shelf.b+.34*n4.g+.17*n5.r+.07*n6.b;
+          float scrub=smoothstep(.53,.76,pocket+.14*wet-.36*arid)*
+            (1.-smoothstep(.68,1.19,strataSlope))*(1.-highland);
+          earth=mix(earth,forest*(.62+.56*shelf.b+.49*n6.g),scrub*face*.79);
+          // Express height in metres. Screen-space derivatives below turn
+          // these changes into directional highlights and shadowed creases.
+          microHeight=face*(4.84*(grainStone-.165)+1.11*(grit-.17)+3.73*(n4.y-.5)-.86*rift
+            +.42*(n5.g-.5)-.44*split-1.54*joint);
+        }
+      }
+      // Meadow, drying tussocks and patches of thin soil. Fade with the
+      // actual pixel footprint, including at the horizon of a low camera.
+      if(width<7.&&waterPixel<3.8){
+        float closeUp=(1.-smoothstep(1.8,7.,width))*(1.-smoothstep(.36,3.8,waterPixel));
+        vec2 sod=mat2(5.,-3.,3.,5.)*(groundM/32.);
+        vec3 lawn=texture2D(meadow,sod+.037*n5.gb).rgb;
+        float patchiness=.39*n4.g+.38*n5.b+.23*n6.a;
+        float lush=smoothstep(.27,.72,patchiness+.14*(wet-.5)-.36*arid);
+        vec3 wetGrass=mix(vec3(.142,.193,.065),vec3(.037,.088,.044),lush);
+        vec3 straw=mix(vec3(.26,.205,.096),vec3(.107,.145,.044),lush);
+        vec3 sward=mix(straw,wetGrass,sat(.38+.69*wet-.63*autumn+.17*summer));
+        sward*=mix(vec3(1.),vec3(1.51,.89,.67),autumn);
+        float wild=(1.-arid)*(1.-cliffs)*(1.-highland)*(1.-.82*fieldwork)*(1.-settlement);
+        earth=mix(earth,sward,closeUp*wild*.51);
+        float fiber=dot(lawn,vec3(.32,.54,.14));
+        float tuft=clamp(.34+3.05*fiber+.34*n6.g,.54,1.66);
+        earth*=mix(1.,tuft,closeUp*(.36+.55*wild)*(1.-cliffs));
+        earth*=1.+.39*(n5.a-.5)*closeUp*(1.-cliffs);
       }
       // Lambert parallels are circles about the cone's apex. Screen
       // north ceases to be a useful proxy for latitude west of Tibet.
@@ -1210,7 +1412,9 @@
       float snowLine=mix(4940.,4020.,1.-smoothstep(500.,1590.,climateZ));
       snowLine+=(1.-core)*(570.*smoothstep(700.,1700.,parallel)-1450.*(1.-smoothstep(-2450.,250.,parallel)));
       float snow=smoothstep(snowLine-620.,snowLine+630.,h+360.*(n1.z-.5)+310.*n3.g-480.*ridge);
-      snow=max(snow,winter*(1.-.25*ridge)*smoothstep(0.,1.,(2450.-climateZ)/590.+h*.00038));
+      float frost=1.-smoothstep(-2.,5.,surfaceTemp(h));
+      float white=mix(winter,frost*(.45+.55*airColumn.g),smoothstep(6.,52.,width));
+      snow=max(snow,white*(1.-.25*ridge)*smoothstep(0.,1.,(2450.-climateZ)/590.+h*.00038));
       earth=mix(earth,vec3(.70,.754,.806)*(.73+n2.a*.19+n4.z*.08),snow);
       if(core<1.){
         // Recover ridge lighting at the coarser survey interval. A
@@ -1240,7 +1444,12 @@
       earth=mix(earth,vec3(.124,.109,.087)*(.63+n5.r*.68),district);
       float route=road*(1.-.86*smoothstep(80.,350.,width));
       float dirt=sat(.21*net.g+.63*route+.092*n5.g+.137*n6.x);
+      float damp=airColumn.g*(1.-frost)*(1.-farView);
+      earth*=mix(vec3(1.),vec3(.67,.74,.79),damp);
+      vec3 verge=earth;
       vec3 track=vec3(.288,.202,.122)*(.54+n4.g*.15+n5.g*.29+n6.z*.35);
+      track*=1.-damp*(.27+.29*n5.g);
+      track=mix(track,vec3(.445,.465,.463),snow*(.43+.29*n5.g));
       earth=mix(earth,track,sat(route*(dirt+.017)+.33*smoothstep(.03,.28,net.g)*(1.-farView)));
       float roadCore=smoothstep(.045,.72,net.g);
       float roadShoulder=smoothstep(.055,.46,roadNear)*(1.-roadCore)*(1.-farView);
@@ -1255,13 +1464,39 @@
       vec3 cityDust=vec3(.281,.226,.157)*(.76+.25*n2.r+.16*n4.b);
       earth=mix(earth,cityDust,cityEdge*(.12+.09*detail));
       if(width<3.7){
-        vec2 u=(q+n5.xy*.00072)*83.;
+        vec2 u=(groundM+.45*n5.xy)*(1./16.);
         vec3 ground=texture2D(gravel,u).rgb;
         float coarse=dot(ground,vec3(.23,.66,.11));
-        float ruts=smoothstep(.47,.91,abs(net.g-.74)*4.)*(1.-smoothstep(.88,1.,net.g));
         float path=clamp(.21+3.65*coarse,.31,1.89);
-        earth*=mix(1.,path,(1.-smoothstep(.75,3.7,width))*(.37+.42*road));
-        earth*=1.-ruts*.22*road;
+        earth*=mix(1.,path,(1.-smoothstep(.75,3.7,width))*(.37+.39*road));
+        if(laneBlend>0.&&laneD<6.78){
+          // The centre compacted by hooves is interrupted by grass. Wheel
+          // furrows drift with the road and soften below pixel resolution.
+          float drift=.62*(n5.r-.5)+.54*(n4.g-.5)+.19*(n6.b-.5);
+          float d=laneD+drift;
+          float wheel=abs(d-.88);
+          float outerRut=abs(laneD+.6*(n5.g-.5)-2.42);
+          float aa=clamp(waterPixel,.04,1.32);
+          float rut=(1.-smoothstep(.037,.174+aa*.65,wheel))*(1.-smoothstep(.21,.84,aa));
+          float scar=(1.-smoothstep(.04,.28+aa*.8,outerRut))*smoothstep(.46,.86,n5.b+.24*(n6.g-.5));
+          float crown=1.-smoothstep(.12,.44+aa*.7,wheel);
+          float worn=1.-smoothstep(.16,.84+aa,wheel);
+          float damp=smoothstep(.28,.83,n5.g+.28*(n6.r-.5));
+          float wear=smoothstep(.16,.72,n5.g+.43*(n4.a-.5)+.35*(n6.b-.5));
+          vec3 clay=mix(vec3(.342,.244,.148),vec3(.207,.133,.078),damp*.82);
+          clay=mix(clay,vec3(.41,.308,.191),.48*arid);
+          clay*=.47+.43*n6.b+.22*n5.r+.26*path+.21*n4.g;
+          clay*=1.+(.19*worn+.14*crown-.64*rut)*(.18+.76*wear)-.23*scar;
+          float fringe=smoothstep(2.42,5.25,d+1.58*(n6.b-.5)+2.11*(n5.r-.5));
+          float weeds=max(fringe,(1.-smoothstep(.06,.69,d))*(1.-wear)*.39);
+          // Traffic clears the middle first. Snow lingers on the verge
+          // and in islands between the dark, wet wheel marks.
+          float slush=sat(.24+.47*n5.g+.21*(n6.r-.5)+.37*fringe-.21*worn);
+          vec3 frost=vec3(.569,.597,.621)*(.67+.32*path+.18*n5.r-.38*rut);
+          clay=mix(clay,frost,snow*slush);
+          clay=mix(clay,verge*mix(vec3(.75,.82,.62),vec3(.91),snow),weeds*(1.-arid*.72));
+          earth=mix(earth,clay,laneBlend*smoothstep(.02,.49,road));
+        }
       }
       if(width<35.&&net.r>.011){
         float exposed=smoothstep(.03,.139,net.r+.057*(n4.x-.5)+.061*(n5.g-.5)+.054*(n3.r-.61));
@@ -1314,13 +1549,20 @@
 
   const reliefNormal=`
     #include <normal_fragment_maps>
-    vec3 eroded=cross(dFdx(landPosition),dFdy(landPosition));
+    vec3 pointM=vec3(surfacePoint.x,landPosition.y*1000.,surfacePoint.y);
+    vec3 dxM=dFdx(pointM),dyM=dFdy(pointM);
+    vec3 eroded=cross(dxM,dyM);
     float incidence=dot(eroded,eroded);
     if(incidence>1.e-20){
       eroded*=inversesqrt(incidence)*sign(eroded.y);
       normal=normalize(mix(normal,mat3(viewMatrix)*eroded,
-        .365*rough*smoothstep(.56,2.65,width)*(1.-smoothstep(12.,31.,width))));
+        .54*rough*smoothstep(.36,2.19,width)*(1.-smoothstep(12.,31.,width))));
     }
+    vec3 across=cross(dyM,n),along=cross(n,dxM);
+    float det=dot(dxM,across);
+    vec3 relief=dFdx(microHeight)*across+dFdy(microHeight)*along;
+    float attenuation=sign(det)/max(.0001,abs(det)+length(relief)*.86);
+    normal=normalize(normal-mat3(viewMatrix)*relief*attenuation);
     normal=normalize(mix(normal,viewMatrix[1].xyz,water));
   `;
   const lightWater=`
@@ -1403,7 +1645,7 @@
         // Incoming fronts straighten offshore, roll over, then disperse in
         // streaks behind the breaker. Short wind ripples persist in the gaps.
         float detail=1.-smoothstep(1.12,10.,waterPixel);
-        float nearSurf=1.-smoothstep(7.,87.+37.*n4.x,m);
+        float nearSurf=(1.-smoothstep(7.,87.+37.*n4.x,m))*(1.-.87*shelter);
         float travel=breakerPhase(swellPhase,max(0.,coastD))+ws.crest*.44+.42*(n5.r-.5);
         float surge=.5+.5*cos(travel);
         float breaker=pow(surge,5.);
@@ -1471,16 +1713,20 @@
     // contrast toward the horizon, like humid distance over a real basin.
     float aerial=atlasView*smoothstep(600.,3300.,optical)*(.132+.155*(1.-smoothstep(2600.,4700.,h)));
     outgoingLight=mix(outgoingLight,haze*(1.-.78*night),mist+aerial);
-    if(political>.1&&water<.85&&core>0.){
-      vec4 realm=texture2D(province,coords);
+    if(political>.1&&water<.85){
+      vec2 uv=(q-provinceRect.xy)/provinceRect.zw;
+      vec4 realm=texture2D(province,uv);
+      vec2 rim=min(uv,1.-uv)*provinceRect.zw;
+      float fade=smoothstep(0.,96.,min(rim.x,rim.y));
       // The territory raster stores a full-alpha pixel only on a boundary;
       // colour distance is not stable across the faction palette.
-      float boundary=smoothstep(.72,.97,realm.a)*core;
+      float boundary=smoothstep(.72,.97,realm.a)*fade;
       vec3 territory=mix(realm.rgb,realm.rgb*vec3(1.12,1.03,.86),atlasView*.48);
-      float territoryWeight=realm.a*(.50+atlasView*.14)*core;
+      float territoryWeight=realm.a*(.50+atlasView*.14)*fade;
       outgoingLight=mix(outgoingLight,territory*(.15+.76*dot(outgoingLight,vec3(.25,.62,.13))),territoryWeight);
       outgoingLight=mix(outgoingLight,vec3(.93,.69,.29)*(.32+.48*atlasView),boundary*(.16+.08*atlasView));
     }
+    outgoingLight=cloudDeck(outgoingLight,q,h,width,night);
     #include <opaque_fragment>
     // Preserve the terrain water classification in the otherwise unused
     // render-target alpha. HanFinish uses it to avoid treating animated water
@@ -1501,13 +1747,13 @@
         // Continue the same solar aureole as the sky into distant spray.
         // At sunset its strength varies noticeably across the horizon.
         float glow=max(.0,dot(-eye,sunlight));
-        float reach=smoothstep(.04,.91,veil)*(1.-.73*high)*(1.-night);
+        float reach=smoothstep(.04,.91,veil)*(1.-.73*high)*(1.-night)*(1.-localAir.x*.86);
         vec3 hazeSun=pow(glow,8.)*vec3(.62,.41,.192)*(.13+waterGlow*.68);
         hazeColor+=hazeSun*reach*(1.-smoothstep(36.,167.,width));
       }
       gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeColor,veil);
     #endif
   `;
-  root.HanLandscape={install,interpolateGrid};
+  root.HanLandscape={install,atlasHeight};
 
 })(window,THREE);

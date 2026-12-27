@@ -195,6 +195,8 @@
     uniform vec4 waterBoatData[12],waterBoatDetailData[12],waterHitData[32],waterHitDetailData[32],waterFlowData[8];
     uniform float waterBoatCount,waterHitCount,waterFlowCount;
     uniform vec3 waterSun,waterAir;
+    uniform vec4 localAir;
+    uniform vec2 localWind;
     uniform float waterGlow;
     uniform mat3 mirrorRays;
     uniform float mirrorHeight;
@@ -290,6 +292,19 @@
       return v/max(.08,sum);
     }
 
+    // Stagger expanding rings on two shifted metre grids. Keep the full
+    // radius inside a cell and filter crests at the water pixel footprint.
+    // Water origin wraps at 2048 metres, exactly eight grain periods.
+    vec2 rainRing(vec2 p,float pixel,float time){
+      vec4 seed=textureLod(grain,(floor(p)+.5)/256.,0.);
+      vec2 arm=fract(p)-(.29+.42*seed.xy);
+      float age=fract(time*(.66+.61*seed.z)+seed.w);
+      float radius=max(.001,length(arm));
+      float trail=radius-age*.265;
+      float phase=trail/(.016+.42*pixel);
+      float shape=phase*exp(-phase*phase);
+      return (arm/radius)*shape*(1.-age)*smoothstep(.0,.08,age);
+    }
     struct WaterSurface{vec2 slope;float foam;float crest;float gustField;float hullShade;};
     WaterSurface waves(vec2 p,float pixel,vec2 drift,float exposure,float swell){
       WaterSurface w;
@@ -301,7 +316,7 @@
       b.yz=b.yz*criss*.314;
       vec4 gustField=textureLod(grain,(p*2.-clock*vec2(.77,.45))/2048.,1.06);
       w.gustField=clamp(.5+2.4*(gustField.g-.5),0.,1.);
-      float gust=exposure*(.75+.48*w.gustField);
+      float gust=exposure*(.75+.48*w.gustField)*(.86+.39*length(localWind));
       w.slope=a.yz*swell+b.yz*gust*.63;
       w.crest=(a.x*1.14+a.w*2.1)*swell+b.x*.52*gust;
       if(pixel<3.){
@@ -319,6 +334,11 @@
       }
       vec4 froth=textureLod(grain,(p*29.-vec2(.73,.32)*clock*11.)/2048.,clamp(log2(max(.1,pixel*2.9)),0.,4.));
       w.slope+=gust*(froth.xy-.5)*.105*(1.-smoothstep(.13,.61,pixel));
+      float rain=localAir.y-localAir.w;
+      if(rain>.025&&pixel<.28){
+        vec2 rings=rainRing(p,pixel,clock*1.31)+rainRing(p+vec2(21.5,47.5),pixel,clock*1.08);
+        w.slope+=rain*(1.-smoothstep(.038,.28,pixel))*(.43*rings+.037*(froth.zw-.5));
+      }
       wakes(surfacePoint,pixel,froth.z,w.slope,w.foam,w.hullShade);
       w.foam=clamp(w.foam,0.,1.);
       return w;
@@ -336,6 +356,7 @@
       float warmth=waterGlow;
       vec3 zenith=mix(vec3(.136,.285,.46),vec3(.36,.236,.191),warmth);
       zenith*=mix(vec3(1.),vec3(.075,.135,.243),night);
+      zenith=mix(zenith,waterAir*.72,min(.93,localAir.x*.47+localAir.y*.44+abs(localAir.z)));
       vec3 sky=mix(waterAir,zenith,smoothstep(.01,.76,ray.y));
       float alignment=max(0.,dot(ray,sunlight));
       sky+=waterSun*pow(alignment,9.)*(.073+.42*warmth)*(1.-night*.92);
@@ -371,7 +392,8 @@
       float rough=sigma*sigma;
       float sparkle=exp(-dist/rough)*(.0017/rough);
       float veil=.084*exp(-dist*59.);
-      col+=waterSun*(sparkle+veil)*(.75+f*.84)*sunMask*visible*(1.-night*.76);
+      float sunBreak=1.-clamp(.48*localAir.x+.51*localAir.y+abs(localAir.z)*.64,0.,.96);
+      col+=waterSun*(sparkle+veil)*(.75+f*.84)*sunMask*visible*(1.-night*.76)*sunBreak;
       col*=1.-.38*w.hullShade;
       vec3 foam=mix(vec3(.75,.852,.824),waterSun*.78,warmth);
       foam*=mix(vec3(1.),vec3(.12,.2,.33),night);

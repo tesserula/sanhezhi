@@ -28,6 +28,7 @@
      const uniforms={clock:{value:0},winter:{value:0},summer:{value:0},autumn:{value:0},political:{value:0},lamps:{value:0},night:{value:0}};
      const geo=HanWorld.create(),view={x:140,z:435,width:3,yaw:.36,elevation:.456};
      const ctx={scene,cam,renderer,canvas,container,tex,mat:null,uniforms,geo,view,game,ready,sky,sun};
+     const weather=ctx.weather=HanWeatherRender.install(ctx);
      const water=ctx.water=HanWater.install(ctx);
      ctx.mat=HanArt.crafts(tex,uniforms);
     const landscape=ctx.landscape=HanLandscape.install(ctx);
@@ -40,15 +41,24 @@
       if(!x||!y||(!force&&x===w&&y===h))return false;
       // At maximum zoom-out, keep the same long-side span across rotation.
       const atLimit=w>0&&view.width===zoomWidth(Infinity);
+      if(h&&ctx.scenic&&harborFocus()){
+        const span=view.width/HanHarbors.frameScale(aspect,h);
+        if(span<.32)view.width=span*HanHarbors.frameScale(x/y,y);
+      }
       w=x;h=y;aspect=w/h;
       if(atLimit)view.width=zoomWidth(Infinity);
       renderer.setPixelRatio(Math.min(devicePixelRatio||1,ctx.scenic?1.9:1.24,Math.sqrt(4700000/(w*h))));
       renderer.setSize(w,h,false);projectionDirty=true;mirror.invalidate(true);
       return true;
     }
-    function bounds(){return HanFraming.constrain(view,aspect,geo.outer)}
+    function harborFocus(){
+      if(!ctx.scenic)return 0;
+      const p=ctx.ports?.nearby(view.x,view.z);
+      return p?1-smooth(.179,.24,Math.hypot(p.x-view.x,p.z-view.z)):0;
+    }
+    function bounds(){return HanFraming.constrain(view,aspect,geo.outer,ctx.game.follow,harborFocus())}
     function zoomWidth(width){
-      const {min,max}=HanFraming.limits(view,aspect);
+      const {min,max}=HanFraming.limits(view,aspect,ctx.game.follow,harborFocus());
       return clamp(width,min,max);
     }
     function compose(){
@@ -70,6 +80,10 @@
       const extra=.0068*(1-smooth(1.6,9,width));
       const floor=sample(x,z);
       aimY=(bank?bank(x,z,floor,true):floor)+extra;
+      if(width<.136&&ctx.scenic){
+        const p=ctx.ports?.nearby(x,z);
+        if(p)aimY=mix(aimY,ctx.ports.aim(p,x,z),harborFocus()*(1-smooth(.067,.136,width)));
+      }
       let pitch=elevation;
       if(elevation<.95){
         const stop=Math.min(depth*.98,width*1.55);
@@ -95,6 +109,7 @@
       scene.fog.far=depth+horizon*(2.75+open*1.54+cityAir*3.55+smooth(900,3300,width)*.72);
       if(lighting.light===1)scene.fog.far=depth+horizon*(2.16+open*.96+cityAir*1.55);
       if(bank)scene.fog.far+=.91*(1-smooth(.32,1.4,width))*(lighting.light===1?.7:1);
+      weather.setRange(scene.fog.near,scene.fog.far);
       landscape.compose();
       projectionDirty=false;
     }
@@ -182,8 +197,10 @@
       if(projectionDirty)compose();
       uniforms.clock.value=t;
       lighting.update();
+      weather.update();
       water.begin();
       water.update(t);
+      ctx.columns?.afloat(t);
       landscape.update();
       ctx.updateObjects?.(t);
       water.finish();
@@ -195,9 +212,11 @@
     Object.assign(ctx,{resize,compose,bounds,zoomWidth,reset,render,project,delta,unproject,setGame,
       size:()=>({w,h,aspect,scale}),stats:()=>({...(ctx.lastScene||renderer.info.render),...renderer.info.memory})});
     reset(game.selected);setGame(game);
+    ctx.ships=HanShips.install(ctx);
+    ctx.ports=HanHarbors.install(ctx);
     ctx.cities=HanCities.install(ctx);ctx.atmosphere=HanAtmosphere.install(ctx);ctx.grass=HanGrasses.install(ctx);
     ctx.passes=HanPasses.install(ctx);
-    ctx.updateObjects=time=>{ctx.cities.update(time);ctx.passes.update(time);ctx.atmosphere.update(time);ctx.grass.tick()};
+    ctx.updateObjects=time=>{ctx.ports.update(time);ctx.cities.update(time);ctx.passes.update(time);ctx.atmosphere.update(time);ctx.grass.tick()};
     return ctx;
   }
   root.HanStage={create};

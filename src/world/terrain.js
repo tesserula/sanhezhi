@@ -16,7 +16,7 @@ function createTerrain(container,initial){
   const {view,geo,uniforms}=ctx;
   const {clamp,mix}=HanWorld;
   let ready=false,motion=null,lastFrame=0,lastTick=0,raf,active=true,selection=initial.selected;
-  let layer='terrain',zoomOrigin=null;
+  let layer='terrain',zoomOrigin=null,cruise=null;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const moves=new Set();
   const chart=HanAtlas.install(ctx,container,host,glide);
@@ -34,11 +34,12 @@ function createTerrain(container,initial){
     if(ready)container.classList.toggle('is3d',active);
     project();request();
   }
-  function glide(pose,duration=500){
+  function glide(pose,duration=500,ship=null){
     zoomOrigin=null;
+    cruise=ship?{port:ship,yaw:pose.yaw}:null;
     pose={...pose};
-    if('yaw' in pose)pose.yaw+=Math.round((view.yaw-pose.yaw)/(Math.PI*2))*Math.PI*2;
     if(reduced.matches||!duration){Object.assign(view,pose);motion=null;project();request();return}
+    if('yaw' in pose)pose.yaw+=Math.round((view.yaw-pose.yaw)/(Math.PI*2))*Math.PI*2;
     const distance=Math.hypot((pose.x??view.x)-view.x,(pose.z??view.z)-view.z);
     const span=pose.width??view.width;
     const arch=distance*1.21>Math.max(span,view.width)*1.35?Math.min(Math.max(span,view.width,1.64*distance),3610):0;
@@ -52,6 +53,15 @@ function createTerrain(container,initial){
   }
   function reset(all=true){
     if(!all)return go(selection);
+    const t=geo.towns[selection];
+    if(t.x<330){
+      const area=({大秦:'中东',安息:'中东',天竺:'印度',犍陀罗:'印度'})[t.region]||t.region;
+      const r=HanSurvey.regions.find(p=>p.name===area);
+      if(r){
+        const {width,yaw,elevation}=r;
+        return glide({x:t.x,z:t.z,width,yaw,elevation},860);
+      }
+    }
     const before={...view};ctx.reset(selection,true);const after={...view};Object.assign(view,before);ctx.compose();
     glide(after,860);
   }
@@ -61,6 +71,10 @@ function createTerrain(container,initial){
     view.yaw+=dx;view.elevation-=dy;motion=null;project();request();
   }
   function pan(dx,dy){
+    if(cruise){
+      cruise=null;
+      container.dispatchEvent(new Event('detachship'));
+    }
     if(ctx.game.follow&&!ctx.scenic)container.dispatchEvent(new Event('detachcolumn'));
     const p=ctx.delta(dx,dy);view.x-=p.x;view.z-=p.z;motion=null;project();request();
   }
@@ -85,7 +99,7 @@ function createTerrain(container,initial){
     view.elevation=Math.max(zoomOrigin.elevation,Math.min(limit,zoomOrigin.elevation+rise));
     ctx.compose();
     zoomOrigin.lastWidth=view.width;zoomOrigin.lastAngle=view.elevation;
-    if(!a.sky){
+    if(!a.sky&&!cruise){
       // Moving the focus can change the ground clearance or tilt near a
       // steep bank. Correct only a remaining water offset, before drawing.
       const water=a.y!==undefined;
@@ -105,6 +119,18 @@ function createTerrain(container,initial){
   function frame(now){
     raf=0;if(document.hidden||!ready||!active)return;
     const dt=Math.min(75,now-lastTick);lastTick=now;
+    const time=reduced.matches?0:now*.001;
+    const dialog=document.querySelector('dialog[open]');
+    if(cruise&&ctx.scenic&&(!dialog||motion||dirty||now-lastFrame>=250)){
+      // Follow the position and the change in heading, preserving any
+      // rotation the player applies. Panning releases the boat.
+      const p=HanHarbors.course(cruise.port,time);
+      const shift=p.yaw-cruise.yaw;
+      const target=motion?.to||view;
+      target.x=p.x;target.z=p.z;target.yaw+=Math.atan2(Math.sin(shift),Math.cos(shift));
+      cruise.yaw=p.yaw;
+      if(!motion){ctx.compose();dirty=true}
+    }
     if(motion){
       const t=clamp((now-motion.time)/motion.duration,0,1),u=t*t*(3-2*t);
       const {from,to,arch}=motion;
@@ -142,13 +168,12 @@ function createTerrain(container,initial){
     // scenic camera. Keep slower distant views and reduced motion intact.
     const closeWater=view.width<12&&(uniforms.mirrorAmount.value>0||
       ctx.water.boatCount||ctx.landscape.coastDistance(view.x,view.z)<.12);
-    const delay=document.querySelector('dialog[open]')?250:view.width>730?140:closeWater?0:ctx.scenic?48:15;
+    const distant=ctx.weather.transitioning?76:140;
+    const delay=dialog?250:view.width>=280?distant:closeWater?0:ctx.scenic?48:15;
     if(dirty||now-lastFrame>=delay){
-      const t=reduced.matches?0:now*.001;
-
-      ctx.columns.update();ctx.render(t);dirty=false;lastFrame=now;
+      ctx.columns.update();ctx.render(time);dirty=false;lastFrame=now;
     }
-    if(!raf&&((!reduced.matches&&view.width<280)||motion||moves.size))raf=requestAnimationFrame(frame);
+    if(!raf&&((!reduced.matches&&(view.width<280||ctx.weather.transitioning))||motion||moves.size))raf=requestAnimationFrame(frame);
   }
   function resize(){
     if(!active)return;
@@ -165,7 +190,7 @@ function createTerrain(container,initial){
   reduced.addEventListener?.('change',request);
   function unavailable(err){
     console.warn('切换至兼容舆图',err);ready=false;active=false;container.classList.remove('is3d');
-    motion=null;moves.clear();
+    motion=null;cruise=null;moves.clear();
     cancelAnimationFrame(raf);raf=0;
     container.dispatchEvent(new CustomEvent('mapfallback'));
     host.dispatchEvent(new Event('mapready'));
@@ -202,6 +227,7 @@ function createTerrain(container,initial){
   }).catch(unavailable);
   return {ctx,request,rotate,zoom,pan,go,glide,reset,resize,sync,labels,light,capture,update:()=>sync(),
     get projected(){return ready&&active},get active(){return active},
+    get cruising(){return !!cruise},
     get moving(){return !!motion||!!moves.size}
   };
 }

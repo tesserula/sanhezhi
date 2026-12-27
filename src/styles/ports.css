@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+.port-pin{
+  position:absolute;transform:translate(-50%,-50%);z-index:2;display:inline-flex;align-items:center;
+  font:700 14px var(--serif);letter-spacing:.035em;line-height:1;white-space:nowrap;gap:4px;
+  padding:5px 7px;background:linear-gradient(#254540ee,#102729f2);color:#f6e8c2;
+  border:1px solid #cdb380be;box-shadow:0 3px 8px #0007;text-shadow:0 1px 1px #0009
+}
+.port-pin:after{
+  content:"";position:absolute;bottom:-5px;left:calc(50% - 4px);width:7px;height:7px;
+  transform:rotate(45deg);background:#173233;border:solid #cdb380;border-width:0 1px 1px 0
+}
+.port-pin .ico{height:16px;width:16px;color:#e8c685}
+.port-pin:hover,.port-pin:focus-visible{box-shadow:0 0 0 1px #ffe2ab,0 2px 9px #0009;color:#fff5de}
+.scenic .port-pin,.no-volume .port-pin,.no-volume #layers [data-live="ports"],#atlas[data-mode="build"] .port-pin{display:none}
+.port-book .dlg-body{padding-top:0}
+.port-book .port-filters{
+  position:sticky;top:0;z-index:1;display:flex;gap:5px;padding:9px 0;background:#12211f;
+  border-bottom:1px solid #c5a16169
+}
+.port-filters button{
+  flex:1 1 0;padding:7px 2px;white-space:nowrap;font:700 15px var(--serif);color:#d5ccaa
+}
+.port-filters [aria-pressed=true],.port-filters button:hover{
+  color:#ffe9b0;background:linear-gradient(#b99a5552,#77552973);box-shadow:inset 0 0 0 1px #c6a462bb
+}
+.port-book section h3:first-child{margin:16px 0 9px;gap:15px}
+.port-book .vista.port-view i{background-image:url("../../assets/port-views.webp");background-size:1000% 500%}
+.port-book .port-view span{font-size:16px;padding-inline:8px}
+@media(max-width:810px){
+  .live #layers [data-live="ports"] .ico{display:none}
+  .port-book .port-view span{font-size:14px;padding-inline:5px}
+  .port-book .port-view small{font-size:11px}
+}
+@media(max-width:580px){
+  .port-book .port-filters{gap:2px}
+  .port-filters button{font-size:13px}
+  .port-book .dlg-body{padding-inline:10px}
+  .port-book .dlg-foot,.itinerary .dlg-foot{gap:5px;padding-inline:4px}
+  .itinerary .dlg-foot .plain{padding-inline:8px}
+  .port-book section h3:first-child{gap:8px}
+  .port-book h3 small{font-size:12px}
+  #sight .lookouts button{padding-inline:clamp(2px,.96vw,6px);letter-spacing:0}
+}
+@media(max-width:359px){
+  .port-book .port-view small{font-size:10px}
+  .itinerary .dlg-foot .plain{font-size:13px;padding-inline:6px}
+  .port-book .port-view span{letter-spacing:0}
+  #sight .lookouts button{padding-inline:2px}
+}
+/* On a short screen keep the bow and waterline above the controls. */
+@media(min-height:701px) and (max-height:820px){
+  .scenic #sight:has(.port-strip){bottom:max(9px,env(safe-area-inset-bottom))}
+  #sight .lookouts.port-strip{bottom:calc(100% + 4px);padding:2px}
+}
+@media(max-height:700px) and (min-width:640px){
+  .scenic #sight:has(.port-strip){bottom:max(6px,env(safe-area-inset-bottom));gap:0;padding:4px}
+  #sight .lookouts.port-strip{
+    position:static;flex:none;gap:0;padding:0;background:none;box-shadow:none;
+    border:none;border-left:1px solid #b4965c6e;backdrop-filter:none
+  }
+  #sight:has(.port-strip) button:not(.current){
+    font-size:clamp(12px,1.72vw,15px);height:34px;gap:3px;letter-spacing:0;
+    padding-inline:clamp(3px,calc(2.6vw - 13px),12px)
+  }
+  #sight:has(.port-strip) .current{font-size:clamp(15px,2vw,22px);padding:0 3px;height:34px}
+  #sight:has(.port-strip) .almanac,#sight:has(.port-strip)>button:first-child .ico{display:none}
+}
+@media(max-height:540px) and (max-width:639px){
+  .scenic #sight:has(.port-strip){bottom:max(4px,env(safe-area-inset-bottom));padding:2px}
+  #sight:has(.port-strip) button{height:29px}
+  #sight .lookouts.port-strip{bottom:calc(100% + 3px);padding:2px}
+}

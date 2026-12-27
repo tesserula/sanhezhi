@@ -8,6 +8,7 @@
   const G=typeof module!=='undefined'?require('../geography.js'):root.HanWorld;
   const D=typeof module!=='undefined'?require('./districts.js'):root.HanDistricts;
   const eastern=typeof module!=='undefined'?require('./eastern.js'):root.HanEastern;
+  const western=typeof module!=='undefined'?require('./western.js'):root.HanWestern;
   const {random,clamp}=G;
   const cases={
     // Major precincts are [centre east, centre south, width, depth, type]
@@ -128,7 +129,7 @@
   cases.xu.moat=16;
   cases.ye.moat=15;
   cases.jianye.moat=15;cases.jianye.open=[1];
-  const variant=t=>cases[t.kind]||seats[t.name]||eastern.plan(t);
+  const variant=t=>cases[t.kind]||seats[t.name]||eastern.plan(t)||western.plan(t);
   function parallel(nodes,distance){
     const N=nodes.length;
     const normals=nodes.map(([x,z],i)=>{
@@ -296,7 +297,7 @@
       const part=gate.main?'':gate[mark]<0?(gate.side%2?'北':'西'):(gate.side%2?'南':'东');
       gate.title=gate.name||(same.length>3?dir+'门 · '+'一二三四五六'[index]:dir+'门'+(part?' · '+part+'侧':''));
     }
-    return {w,d,area,gates,walls,nodes,districts,links,ponds,divider,cross,inside,water,mountain,note,moat,open,canals,ditches,spans,special:!!custom,assigned:!!form,eastern:!!form?.eastern};
+    return {w,d,area,gates,walls,nodes,districts,links,ponds,divider,cross,inside,water,mountain,note,moat,open,canals,ditches,spans,special:!!custom,assigned:!!form,eastern:!!form?.eastern,western:!!form?.western,builders:form?.western?western:form?.eastern?eastern:null};
   }
   const api={plan,cases,seats,variant,parallel};
   if(typeof module!=='undefined')module.exports=api;

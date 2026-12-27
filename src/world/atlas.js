@@ -5,17 +5,28 @@
   'use strict';
   const {W,H,clamp,mix}=HanWorld;
   const realm=Han.palette.map(c=>'#'+c.slice(1).match(/../g).map(v=>Math.round(68+parseInt(v,16)*.73).toString(16)).join(''));
-  function relief(geo,width){
-    const canvas=document.createElement('canvas'),height=Math.round(width*H/W);
+  const east={x:0,z:0,w:W,h:H},central={x:-2770,z:-820,w:4000,h:3600};
+  const west={x:-5210,z:-1800,w:3500,h:3150};
+  const atlas={x:-5200,z:-1320,w:W+5200,h:H+1320};
+  const sheet=p=>p.x<-2450?west:p.x<330||p.z<0?central:east;
+  function relief(geo,width,rect=east){
+    const canvas=document.createElement('canvas'),height=Math.round(width*rect.h/rect.w);
     canvas.width=width;canvas.height=height;
     const g=canvas.getContext('2d'),pixels=g.createImageData(width,height);
     const {earth,coast}=geo.raw;
     const ocean=[30,63,76],water=[54,103,119],valley=[124,139,83],forest=[72,105,72],hill=[114,121,87],plateau=[146,129,105],ice=[213,218,206],loess=[175,151,103];
-    const step=W/width;
+    const step=rect.w/width;
     for(let j=0,k=0;j<height;j++)for(let i=0;i<width;i++,k+=4){
-      const x=clamp(Math.round(step*i),3,W-3),z=clamp(Math.round(step*j),3,H-3);
-      const ix=z*(W+1)+x,y=earth[ix],sea=coast[ix],s=(W+1)*2;
-      const dx=(earth[ix+2]-earth[ix-2])*.5,dz=(earth[ix+s]-earth[ix-s])*.5;
+      const x=Math.round(rect.x+step*i),z=Math.round(rect.z+step*j);
+      let y,sea,dx,dz;
+      if(x<3||z<3||x>W-3||z>H-3){
+        y=geo.base(x,z);sea=geo.shore(x,z)<0?35:0;
+        dx=(geo.base(x+3,z)-geo.base(x-3,z))/3;
+        dz=(geo.base(x,z+3)-geo.base(x,z-3))/3;
+      }else{
+        const ix=z*(W+1)+x,s=(W+1)*2;
+        y=earth[ix];sea=coast[ix];dx=(earth[ix+2]-earth[ix-2])*.5;dz=(earth[ix+s]-earth[ix-s])*.5;
+      }
       const normal=[-dx*.004,1,-dz*.004],length=Math.hypot(...normal);
       const light=(normal[1]/length*.82+normal[0]/length*-.34+normal[2]/length*.41);
       const shade=sea?.91+Math.min(.19,26/(sea+31)):clamp(.88+light*.24,.42,1.48);
@@ -25,6 +36,13 @@
     }
     g.putImageData(pixels,0,0);g.lineCap=g.lineJoin='round';
     g.scale(1/step,1/step);
+    g.translate(-rect.x,-rect.z);
+    if(rect!==east)for(const r of geo.outer.streams){
+      if(r.rank>5)continue;
+      g.strokeStyle='#80afba';g.lineWidth=step*.72;g.beginPath();
+      for(const p of r.pts)g.lineTo(p.x,p.z);
+      g.stroke();
+    }
     for(const r of geo.rivers){
       if(r.width<.19&&width<900)continue;
       g.strokeStyle=width<900?'#83b2bccc':'#729fac';g.lineWidth=Math.max(r.width*(width<900?12:5),step*.67);
@@ -57,7 +75,7 @@
     const seaLanes=geo.tracks.filter(t=>t.sea);
     const strategic=geo.tracks.filter(line=>{
       const a=geo.towns[line.a],b=geo.towns[line.b];
-      return Math.max(a?.rank||0,b?.rank||0)>=4;
+      return a.x<330||b.x<330||Math.max(a?.rank||0,b?.rank||0)>=4;
     });
     const priority=['长江','黄河','汉水','渭水','淮水','嘉陵江','湘水','赣水','泗水','辽水','岷江','钱塘江','汾水','沅水','金沙江','西江','洛水','郫江'];
     const order=r=>priority.includes(r.name)?priority.indexOf(r.name):70;
@@ -255,14 +273,40 @@
     return draw;
   }
   function install(ctx,container,host,glide){
-    const {geo,view}=ctx,thumbnail=relief(geo,560);
+    const {geo,view}=ctx,thumbnails=new Map();
     const ink=mapInk(ctx,container);
+    const pins=new Map();
+    function ports(w,h,kept,overlap){
+      const show=view.width>.25&&view.width<Math.min(186,w*.116);
+      if(!show&&!pins.size)return;
+      const seen=new Set();
+      if(show)for(const site of ctx.ports.sites){
+        if(Math.hypot(site.x-view.x,site.z-view.z)>view.width*Math.max(2,h/w*3))continue;
+        const p=ctx.project(site.x,HanPorts.level(geo,site),site.z),half=21+site.name.length*7;
+        const x=p.x,y=p.y-19;
+        if(p.distance<ctx.cam.near||x<half+4||x>w-half-4||y<16||y>h-26||overlap(x,y,half,17))continue;
+        kept.push([x-half,y-15,x+half,y+21]);seen.add(site.id);
+        let pin=pins.get(site.id);
+        if(!pin){
+          pin=document.createElement('button');pin.className='port-pin';
+          pin.dataset.act='port:'+site.id;
+          pin.title=site.water+' · 观赏'+site.name;
+          pin.innerHTML='<svg class="ico" aria-hidden="true"><use href="#ship"/></svg>'+site.name;
+          pins.set(site.id,pin);container.append(pin);
+        }
+        pin.style.left=x.toFixed(1)+'px';pin.style.top=y.toFixed(1)+'px';
+      }
+      for(const [id,pin] of pins)if(!seen.has(id)){pin.remove();pins.delete(id)}
+    }
     let mini,nodes=[],blocked=[],selection=ctx.game.selected;
     function navigator(){
-      if(!mini||!mini.isConnected)return;
-      const g=mini.getContext('2d'),{w,h}=ctx.size(),sx=mini.width/W,sz=mini.height/H;
-      g.drawImage(thumbnail,0,0,mini.width,mini.height);
+      if(!mini||!mini.isConnected||!mini.offsetWidth)return;
+      const rect=sheet(view);
+      if(!thumbnails.has(rect))thumbnails.set(rect,relief(geo,560,rect));
+      const g=mini.getContext('2d'),{w,h}=ctx.size(),sx=mini.width/rect.w,sz=mini.height/rect.h;
+      g.drawImage(thumbnails.get(rect),0,0,mini.width,mini.height);
       g.fillStyle='#15150826';g.fillRect(0,0,mini.width,mini.height);
+      g.save();g.translate(-rect.x*sx,-rect.z*sz);
       if(view.width>=145){
         g.beginPath();
         for(const [x,y] of [[0,0],[w,0],[w,h],[0,h]]){
@@ -285,10 +329,11 @@
         g.strokeStyle='#fff2c2';g.lineWidth=3;
         g.beginPath();g.moveTo(x-20,y);g.lineTo(x+20,y);g.moveTo(x,y-20);g.lineTo(x,y+20);g.stroke();
       }
+      g.restore();
     }
     function panels(){
       const base=host.getBoundingClientRect();
-      blocked=[...host.querySelectorAll('#layers,#orient,.minimap,#zoom,#bottom,#realm-bar,#ranges,#scale-readout')].map(el=>{
+      blocked=[...host.querySelectorAll('#layers,#wx-watch,#orient,.minimap,#zoom,#bottom,#realm-bar,#ranges,#scale-readout')].map(el=>{
         const p=el.getBoundingClientRect();
         return [p.left-base.left,p.top-base.top,p.right-base.left,p.bottom-base.top];
       }).filter(b=>b[2]>b[0]);
@@ -301,7 +346,8 @@
       if(!mini)return;
       mini.onpointerdown=e=>{
         e.stopPropagation();e.preventDefault();
-        const box=mini.getBoundingClientRect(),x=(e.clientX-box.left)*W/box.width,z=(e.clientY-box.top)*H/box.height;
+        const box=mini.getBoundingClientRect(),rect=sheet(view);
+        const x=rect.x+(e.clientX-box.left)*rect.w/box.width,z=rect.z+(e.clientY-box.top)*rect.h/box.height;
         const target=geo.nearest(x,z);
         const pick=Math.hypot(target.x-x,target.z-z)<45;
         if(pick)root.liveSelect(target.id);
@@ -338,7 +384,8 @@
       visible.sort((a,b)=>b.priority-a.priority||a.t.id-b.t.id);
       for(const {t,p,el,priority} of visible){
         const compact=wide&&t.id!==selection;
-        const half=compact?(t.name.length*7+(small?6:10)):small?57:72,hh=compact?(small?11:13):18;
+        const badge=ctx.weather.mapVisible&&view.width>=17?(small?8:10):0;
+        const half=(compact?(t.name.length*7+(small?6:10)):small?57:72)+badge,hh=compact?(small?11:13):18;
         const x=clamp(p.x,half+6,w-half-6);
         let offset=compact?16:25;
         if(view.width<34){
@@ -356,7 +403,7 @@
         // Keep capitals, commanderies and the selected/nearby seats in the
         // label layer; the remaining settlements stay as coloured diamond
         // markers and return when the camera moves into the regional scale.
-        const minor=view.width>1430&&priority<4&&!['敦煌','玉门','乐浪','交趾','日南'].includes(t.name);
+        const minor=view.width>1430&&t.x>330&&priority<4&&!['敦煌','玉门','乐浪','交趾','日南'].includes(t.name);
         const hide=minor||lower&&!okay(y)||Math.abs(p.x-x)>half-.5||(!wide&&view.width<1.16);
         if(!hide)kept.push([x-half,y-hh,x+half,y+hh]);
         if(hide&&view.width<17){el.hidden=true;continue}
@@ -368,6 +415,7 @@
         el.classList.toggle('principal',priority>=4);
         el.tabIndex=dot?-1:0;
       }
+      ports(w,h,kept,overlap);
       ink(selection,kept,overlap);
       navigator();measure(ctx,host);
     }
@@ -376,16 +424,16 @@
   function fallback(container,geo,game){
     const canvas=container.querySelector('.terrain');
     if(!canvas.width||canvas.width<1000){
-      const background=relief(geo,1776);
+      const background=relief(geo,2700,atlas);
       canvas.width=background.width;canvas.height=background.height;
       canvas.getContext('2d').drawImage(background,0,0);
     }
     return geo.tracks.map(t=>{
-      const d=t.pts.map(p=>[(p.x*1000/W).toFixed(2),(p.z*650/H).toFixed(2)].join(',')).join(' ');
+      const d=t.pts.map(p=>[((p.x-atlas.x)*1000/atlas.w).toFixed(2),((p.z-atlas.z)*650/atlas.h).toFixed(2)].join(',')).join(' ');
       return '<polyline class="route '+([t.a,t.b].includes(game.selected)?'adj':'')+'" points="'+d+'"'+
         (t.sea?' stroke-dasharray="2 2"':'')+'/>';
     }).join('');
   }
-  root.HanAtlas={install,fallback,relief};
+  root.HanAtlas={install,fallback,relief,sheet,atlas};
 })(window);
 

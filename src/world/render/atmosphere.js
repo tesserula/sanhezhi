@@ -79,13 +79,14 @@
     const {scene,uniforms}=ctx;
     const mesh=new T.Mesh(new T.PlaneGeometry(2,2,2160,1),new T.ShaderMaterial({
       side:T.DoubleSide,transparent:true,depthWrite:false,
-      uniforms:{heights:uniforms.heights,air:{value:scene.fog.color},key:uniforms.sunlight,
+      uniforms:{heights:uniforms.heights,outerHeights:uniforms.outerHeights,outerGrid:uniforms.outerGrid,
+        air:{value:scene.fog.color},key:uniforms.sunlight,localAir:uniforms.localAir,
         night:uniforms.night,ground:uniforms.center,grain:uniforms.grain},
-      vertexShader:`uniform sampler2D heights,grain; uniform vec4 ground;
+      vertexShader:`uniform sampler2D heights,outerHeights,grain; uniform vec4 ground;
         varying float opacity,range,top,luma,sight;
-        ${HanLandscape.interpolateGrid}
+        ${HanLandscape.atlasHeight}
         float h(vec2 q){
-          return interpolateGrid(heights,q)*.001;
+          return baseHeight(q)*.001;
         }
         void main(){
           float a=position.x*3.141593;
@@ -111,11 +112,12 @@
           vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*vec3(d.x,y,d.y),1.);
           gl_Position=p.xyww;
         }`,
-      fragmentShader:`uniform vec3 air;uniform float night;
+      fragmentShader:`uniform vec3 air;uniform float night;uniform vec4 localAir;
         varying float opacity,range,top,luma,sight;
         void main(){
           vec3 distant=mix(air*vec3(.44,.53,.65),air,.36*smoothstep(0.,51.,range));
-          gl_FragColor=vec4(distant*(1.+.026*luma),opacity*.83*smoothstep(-.041,.111,sight));
+          float veil=min(1.,localAir.y*.82+abs(localAir.z)+.23*localAir.x);
+          gl_FragColor=vec4(distant*(1.+.026*luma),opacity*.83*smoothstep(-.041,.111,sight)*(1.-veil));
           #include <colorspace_fragment>
         }`
     }));
@@ -128,7 +130,7 @@
     const {scene,tex,view,uniforms}=ctx;
     const u={
       clouds:{value:tex.cumulus},west:{value:tex.horizon},air:{value:scene.fog.color},clock:uniforms.clock,
-      sun:uniforms.sunlight,afterglow:{value:0},night:uniforms.night
+      sun:uniforms.sunlight,afterglow:{value:0},night:uniforms.night,localAir:uniforms.localAir,grain:uniforms.grain
     };
     const sky=new T.Mesh(new T.SphereGeometry(1,32,18),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,depthTest:true,uniforms:u,
@@ -138,7 +140,8 @@
           vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
           gl_Position=p.xyww;
         }`,
-      fragmentShader:`uniform sampler2D clouds,west;
+      fragmentShader:`uniform sampler2D clouds,west,grain;
+        uniform vec4 localAir;
         varying vec3 direction;
         uniform vec3 air,sun;
         uniform float clock,afterglow,night;
@@ -169,6 +172,22 @@
           if(night>.1){
             vec2 sp=vec2(atan(d.x,d.z),asin(y))*496.;
             sky+=night*smoothstep(.9987,1.,hash(floor(sp)))*(.05+.65*hash(floor(sp)+11.))*(1.-cloud)*altitude*(1.-smoothstep(.05,.48,length(fract(sp)-.5)));
+          }
+          // The lower ceiling follows the view ray, including in the
+          // mirrored water camera. Keep the same colour at the horizon.
+          float storm=localAir.y,ds=max(localAir.z,0.),fog=max(-localAir.z,0.);
+          float cover=smoothstep(.12,1.,localAir.x);
+          if(cover+ds+fog>.002){
+            vec2 uv=d.xz/(.16+y)*.042-clock*vec2(.00098,-.00025);
+            vec4 low=texture2D(grain,uv),fine=texture2D(grain,uv*3.+low.xy*.013);
+            float grainy=.58*low.r+.28*fine.g+.14*low.a;
+            float billow=.52*weather.g+.48*grainy;
+            vec3 layer=mix(vec3(.269,.331,.403),vec3(.105,.147,.186),storm);
+            layer+=billow*vec3(.313,.346,.372)+localAir.w*.19;
+            layer*=mix(vec3(1.),vec3(.057,.098,.18),night);
+            layer=mix(layer,air,max(ds,fog)*.89);
+            float opacity=clamp(cover*(.65+.45*billow)+storm*.55+fog+ds,.0,.984);
+            sky=mix(sky,mix(air,layer,smoothstep(.0,.36,d.y)),opacity);
           }
           gl_FragColor=vec4(sky,1.);
           #include <colorspace_fragment>

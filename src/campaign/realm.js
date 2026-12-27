@@ -51,7 +51,8 @@ function liveRealm(helpers){
 
   function roster(faction=s.player){
     const st=getState();
-    let owner=faction,by='all';
+    let owner=faction,by='all',area='';
+    const areas={'西域与中亚':['西域','中亚'],'印度及周边':['犍陀罗','天竺'],'中东':['安息','大秦'],'半岛与列岛':['海东','三韩','倭地']};
     modal('天下城邑','<div class="r-find"><div id="realm-filter"></div>'+
       '<label>'+icon('focus')+'<input id="realm-search" type="search" placeholder="城名、地区或太守" aria-label="搜索城邑" maxlength="40"></label></div>'+
       '<div class="r-sort"><div id="realm-by"></div><small id="realm-count"></small></div>'+
@@ -62,11 +63,12 @@ function liveRealm(helpers){
     const many=F.length>4;
     if(many){
       $('#realm-filter').innerHTML='<select aria-label="按势力筛选城池">'+[s.player,...F.map((_,i)=>i).filter(i=>i!==s.player),-1].map(i=>
-        '<option value="'+i+'">'+(i<0?'全图 '+s.cities.length:(i===s.player?'我军 · ':'')+F[i].lord+' '+counts[i]+' 城')+'</option>').join('')+'</select>';
+        '<option value="'+i+'">'+(i<0?'全图 '+s.cities.length:(i===s.player?'我军 · ':'')+F[i].lord+' '+counts[i]+' 城')+'</option>').join('')+
+        '<optgroup label="按地区">'+Object.keys(areas).map(n=>'<option>'+n+'</option>').join('')+'</optgroup></select>';
       $('#realm-filter select').onchange=e=>roster.filter(e.target.value,false);
     }
     function draw(){
-      if(many)$('#realm-filter select').value=owner;
+      if(many)$('#realm-filter select').value=area||owner;
       else fill($('#realm-filter'),[s.player,...F.map((_,i)=>i).filter(i=>i!==s.player),-1].map(i=>
         tab('side:'+i,i<0?'全图 '+s.cities.length:emblem(i)+(i===s.player?'己方 ':'')+counts[i],owner===i)).join(''));
       const filters=[['all','全部'],['front','前线']];
@@ -75,7 +77,7 @@ function liveRealm(helpers){
       const terms=search.value.trim().toLowerCase().split(/\s+/);
       const matches=s.cities.filter(c=>{
         const p=st.provinces[c.id],place=G.atlas.places[c.id];
-        if(owner>=0&&c.f!==owner)return false;
+        if(owner>=0&&c.f!==owner||area&&!areas[area].includes(c.region))return false;
         if(by==='front'&&!front(c)||by==='works'&&(c.f!==s.player||!p.works)||by==='need'&&(c.f!==s.player||p.net>=0&&p.food>0))return false;
         const keywords=[c.name,c.region,F[c.f].name,F[c.f].lord,G.general(c).name,place.alias,place.modern].join(' ').toLowerCase();
         return terms.every(k=>keywords.includes(k));
@@ -102,7 +104,7 @@ function liveRealm(helpers){
     search.onkeydown=e=>{
       if(e.key==='Enter'&&!e.isComposing)list.querySelector('button')?.click();
     };
-    roster.filter=(value,sort)=>{if(sort)by=value;else{owner=+value;by='all'}draw()};
+    roster.filter=(value,sort)=>{if(sort)by=value;else{area=areas[value]?value:'';owner=area?-1:+value;by='all'}draw()};
     draw();
     if(matchMedia('(pointer:fine)').matches)search.focus({preventScroll:true});
   }
@@ -218,21 +220,22 @@ function liveRealm(helpers){
         (b.f===m.f?'增援':book.tactics[m.tid].name)+'</small></span><strong>'+G.remaining(s,m)+'后</strong>','l-officer');
     }).join('')||'<p>暂无在途军队。选中己方城池，在军务中向相邻城池派兵。</p>')+'</div>');
   }
-  let relief;
+  const previews=new Map();
   function preview(era,f){
     const canvas=$('#r-preview'),ctx=canvas.getContext('2d');
-    relief??=HanAtlas.relief(terrain?.ctx.geo||fallbackGeo,canvas.width);
-    ctx.drawImage(relief,0,0);ctx.fillStyle='#08191785';ctx.fillRect(0,0,canvas.width,canvas.height);
-    const scale=canvas.width/G.atlas.width;
+    const capital=G.atlas.places[era.factions[f].home],rect=HanAtlas.sheet(capital);
+    if(!previews.has(rect))previews.set(rect,HanAtlas.relief(terrain?.ctx.geo||fallbackGeo,canvas.width,rect));
+    ctx.drawImage(previews.get(rect),0,0);ctx.fillStyle='#08191785';ctx.fillRect(0,0,canvas.width,canvas.height);
+    const scale=canvas.width/rect.w;
+    ctx.save();ctx.translate(-rect.x*scale,-rect.z*scale);
     for(const [i,place] of G.atlas.places.entries()){
       const ours=era.owners[i]===f;
       ctx.fillStyle=ours?'#ffe396':'#e8dfbb70';
       const r=ours?4:1.8;ctx.beginPath();ctx.arc(place.x*scale,place.z*scale,r,0,Math.PI*2);ctx.fill();
     }
-    const capital=G.atlas.places[era.factions[f].home];
     ctx.beginPath();ctx.arc(capital.x*scale,capital.z*scale,11,0,Math.PI*2);
     ctx.strokeStyle='#33170e';ctx.lineWidth=6;ctx.stroke();
-    ctx.strokeStyle='#ffde81';ctx.lineWidth=3;ctx.stroke();
+    ctx.strokeStyle='#ffde81';ctx.lineWidth=3;ctx.stroke();ctx.restore();
   }
   function newGame(){
     const st=getState();
@@ -250,7 +253,13 @@ function liveRealm(helpers){
       const local={
         海东:'海东推演 · 以不耐侯起兵，北联沃沮，循山海间的谷道接近乐浪、伯济与斯卢。',
         三韩:'三韩推演 · 辰王坐镇目支，北据汉江土垒，南守狗邪铁市。由狗邪可渡海至对马。',
-        倭地:'倭地推演 · 伊都王据北九州。沿末卢、一支、对马向北渡海，或留守列岛，发展稻作与铸造。'
+        倭地:'倭地推演 · 伊都王据北九州。沿末卢、一支、对马向北渡海，或留守列岛，发展稻作与铸造。',
+        西域:'龟兹王驻守北道。东出楼兰，可沿阳关进入河西。沿疏勒南下于阗，可将绿洲南北两道相连。',
+        中亚:'粟特商团聚于撒马尔罕。东接疏勒，西通木鹿，南下巴克特拉便能进入通往富楼沙的山道。',
+        犍陀罗:'贵霜王驻富楼沙，北守迦毕试山口，东经呾叉始罗深入印度河平原。三城一线，首尾需互相支援。',
+        天竺:'以秣菟罗为中心，沿恒河诸城向东运粮。南线经毗提舍、乌阇衍那通向德干，北面需防贵霜骑兵。',
+        安息:'安息王坐镇泰西封，向东联络米底山城与苏萨，西北据哈特拉，扼守通往叙利亚的商道。',
+        大秦:'从安条克出发，北经埃德萨或东出帕尔米拉，均可向哈特拉进军。南线依靠大马士革接济佩特拉。'
       }[c.region];
       fill(dlg.querySelector('.r-story'),'<b>'+era.id+' 年 '+cn(era.month)+'月</b>'+(local||era.story));
       const aides=G.officers.filter(o=>era.loyalty[o.id]===f&&o.id!==v.hero)
