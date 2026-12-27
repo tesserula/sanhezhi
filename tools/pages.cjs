@@ -12,14 +12,17 @@ const dist = path.join(root, 'dist');
 
 function build(out = dist) {
   const game = entry();
+  const pages = ['index.html', 'en.html', 'history.html', 'history-en.html'];
   const files = new Set([
-    'index.html', 'history.html', 'sitemap.xml', 'llms.txt', 'assets/site/cover.jpg',
+    ...pages, 'sitemap.xml', 'llms.txt', 'assets/site/cover.jpg',
     ...notices, field, atlas, ...Object.values(images), ...Object.values(audio), ...meshes.map(name => 'assets/' + name + '.bin'),
     'data/terrain.bin', 'data/detail.bin', 'data/eurasia.bin', 'docs/城邑图录.html', 'docs/江河湖海对照.html'
   ]);
   // Include the pages' static media, including the portrait <picture> source.
   // The offline game keeps its own asset list and never embeds the website.
-  for (const html of [game, read('index.html'), read('history.html')]) {
+  for (const html of [game, ...pages.map(read)]) {
+    // Full-size screenshots live on the gallery links, not the thumbnail images.
+    for (const [,file] of html.matchAll(/<a\b[^>]*?\bhref="(assets\/site\/[^"]+\.webp)"/g)) files.add(file);
     for (const [,file] of html.matchAll(/<(?:script|link|img|source|video|audio)\b[^>]*?\b(?:src|srcset|href)="([^"]+)"/g)) {
       if (file.startsWith('https://')) continue; // canonical link
       files.add(file);

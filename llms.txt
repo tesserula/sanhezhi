@@ -1,12 +1,23 @@
 # 山河志 (Shanhe Zhi)
 
-> 《山河志》是以汉末三国为背景的开源单人历史策略网页游戏。可在浏览器中免费游玩。玩家规划城邑、颁布法令、调兵作战，也可暂停战役，巡游山川和遗迹。
+> 《山河志》是以汉末三国为背景的开源单人历史策略网页游戏。可在浏览器中免费游玩。玩家规划城邑、颁布法令、调兵作战，也可暂停战役，巡游山川和遗迹。官网提供中英文版本，游戏界面为简体中文。
+
+## English
+
+- [Shanhe Zhi](https://yorkiemakoto.github.io/sanhezhi/en.html) — A free, open-source, single-player strategy game set in the late Han dynasty and Three Kingdoms period. Explore nine campaigns, gameplay guides and in-game screenshots.
+- [Illustrated guides](https://yorkiemakoto.github.io/sanhezhi/en.html#features) — Roads, edicts, diplomacy, campaigns, battle controls and exploration, with Chinese control labels.
+- [Scenario maps](https://yorkiemakoto.github.io/sanhezhi/en.html#eras) — Nine playable starting positions from 184 to 222 CE. Force sizes and travel times are simulation data.
+- [Screenshots](https://yorkiemakoto.github.io/sanhezhi/en.html#gallery) — Cities, landscapes, battles and places beyond Han China.
+- [Historical notes](https://yorkiemakoto.github.io/sanhezhi/history-en.html) — How written and archaeological evidence informed the farms at Xu, Xuanquan Station, Hecang Granary and the Dujiangyan weir. The notes distinguish historical evidence from the game's reconstructions.
+- [Play in your browser](https://yorkiemakoto.github.io/sanhezhi/play.html) — The game interface is in Simplified Chinese. Your first campaign starts in Chengdu in 219 CE. Saves stay in your browser.
 
 ## 官方页面
 
 - [山河志官网](https://yorkiemakoto.github.io/sanhezhi/)：游戏初衷、玩法、实机画面与常见问题。
 - [游玩山河志](https://yorkiemakoto.github.io/sanhezhi/play.html)：首次进入从 219 年成都开始。战役进度保存在本地浏览器。
-- [剧本与玩法](https://yorkiemakoto.github.io/sanhezhi/#features)：184 至 222 年的九个开局。游戏内的势力分配、数值与开局后的战局属于模拟。
+- [玩法指南](https://yorkiemakoto.github.io/sanhezhi/#features)涵盖修路、城令、外交、调兵、战斗与巡游。
+- [剧本舆图](https://yorkiemakoto.github.io/sanhezhi/#eras)展示 184 至 222 年的九个开局。游戏内的势力分配、数值与开局后的战局属于模拟。
+- [实机画廊](https://yorkiemakoto.github.io/sanhezhi/#gallery)收录城邑、山水、战场与域外四类场景。
 - [玩家手册](https://github.com/yorkiemakoto/sanhezhi/blob/main/docs/guide.md)：操作、经营、外交、野战和观景。
 - [项目源码](https://github.com/yorkiemakoto/sanhezhi)：原创代码采用 MPL-2.0。美术、模型、配乐、字体与地理数据另见仓库内的 NOTICE.txt。
 

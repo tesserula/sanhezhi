@@ -4,28 +4,21 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<script>
-// Before the website, the game shared this address. Keep old campaign and
-// sightseeing bookmarks working, including hash changes on an open homepage.
-function openGameBookmark(){
-  let hash;
-  try { hash=decodeURIComponent(location.hash) } catch { return }
-  if(/^#(?:[\u3400-\u9fff]|classic$|play$)/i.test(hash))
-    location.replace('play.html'+location.search+location.hash);
-}
-openGameBookmark();
-addEventListener('hashchange',openGameBookmark);
-</script>
+<script src="src/language.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>山河志官网｜三国历史策略游戏 · 在线游玩</title>
-<meta name="description" content="《山河志》是一款开源的三国历史策略网页游戏。从黄巾起义到三足鼎立，在九个剧本中经营城邑、调兵征战，走访 272 处城邑与关隘。浏览实机画面与复原史料，免费在线游玩。">
+<meta name="description" content="《山河志》是一款开源的三国历史策略网页游戏。从黄巾起义到三足鼎立，在九个剧本中经营城邑、调兵征战，走访 272 处城邑与关隘。查看玩法指南、实机画廊与复原史料，免费在线游玩。">
 <meta name="theme-color" content="#f4e8d4">
 <meta name="robots" content="index,follow,max-image-preview:large,max-video-preview:-1">
 <link rel="canonical" href="https://yorkiemakoto.github.io/sanhezhi/">
+<link rel="alternate" hreflang="zh-CN" href="https://yorkiemakoto.github.io/sanhezhi/">
+<link rel="alternate" hreflang="en" href="https://yorkiemakoto.github.io/sanhezhi/en.html">
+<link rel="alternate" hreflang="x-default" href="https://yorkiemakoto.github.io/sanhezhi/">
 <link rel="sitemap" type="application/xml" href="sitemap.xml">
 <link rel="icon" href="assets/seal.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
 <meta property="og:site_name" content="山河志">
 <meta property="og:title" content="山河志 · 三国历史策略游戏">
 <meta property="og:description" content="循着田垄、驿路与城墙，走进汉末三国。九个剧本，一幅可游玩的三国山河。">
@@ -46,7 +39,17 @@ addEventListener('hashchange',openGameBookmark);
       "name": "山河志",
       "alternateName": "Shanhe Zhi",
       "url": "https://yorkiemakoto.github.io/sanhezhi/",
+      "inLanguage": ["zh-CN", "en"],
+      "mainEntity": {"@id": "https://yorkiemakoto.github.io/sanhezhi/#game"}
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://yorkiemakoto.github.io/sanhezhi/#page",
+      "name": "山河志官网｜三国历史策略游戏 · 在线游玩",
+      "description": "《山河志》是一款开源的三国历史策略网页游戏。从黄巾起义到三足鼎立，在九个剧本中经营城邑、调兵征战，走访 272 处城邑与关隘。查看玩法指南、实机画廊与复原史料，免费在线游玩。",
+      "url": "https://yorkiemakoto.github.io/sanhezhi/",
       "inLanguage": "zh-CN",
+      "isPartOf": {"@id": "https://yorkiemakoto.github.io/sanhezhi/#site"},
       "mainEntity": {"@id": "https://yorkiemakoto.github.io/sanhezhi/#game"}
     },
     {
@@ -63,7 +66,7 @@ addEventListener('hashchange',openGameBookmark);
       "playMode": "https://schema.org/SinglePlayer",
       "isAccessibleForFree": true,
       "image": "https://yorkiemakoto.github.io/sanhezhi/assets/site/cover.jpg",
-      "screenshot": ["https://yorkiemakoto.github.io/sanhezhi/assets/site/market.webp","https://yorkiemakoto.github.io/sanhezhi/assets/site/battle.webp"],
+      "screenshot": ["https://yorkiemakoto.github.io/sanhezhi/assets/site/maps/219.webp","https://yorkiemakoto.github.io/sanhezhi/assets/site/guide/city-1.webp","https://yorkiemakoto.github.io/sanhezhi/assets/site/guide/march-2.webp","https://yorkiemakoto.github.io/sanhezhi/assets/site/views/sunset.webp","https://yorkiemakoto.github.io/sanhezhi/assets/site/market.webp","https://yorkiemakoto.github.io/sanhezhi/assets/site/battle.webp"],
       "subjectOf": {"@type":"Article","url":"https://yorkiemakoto.github.io/sanhezhi/history.html","headline":"山河志史料考据"},
       "potentialAction": {"@type":"PlayAction","target":"https://yorkiemakoto.github.io/sanhezhi/play.html"}
     }
@@ -85,11 +88,13 @@ addEventListener('hashchange',openGameBookmark);
     <nav id="navigation" aria-label="官网导航">
       <a href="#home" aria-current="location">首页</a>
       <a href="#about">游戏介绍</a>
-      <a href="#features">玩法特色</a>
+      <a href="#features">玩法指南</a>
+      <a href="#gallery">实机画廊</a>
       <a href="#sources">史料考据</a>
       <a href="#faq">常见问题</a>
     </nav>
     <div class="tools">
+      <a class="language" href="en.html" lang="en" hreflang="en" aria-label="Switch to English">EN</a>
       <button class="sound" type="button" aria-label="播放主题曲《山河入望》" title="播放主题曲《山河入望》" aria-pressed="false" hidden>
         <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 22V9l13-3v13M12 13l13-3"/><ellipse cx="8.5" cy="23" rx="4" ry="2.8" transform="rotate(-20 8.5 23)"/><ellipse cx="21.5" cy="20" rx="4" ry="2.8" transform="rotate(-20 21.5 20)"/></svg>
       </button>
@@ -105,7 +110,7 @@ addEventListener('hashchange',openGameBookmark);
 <main>
   <section class="hero" id="home" aria-labelledby="title">
     <picture class="panorama">
-      <source media="(max-aspect-ratio: 4/5)" srcset="assets/site/rider.webp">
+      <source media="(max-aspect-ratio:4/5), (max-width:520px), (max-width:675px) and (max-aspect-ratio:1/1)" srcset="assets/site/rider.webp">
       <img fetchpriority="high" src="assets/site/mountains.webp" width="1774" height="887" alt="山河志主题画，汉末骑将驻马山巅，隔江远眺城郭">
     </picture>
     <div class="hero-copy">
@@ -130,10 +135,10 @@ addEventListener('hashchange',openGameBookmark);
       </div>
       <div class="gallery" role="region" aria-label="实机画廊">
         <div class="plate">
-          <figure><img src="assets/site/market.webp" alt="暮色中，成都街市两旁的摊棚与往来行人" width="1360" height="765" loading="lazy"><figcaption>蜀郡 · 成都西市</figcaption></figure>
-          <figure hidden><img src="assets/site/wu.webp" alt="吴郡水巷中，木桥与民居沿河排列" width="1360" height="765" loading="lazy"><figcaption>吴郡 · 水巷舟桥</figcaption></figure>
-          <figure hidden><img src="assets/site/pass.webp" alt="山间隘口的关门与木栈道" width="1360" height="765" loading="lazy"><figcaption>蜀道 · 剑门</figcaption></figure>
-          <figure hidden><img src="assets/site/gorge.webp" alt="长江从巫峡两岸高山间穿过" width="1360" height="765" loading="lazy"><figcaption>长江 · 巫峡</figcaption></figure>
+          <figure><a class="zoom" href="assets/site/market.webp"><img src="assets/site/market.webp" alt="暮色中，成都街市两旁的摊棚与往来行人" width="1360" height="765" loading="lazy"></a><figcaption>蜀郡 · 成都西市</figcaption></figure>
+          <figure><a class="zoom" href="assets/site/wu.webp"><img src="assets/site/wu.webp" alt="吴郡水巷中，木桥与民居沿河排列" width="1360" height="765" loading="lazy"></a><figcaption>吴郡 · 水巷舟桥</figcaption></figure>
+          <figure><a class="zoom" href="assets/site/pass.webp"><img src="assets/site/pass.webp" alt="山间隘口的关门与木栈道" width="1360" height="765" loading="lazy"></a><figcaption>蜀道 · 剑门</figcaption></figure>
+          <figure><a class="zoom" href="assets/site/gorge.webp"><img src="assets/site/gorge.webp" alt="长江从巫峡两岸高山间穿过" width="1360" height="765" loading="lazy"></a><figcaption>长江 · 巫峡</figcaption></figure>
         </div>
         <div class="gallery-row"><span>游戏实景</span><div class="pager" hidden>
           <button type="button" aria-label="上一张实景">←</button><output>01 / 04</output><button type="button" aria-label="下一张实景">→</button>
@@ -150,44 +155,240 @@ addEventListener('hashchange',openGameBookmark);
 
   <section id="features" class="chapter night">
     <div class="wrap">
-      <h2 class="section-title">玩法特色</h2>
+      <h2 class="section-title">玩法指南</h2>
+      <p class="lede">从 219 年三月的成都起步。先修一段路，再颁一道城令，看看十天后城里发生了什么。</p>
       <div class="modes">
         <div class="mode-list" aria-label="选择玩法" hidden></div>
-        <article id="manage" data-label="经营城邑">
-          <img src="assets/site/suburbs.webp" width="1360" height="765" loading="lazy" alt="成都北郊的农田、道路和城墙">
-          <div><h3>先接通城外的粮道</h3><p>初到成都，北郊的粮食还运不进城。按 <kbd>B</kbd> 规划一段街道，把横街接到东侧门。等太守调派工队、道路通车，再翻开粮账看变化。</p><p>按 <kbd>V</kbd> 颁布城令，划出商贸用地。种桑、织锦到开市，由城中百姓各司其职。</p>
-          <a class="more" href="play.html">游玩天下战役</a></div>
+        <article id="manage" data-label="道路营造">
+          <div class="lesson">
+            <figure><a class="zoom" href="assets/site/guide/city-1.webp"><img src="assets/site/guide/city-1.webp" width="1600" height="900" loading="lazy" alt="在成都北郊规划 144 米直道，从横街直达东侧门，预计工费 24 金。"></a><figcaption>街道规划</figcaption></figure>
+            <figure><a class="zoom" href="assets/site/guide/city-2.webp"><img src="assets/site/guide/city-2.webp" width="1600" height="900" loading="lazy" alt="小雨中，行人沿着成都北郊新建的街道经过里坊。"></a><figcaption>北郊街景</figcaption></figure>
+            <div class="steps" hidden></div>
+          </div>
+          <div>
+            <h3>成都北门外的 144 米</h3>
+            <p>按 <kbd>B</kbd> 打开营造栏，沿着成都北郊的田庄找断路。选「道路」里的街道，用直线把横街接到东侧门。图上先出现规划线，次日太守才会调派工队。</p>
+            <p>这段路开工要花 24 金。等它通车，再点顶栏的「民粮」。原来运不进城的 300 份粮有了去路，每旬预计结余从 80 份增至 380 份。</p>
+            <p class="tip">车马优先走耗时短的线路。往山地扩建时，试着沿等高线修弯道，再顺路划出里坊。</p>
+            <a class="more" href="play.html">经营成都</a>
+          </div>
         </article>
-        <article id="strategy" data-label="运筹天下">
-          <img src="assets/site/map.webp" width="1360" height="658" loading="lazy" alt="汉中盆地与秦岭一带的战役舆图">
-          <div><h3>从秦岭看汉中的得失</h3><p>按 <kbd>M</kbd> 展开天下舆图，沿古道看山口与相邻城池。诸侯会经营领地、集结兵马，也会趁边城空虚出兵。</p><p>察看诸侯动向，再决定从后方调粮增援，还是分兵抢占关隘。</p>
-          <a class="more" href="play.html#天下">游玩天下舆图</a></div>
+        <article id="policy" data-label="施政兴业">
+          <div class="lesson">
+            <figure><a class="zoom" href="assets/site/guide/policy-1.webp"><img src="assets/site/guide/policy-1.webp" width="1600" height="900" loading="lazy" alt="成都城令面板，选择通商织造，按规划用地施工。"></a><figcaption>颁布城令</figcaption></figure>
+            <figure><a class="zoom" href="assets/site/guide/policy-2.webp"><img src="assets/site/guide/policy-2.webp" width="1600" height="900" loading="lazy" alt="首份施政旬报。桑园已落成，锦坊刚开工。"></a><figcaption>施政旬报</figcaption></figure>
+            <div class="steps" hidden></div>
+          </div>
+          <div>
+            <h3>一匹蜀锦，几时能卖？</h3>
+            <p>按 <kbd>V</kbd> 选「通商织造」，在营造规划里划出两处商贸用地。把用地设为「依图营造」，工费选「常度」，再点「颁令并推至旬报」。</p>
+            <p>每旬十日。先查桑园是否落成、锦坊是否动工，再过一旬，翻开「人户与织造」数一数卖出的锦。缺钱、缺人或路不通，工程都会暂缓。</p>
+            <p class="tip">想把选址也交给太守，可以改用「官吏择地」。离开这座城，城令依然生效。</p>
+            <a class="more" href="play.html">试发城令</a>
+          </div>
+        </article>
+        <article id="strategy" data-label="诸侯外交">
+          <div class="lesson">
+            <figure><a class="zoom" href="assets/site/guide/diplomacy-1.webp"><img src="assets/site/guide/diplomacy-1.webp" width="1600" height="900" loading="lazy" alt="诸侯动向显示士燮正在交趾集结兵力。"></a><figcaption>诸侯动向</figcaption></figure>
+            <figure><a class="zoom" href="assets/site/guide/diplomacy-2.webp"><img src="assets/site/guide/diplomacy-2.webp" width="1600" height="900" loading="lazy" alt="若敌军进犯，兴古的 4,140 名守军要迎战 4,400 人。"></a><figcaption>兴古守城</figcaption></figure>
+            <div class="steps" hidden></div>
+          </div>
+          <div>
+            <h3>不交战，能守住兴古吗？</h3>
+            <p>按 <kbd>M</kbd> 展开天下图，在「外交」中点「察看动向」。诸侯会自行颁令、修建军仓、招募兵员。盯住边境上的「集结」，那里写着对方最早可能出兵的时间。</p>
+            <p>选 219 年刘备。若交趾传来军报，试着从建宁调六千人增援兴古。敌方临行前会重估胜算，援兵及时赶到，可能让对手撤销军令。</p>
+            <p class="tip">也可以花 2,200 金换取九十日停战。议和只约束双方，另一条边境仍需留人。</p>
+            <a class="more" href="play.html#天下">察看天下</a>
+          </div>
+        </article>
+        <article id="march" data-label="调兵出征">
+          <div class="lesson">
+            <figure><a class="zoom" href="assets/site/guide/march-1.webp"><img src="assets/site/guide/march-1.webp" width="1600" height="900" loading="lazy" alt="张飞率一万蜀军离开汉中城门，向天水进发。"></a><figcaption>出汉中城</figcaption></figure>
+            <figure><a class="zoom" href="assets/site/guide/march-2.webp"><img src="assets/site/guide/march-2.webp" width="1600" height="900" loading="lazy" alt="跟随张飞的军旗，从山坡上看队伍沿山路行进。"></a><figcaption>随军行进</figcaption></figure>
+            <div class="steps" hidden></div>
+          </div>
+          <div>
+            <h3>张飞北上，谁守汉中？</h3>
+            <p>219 年三月，张飞在汉中有一万三千二百人。点「军务」向天水出征，选「稳进」派一万人。翻越秦岭要走十三日，需带一万五千份军粮。</p>
+            <p>出发后，汉中只剩三千二百人。先把黄忠从沔阳调来，还是把这支兵留在南边？按行程预览比较抵达日，再决定哪一道军令先发。</p>
+            <p class="tip">点军旗选「随军」可以沿官道跟拍。切回「全程」，时钟会恢复原来的倍速。</p>
+            <a class="more" href="play.html#战役/219">选择汉中之战</a>
+          </div>
         </article>
         <article id="battle" data-label="临阵指挥">
-          <img src="assets/site/battle.webp" width="1360" height="765" loading="lazy" alt="手持长矛的骑兵从阵前疾驰而过">
-          <div><h3>让骑兵绕到敌阵侧翼</h3><p>两军接战，天下时钟暂停。先让步卒守住正面，再把弓兵布在后排，等待骑兵冲锋的时机。</p><p>按 <kbd>Home</kbd> 俯瞰战局，按 <kbd>C</kbd> 跟随前排士兵。想先练兵，可以单独进入天水演武。</p>
-          <a class="more" href="play.html#演武">游玩天水演武</a></div>
+          <div class="lesson">
+            <figure><a class="zoom" href="assets/site/guide/battle-1.webp"><img src="assets/site/guide/battle-1.webp" width="1600" height="900" loading="lazy" alt="从天水战场上空查看各部阵形与主将的号令范围。"></a><figcaption>俯瞰阵线</figcaption></figure>
+            <figure><a class="zoom" href="assets/site/guide/battle-2.webp"><img src="assets/site/guide/battle-2.webp" width="1600" height="900" loading="lazy" alt="两军主将策马交锋，身后士卒挺矛列阵。"></a><figcaption>近看交锋</figcaption></figure>
+            <div class="steps" hidden></div>
+          </div>
+          <div>
+            <h3>主将该不该带头冲锋？</h3>
+            <p>天水演武里，按 <kbd>Home</kbd> 俯瞰战场，点击「开战」。令步卒守住正面，弓兵退居其后。按 <kbd>4</kbd> 选亲骑，从侧翼接近，待敌阵松动再发起冲锋。</p>
+            <p>小地图上的金圈是主将的号令范围。圈内友军受击时士气损失减少 20%。张飞若率队绕后，前排步兵就可能失去照应。</p>
+            <p class="tip">接战时按 <kbd>V</kbd> 发动「破阵」，范围内友军的近战伤害在八秒内提高 25%。演武不影响战役存档。</p>
+            <a class="more" href="play.html#演武">进入天水演武</a>
+          </div>
         </article>
         <article id="explore" data-label="山川巡游">
-          <img src="assets/site/ships.webp" width="1360" height="765" loading="lazy" alt="建业江岸与水面航船">
-          <div><h3>停下战役，随船出港</h3><p>按 <kbd>J</kbd> 从山川巡游去看古道和城外遗迹。按 <kbd>K</kbd> 翻开港津名录，从五十处港口里挑一处停泊。</p><p>在开阔水域选择「随船」，看晨雾散开、江面入夕。按 <kbd>P</kbd> 保存一张没有界面的实景。</p>
-          <a class="more" href="play.html#山川">游玩山川巡游</a></div>
+          <div class="lesson">
+            <figure><a class="zoom" href="assets/site/guide/journey-1.webp"><img src="assets/site/guide/journey-1.webp" width="1600" height="900" loading="lazy" alt="夕照中的建业水寨，吴军楼船停靠在岸边。"></a><figcaption>船只与水寨</figcaption></figure>
+            <figure><a class="zoom" href="assets/site/guide/journey-2.webp"><img src="assets/site/guide/journey-2.webp" width="1600" height="900" loading="lazy" alt="在观景模式预览降雪，沿山路望向剑门关。"></a><figcaption>山川与天气</figcaption></figure>
+            <div class="steps" hidden></div>
+          </div>
+          <div>
+            <h3>从建业水寨，望向江面</h3>
+            <p>按 <kbd>K</kbd> 翻开港津名录，在五十处港口中找到建业水寨。先看全港的泊位，再选水师楼船，近看甲板上的鼓、盾与桅杆。去合浦海港点「随船」，看商船驶离码头。</p>
+            <p>按 <kbd>J</kbd> 还能巡游山川与城外遗迹。到马圈湾选「沿塞寻燧」，在十六处墩址间切换。到湔堋，贴近堰头看竹笼怎样护住石堤。</p>
+            <p class="tip">观景时可切换季节、光照与天气。按 <kbd>P</kbd> 留下无界面截图，退出观景后继续原来的战役。</p>
+            <a class="more" href="play.html#山川">巡游山川</a>
+          </div>
         </article>
       </div>
-      <div class="chronicle">
-        <h3>选择剧本<span>点选年代，在游戏中选择势力</span></h3>
-        <div class="years">
-          <a href="play.html#战役/184"><b>184</b>黄巾起义</a>
-          <a href="play.html#战役/190"><b>190</b>群雄讨董</a>
-          <a href="play.html#战役/194"><b>194</b>群雄割据</a>
-          <a href="play.html#战役/200"><b>200</b>官渡之战</a>
-          <a href="play.html#战役/208"><b>208</b>赤壁之战</a>
-          <a href="play.html#战役/211"><b>211</b>潼关之战</a>
-          <a href="play.html#战役/215"><b>215</b>争夺汉中</a>
-          <a href="play.html#战役/219"><b>219</b>汉中之战</a>
-          <a href="play.html#战役/222"><b>222</b>三足鼎立</a>
-        </div>
+      <div class="chronicle" id="eras">
+        <h3>九个剧本，九道抉择</h3>
+        <p>选一个年代，看开局兵力与行军推演。</p>
+        <div class="years" aria-label="选择开局年代" hidden></div>
+        <article id="era-184" data-year="184" data-name="黄巾起义">
+          <figure>
+            <a class="zoom" href="assets/site/maps/184.webp" data-place="play.html#战役/184"><img src="assets/site/maps/184.webp" width="1600" height="900" loading="lazy" alt="以张角势力开局，查看 184 年巨鹿及周边各城的形势。"></a>
+            <figcaption>184 年 · 张角 · 巨鹿</figcaption>
+          </figure>
+          <div>
+            <h4>黄巾起义</h4><span>184 年三月 · 23 支势力 · 105 位武将</span>
+            <p>巨鹿举旗，张角帐下有九千六百人。往北五日便到中山，关羽带着四千八百人守城。若拨七千六百人北上，巨鹿就只剩两千人。谁来补防？张宝从信都出发得走三日，张梁从高邑赶来只要两日。</p>
+            <a class="more" href="play.html#战役/184">选择势力</a>
+          </div>
+        </article>
+        <article id="era-190" data-year="190" data-name="群雄讨董">
+          <figure>
+            <a class="zoom" href="assets/site/maps/190.webp" data-place="play.html#战役/190"><img src="assets/site/maps/190.webp" width="1600" height="900" loading="lazy" alt="以王匡势力开局，查看 190 年河内及周边各城的形势。"></a>
+            <figcaption>190 年 · 王匡 · 河内</figcaption>
+          </figure>
+          <div>
+            <h4>群雄讨董</h4><span>190 年三月 · 32 支势力 · 142 位武将</span>
+            <p>王匡只据河内、怀县，两地都有路直通洛阳。吕布领一万零六百人守城，比河内多出整整一千人。是从怀县调兵，合军攻洛阳，还是先打只有三千八百人把守的荥阳，看吕布会不会分兵来救？</p>
+            <a class="more" href="play.html#战役/190">选择势力</a>
+          </div>
+        </article>
+        <article id="era-194" data-year="194" data-name="群雄割据">
+          <figure>
+            <a class="zoom" href="assets/site/maps/194.webp" data-place="play.html#战役/194"><img src="assets/site/maps/194.webp" width="1600" height="900" loading="lazy" alt="以严白虎势力开局，查看 194 年吴郡及周边各城的形势。"></a>
+            <figcaption>194 年 · 严白虎 · 吴郡</figcaption>
+          </figure>
+          <div>
+            <h4>群雄割据</h4><span>194 年六月 · 29 支势力 · 160 位武将</span>
+            <p>吕布与曹操在兖州相争，江东的严白虎正盘算何时进兵钱唐。王朗在那里驻兵五千四百。从吴郡过去要七日，从乌程要四日，从富春只要两日。若三军同日动身，最先到的富春兵得独自迎战。</p>
+            <a class="more" href="play.html#战役/194">选择势力</a>
+          </div>
+        </article>
+        <article id="era-200" data-year="200" data-name="官渡之战">
+          <figure>
+            <a class="zoom" href="assets/site/maps/200.webp" data-place="play.html#战役/200"><img src="assets/site/maps/200.webp" width="1600" height="900" loading="lazy" alt="以曹操势力开局，查看 200 年官渡及周边各城的形势。"></a>
+            <figcaption>200 年 · 曹操 · 官渡</figcaption>
+          </figure>
+          <div>
+            <h4>官渡之战</h4><span>200 年三月 · 20 支势力 · 149 位武将</span>
+            <p>官渡的荀攸与黎阳的颜良各领三千八百人。颜良统率出众，荀攸的智略却高出对手四十七点。选曹操，从许昌调六千人增援官渡，五日可到。等援军入城，再让荀攸试一试「奇袭」，看看胜算有何变化。</p>
+            <a class="more" href="play.html#战役/200">选择势力</a>
+          </div>
+        </article>
+        <article id="era-208" data-year="208" data-name="赤壁之战">
+          <figure>
+            <a class="zoom" href="assets/site/maps/208.webp" data-place="play.html#战役/208"><img src="assets/site/maps/208.webp" width="1600" height="900" loading="lazy" alt="以韩玄势力开局，查看 208 年巴丘及周边各城的形势。"></a>
+            <figcaption>208 年 · 韩玄 · 巴丘</figcaption>
+          </figure>
+          <div>
+            <h4>赤壁之战</h4><span>208 年十月 · 22 支势力 · 151 位武将</span>
+            <p>曹仁据江陵，吕蒙守陆口，两城的路都通向韩玄的巴丘。从长沙起兵，手中只有三座城。若调五千人北援巴丘，长沙就剩四千六百人。黄忠能从酃县回援，可他一分兵，拿什么挡住桂阳的赵范？</p>
+            <a class="more" href="play.html#战役/208">选择势力</a>
+          </div>
+        </article>
+        <article id="era-211" data-year="211" data-name="潼关之战">
+          <figure>
+            <a class="zoom" href="assets/site/maps/211.webp" data-place="play.html#战役/211"><img src="assets/site/maps/211.webp" width="1600" height="900" loading="lazy" alt="以马超势力开局，查看 211 年陈仓及周边各城的形势。"></a>
+            <figcaption>211 年 · 马超 · 陈仓</figcaption>
+          </figure>
+          <div>
+            <h4>潼关之战</h4><span>211 年七月 · 18 支势力 · 144 位武将</span>
+            <p>马超帐下的庞德率六千二百人守陈仓。往东两日便是曹军的郿县，城里只有四千六百人。让庞德独自出击，还是从安定另发一路兵马？安定军要走八日，若想两军同日抵达，陈仓的军令就得晚下六天。</p>
+            <a class="more" href="play.html#战役/211">选择势力</a>
+          </div>
+        </article>
+        <article id="era-215" data-year="215" data-name="争夺汉中">
+          <figure>
+            <a class="zoom" href="assets/site/maps/215.webp" data-place="play.html#战役/215"><img src="assets/site/maps/215.webp" width="1600" height="900" loading="lazy" alt="以张鲁势力开局，查看 215 年汉中及周边各城的形势。"></a>
+            <figcaption>215 年 · 张鲁 · 汉中</figcaption>
+          </figure>
+          <div>
+            <h4>争夺汉中</h4><span>215 年三月 · 15 支势力 · 133 位武将</span>
+            <p>张鲁据汉中，北有夏侯渊守天水，南面阆中已归刘备。拿出两千二百金与刘备议和，能换来九十日停战。趁这段日子，抽八千人北攻郿县，或让张卫从沔阳增援汉中，等曹军先动，看看兵锋指向哪里。</p>
+            <a class="more" href="play.html#战役/215">选择势力</a>
+          </div>
+        </article>
+        <article id="era-219" data-year="219" data-name="汉中之战">
+          <figure>
+            <a class="zoom" href="assets/site/maps/219.webp" data-place="play.html#战役/219"><img src="assets/site/maps/219.webp" width="1600" height="900" loading="lazy" alt="以刘备势力开局，查看 219 年汉中及周边各城的形势。"></a>
+            <figcaption>219 年 · 刘备 · 汉中</figcaption>
+          </figure>
+          <div>
+            <h4>汉中之战</h4><span>219 年三月 · 14 支势力 · 132 位武将</span>
+            <p>张飞驻汉中，麾下一万三千二百人。越过秦岭，张郃以七千一百人守天水。选「稳进」发兵一万，十三日的路要带上一万五千份军粮。出发当天汉中只剩三千二百人，可让黄忠从沔阳调兵，两日后就能入城。</p>
+            <a class="more" href="play.html#战役/219">选择势力</a>
+          </div>
+        </article>
+        <article id="era-222" data-year="222" data-name="三足鼎立">
+          <figure>
+            <a class="zoom" href="assets/site/maps/222.webp" data-place="play.html#战役/222"><img src="assets/site/maps/222.webp" width="1600" height="900" loading="lazy" alt="以孙权势力开局，查看 222 年秭归及周边各城的形势。"></a>
+            <figcaption>222 年 · 孙权 · 秭归</figcaption>
+          </figure>
+          <div>
+            <h4>三足鼎立</h4><span>222 年三月 · 15 支势力 · 114 位武将</span>
+            <p>孙权移治武昌，西边的秭归却只有四千守军。往西是永安的黄权，往北是上庸的孟达，援兵只能从夷陵来。让陆逊从夷陵拨四千人驰援，城中就只剩一千六百人。别忘了当阳和枝江，两地援军三日可到夷陵。</p>
+            <a class="more" href="play.html#战役/222">选择势力</a>
+          </div>
+        </article>
       </div>
+    </div>
+  </section>
+
+  <section id="gallery" class="paper chapter">
+    <div class="wrap">
+      <h2 class="section-title">实机画廊</h2>
+      <p class="lede">从长安宫苑到泰西封王庭，沿途收录二十四幅实景。点开大图，可进入游戏探访。</p>
+      <div class="filters" role="group" aria-label="实景分类" hidden>
+        <button type="button" data-filter="all">全部</button>
+        <button type="button" data-filter="city">城邑</button>
+        <button type="button" data-filter="water">山水</button>
+        <button type="button" data-filter="army">战场</button>
+        <button type="button" data-filter="world">域外</button>
+      </div>
+      <div class="shots">
+        <a class="shot" href="assets/site/views/pond.webp" data-region="city" data-place="play.html#长安/沧池与渐台/夕照"><img src="assets/site/thumbs/pond.webp" width="540" height="304" loading="lazy" alt="未央宫的渐台从池中升起，回廊与台榭映在暮色里。"><span>长安 · 沧池夕照</span></a>
+        <a class="shot" href="assets/site/views/sunset.webp" data-region="water" data-place="play.html#港口/合浦海港/随船/夕照"><img src="assets/site/thumbs/sunset.webp" width="540" height="304" loading="lazy" alt="跟随海船越过泊位，回望渐渐远去的港楼。"><span>合浦 · 双桅出海</span></a>
+        <a class="shot" href="assets/site/views/volley.webp" data-region="army" data-place="play.html#演武"><img src="assets/site/thumbs/volley.webp" width="540" height="304" loading="lazy" alt="弓手列阵张弓。让步卒守在前方，为下一轮齐射争取时间。"><span>天水 · 弓手列阵</span></a>
+        <a class="shot" href="assets/site/views/planks.webp" data-region="water" data-place="play.html#褒斜道/晨曦"><img src="assets/site/thumbs/planks.webp" width="540" height="304" loading="lazy" alt="沿河谷贴崖架木，转过山壁才看得见下一段路。"><span>秦岭 · 褒斜栈道</span></a>
+        <a class="shot" href="assets/site/views/stupa.webp" data-region="world" data-place="play.html#毗提舍/桑奇式塔门/晨曦"><img src="assets/site/thumbs/stupa.webp" width="540" height="304" loading="lazy" alt="沿石栏巡看塔院，四方塔门参考桑奇的形制。"><span>毗提舍 · 塔门</span></a>
+        <a class="shot" href="assets/site/views/snow.webp" data-region="city" data-place="play.html#成都/冬/月夜"><img src="assets/site/thumbs/snow.webp" width="540" height="304" loading="lazy" alt="雪落庭中，殿廊里的灯光照见檐下的木柱。"><span>成都 · 冬夜宫灯</span></a>
+        <a class="shot" href="assets/site/views/castle.webp" data-region="city" data-place="play.html#襄阳/南门"><img src="assets/site/thumbs/castle.webp" width="540" height="304" loading="lazy" alt="木桥直通门洞。贴近水面，能看见城墙和门楼的倒影。"><span>襄阳 · 南门</span></a>
+        <a class="shot" href="assets/site/views/commander.webp" data-region="army" data-place="play.html#演武"><img src="assets/site/thumbs/commander.webp" width="540" height="304" loading="lazy" alt="主将身后的旗阵标出部队位置，拉开距离可以查看号令范围。"><span>天水 · 中军主将</span></a>
+        <a class="shot" href="assets/site/views/hall.webp" data-region="world" data-place="play.html#泰西封/安息王庭"><img src="assets/site/thumbs/hall.webp" width="540" height="304" loading="lazy" alt="拱厅朝着开阔的庭院，棕榈与平顶房舍散布四周。"><span>泰西封 · 安息王庭</span></a>
+        <a class="shot" href="assets/site/views/peaks.webp" data-region="water" data-place="play.html#祁连山"><img src="assets/site/thumbs/peaks.webp" width="540" height="304" loading="lazy" alt="穿过云雾，俯瞰河西走廊以南层层叠叠的雪峰。"><span>河西 · 祁连雪岭</span></a>
+        <a class="shot" href="assets/site/views/hallway.webp" data-region="city" data-place="play.html#洛阳/南北宫复道"><img src="assets/site/thumbs/hallway.webp" width="540" height="304" loading="lazy" alt="高架廊道穿过里坊，把南北两座宫城连在一起。"><span>洛阳 · 南北宫复道</span></a>
+        <a class="shot" href="assets/site/views/gaya.webp" data-region="world" data-place="play.html#狗邪/冶铁场/夕照"><img src="assets/site/thumbs/gaya.webp" width="540" height="304" loading="lazy" alt="暮色中炉火未熄，沿场边看炉棚和堆料。"><span>狗邪 · 冶铁场</span></a>
+        <a class="shot" href="assets/site/views/clash.webp" data-region="army" data-place="play.html#演武"><img src="assets/site/thumbs/clash.webp" width="540" height="304" loading="lazy" alt="红缨与长矛交错。暂停战局，从阵中观察兵器相接的瞬间。"><span>天水 · 两军接阵</span></a>
+        <a class="shot" href="assets/site/views/spring.webp" data-region="city" data-place="play.html#成都/春/白昼"><img src="assets/site/thumbs/spring.webp" width="540" height="304" loading="lazy" alt="从北郊越过城墙，沿街道看大城与少城的格局。"><span>成都 · 春日城郭</span></a>
+        <a class="shot" href="assets/site/views/silk.webp" data-region="world" data-place="play.html#秣菟罗/锦棉市"><img src="assets/site/thumbs/silk.webp" width="540" height="304" loading="lazy" alt="一排排彩色遮阳布下，布匹与货摊沿街铺开。"><span>秣菟罗 · 锦棉市</span></a>
+        <a class="shot" href="assets/site/views/ferry.webp" data-region="water" data-place="play.html#港口/江陵港/栈桥/晨曦"><img src="assets/site/thumbs/ferry.webp" width="540" height="304" loading="lazy" alt="从码头的系缆桩看到岸上的吊架，商船停靠在仓场前。"><span>江陵 · 晨雾栈桥</span></a>
+        <a class="shot" href="assets/site/battle.webp" data-region="army" data-place="play.html#演武"><img src="assets/site/thumbs/battle.webp" width="540" height="304" loading="lazy" alt="骑兵从侧翼切入，长矛随战马的步伐起伏。"><span>天水 · 骑兵冲锋</span></a>
+        <a class="shot" href="assets/site/views/yayoi.webp" data-region="world" data-place="play.html#吉野里/北内郭祭殿/晨曦"><img src="assets/site/thumbs/yayoi.webp" width="540" height="304" loading="lazy" alt="木梯从地面通向架高的祭殿，茅草覆盖屋顶。"><span>吉野里 · 北内郭</span></a>
+        <a class="shot" href="assets/site/views/gate.webp" data-region="water" data-place="play.html#瞿塘峡"><img src="assets/site/thumbs/gate.webp" width="540" height="304" loading="lazy" alt="两岸石壁逼近江心，峡口仅余一带水色。"><span>长江 · 瞿塘峡</span></a>
+        <a class="shot" href="assets/site/views/horse.webp" data-region="army" data-place="play.html#演武"><img src="assets/site/thumbs/horse.webp" width="540" height="304" loading="lazy" alt="近看缰绳、马具与骑兵的甲片，转动镜头观察骑姿。"><span>天水 · 鞍前</span></a>
+        <a class="shot" href="assets/site/views/terrace.webp" data-region="city" data-place="play.html#邺城/铜雀台/夕照"><img src="assets/site/thumbs/terrace.webp" width="540" height="304" loading="lazy" alt="登台远望，连廊从夯土高台上伸向城中。"><span>邺城 · 铜雀台</span></a>
+        <a class="shot" href="assets/site/views/palmyra.webp" data-region="world" data-place="play.html#帕尔米拉/绿洲大柱廊/夕照"><img src="assets/site/thumbs/palmyra.webp" width="540" height="304" loading="lazy" alt="石柱之间是穿过绿洲城的街道，日落时柱影渐长。"><span>帕尔米拉 · 绿洲大柱廊</span></a>
+        <a class="shot" href="assets/site/views/shields.webp" data-region="army" data-place="play.html#演武"><img src="assets/site/thumbs/shields.webp" width="540" height="304" loading="lazy" alt="前排步卒举起漆盾。以士兵的视角看方阵展开。"><span>天水 · 刀盾前列</span></a>
+        <a class="shot" href="assets/site/views/river.webp" data-region="water" data-place="play.html#成都舟渡/夕照"><img src="assets/site/thumbs/river.webp" width="540" height="304" loading="lazy" alt="从舟上回望树影间的屋舍，远桥连接两岸。"><span>成都 · 夕照舟渡</span></a>
+      </div>
+      <button class="expand-shots" type="button" aria-expanded="false" hidden>展开全部 24 张</button>
     </div>
   </section>
 
@@ -252,6 +453,21 @@ addEventListener('hashchange',openGameBookmark);
   <div><h2 id="film-title">山河志 · 实机演示</h2><button aria-label="关闭视频" type="button" autofocus>×</button></div>
   <video preload="none" controls playsinline src="assets/site/journey.mp4" aria-label="三十秒实机巡游，从成都、蜀道到吴郡与长江，配乐《山河入望》"></video>
   <p>天下舆图 · 成都 · 剑门 · 褒斜道 · 吴郡 · 长江</p>
+</dialog>
+<dialog id="viewer" aria-labelledby="shot-name" aria-describedby="shot-note">
+  <div class="viewer-head">
+    <h2 id="shot-name"></h2>
+    <button type="button" class="close" aria-label="关闭大图" autofocus>×</button>
+  </div>
+  <img width="1600" height="900" alt="">
+  <p id="shot-note"></p>
+  <div class="viewer-controls">
+    <button type="button" class="previous" aria-label="上一张">←</button>
+    <output aria-live="polite"></output>
+    <button type="button" class="next" aria-label="下一张">→</button>
+    <a class="original" target="_blank" rel="noopener">查看原图</a>
+    <a class="visit">进入游戏 ↗</a>
+  </div>
 </dialog>
 </body>
 </html>

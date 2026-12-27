@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/play.html">在线游玩</a></strong> · <a href="https://yorkiemakoto.github.io/sanhezhi/">官网</a> · <a href="docs/guide.md">玩家手册</a> · <a href="#运行与构建">本地运行</a> · <a href="README.md" lang="en">English</a>
+  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/play.html">在线游玩</a></strong> · <a href="https://yorkiemakoto.github.io/sanhezhi/?lang=zh">官网</a> · <a href="docs/guide.md">玩家手册</a> · <a href="#运行与构建">本地运行</a> · <a href="README.md" lang="en">English</a>
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@
 
 朝鲜半岛和日本列岛有十二处聚落。到[狗邪铁市](https://yorkiemakoto.github.io/sanhezhi/play.html#狗邪/铁市)看铁料交易，沿[对马海峡](https://yorkiemakoto.github.io/sanhezhi/play.html#天下/对马海峡)经一支到北九州，再去[吉野里北内郭](https://yorkiemakoto.github.io/sanhezhi/play.html#吉野里/北内郭祭殿)看高床祭殿。
 
-[全部剧本](docs/guide.md#实时天下战役) · [城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [水景对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [历史地理](docs/历史地理.md)
+[图文玩法](https://yorkiemakoto.github.io/sanhezhi/?lang=zh#features) · [实机画廊](https://yorkiemakoto.github.io/sanhezhi/?lang=zh#gallery) · [全部剧本](docs/guide.md#实时天下战役) · [城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [水景对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [历史地理](docs/历史地理.md)
 
 ## 运行与构建
 

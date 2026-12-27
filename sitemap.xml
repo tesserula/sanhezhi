@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://yorkiemakoto.github.io/sanhezhi/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://yorkiemakoto.github.io/sanhezhi/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://yorkiemakoto.github.io/sanhezhi/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yorkiemakoto.github.io/sanhezhi/en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yorkiemakoto.github.io/sanhezhi/"/>
+  </url>
+  <url>
+    <loc>https://yorkiemakoto.github.io/sanhezhi/en.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://yorkiemakoto.github.io/sanhezhi/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yorkiemakoto.github.io/sanhezhi/en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yorkiemakoto.github.io/sanhezhi/"/>
+  </url>
+  <url>
+    <loc>https://yorkiemakoto.github.io/sanhezhi/history.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://yorkiemakoto.github.io/sanhezhi/history.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yorkiemakoto.github.io/sanhezhi/history-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yorkiemakoto.github.io/sanhezhi/history.html"/>
+  </url>
+  <url>
+    <loc>https://yorkiemakoto.github.io/sanhezhi/history-en.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://yorkiemakoto.github.io/sanhezhi/history.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yorkiemakoto.github.io/sanhezhi/history-en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yorkiemakoto.github.io/sanhezhi/history.html"/>
+  </url>
   <url><loc>https://yorkiemakoto.github.io/sanhezhi/play.html</loc></url>
-  <url><loc>https://yorkiemakoto.github.io/sanhezhi/history.html</loc></url>
 </urlset>

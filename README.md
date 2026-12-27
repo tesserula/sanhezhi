@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/play.html">Play</a></strong> · <a href="https://yorkiemakoto.github.io/sanhezhi/">Website</a> · <a href="#first-steps">Controls</a> · <a href="#run-locally">Run locally</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
+  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/play.html">Play</a></strong> · <a href="https://yorkiemakoto.github.io/sanhezhi/en.html">Website</a> · <a href="#first-steps">Controls</a> · <a href="#run-locally">Run locally</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
 </p>
 
 <p align="center">
@@ -67,7 +67,7 @@ Explore twelve settlements on the Korean Peninsula and in the Japanese archipela
 | [Campaign · 天下战役](https://yorkiemakoto.github.io/sanhezhi/play.html) | A fresh save opens in Chengdu, paused. Press `V` for decrees and reports, `B` to zone land, `Space` to start the clock, `M` for the realm map and `G` for the city list. Choose **军务 → 调兵 / 出征** to dispatch troops. |
 | [Explore · 山川巡游](https://yorkiemakoto.github.io/sanhezhi/play.html#瞿塘峡) | Drag to pan, right-drag to orbit and scroll to zoom. Press `J` to visit another landmark, `P` to save a clean screenshot or `H` to return to the campaign. |
 
-For city planning, battlefield controls and save management, see the [player’s guide](docs/guide.md) in Chinese.
+See the [illustrated guides](https://yorkiemakoto.github.io/sanhezhi/en.html#features) and the [screenshot gallery](https://yorkiemakoto.github.io/sanhezhi/en.html#gallery) in English. The [player’s guide](docs/guide.md) covers city planning, battlefield controls and save management in Chinese.
 
 ## Run locally
 

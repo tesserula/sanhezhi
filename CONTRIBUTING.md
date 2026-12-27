@@ -94,7 +94,9 @@ npm run bench:rig
 
 | 位置 | 职责 |
 | --- | --- |
-| [index.html](index.html)、[history.html](history.html) | 官网首页、史料考据，兼容旧版 `/#天下` 等游戏链接 |
+| [index.html](index.html)、[en.html](en.html) | 官网中英文首页、玩法指南、剧本和实机画廊 |
+| [history.html](history.html)、[history-en.html](history-en.html) | 中英文史料考据，同一处遗迹沿用相同的页内链接 |
+| [src/language.js](src/language.js) | 官网语言选择与旧版 `/#天下` 等游戏链接跳转 |
 | [src/website.js](src/website.js)、[assets/site/](assets/site/) | 官网页面交互、主题画、实机图片与影片 |
 | [play.html](play.html)、[src/main.js](src/main.js)、[src/game.js](src/game.js) | 页面与脚本加载顺序、游戏入口、初始城池与人物数据 |
 | [src/campaign/](src/campaign/) | 战役控制器、Worker 模拟、城政与旬报、军队调度、顶栏和天下界面 |
