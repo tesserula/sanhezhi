@@ -7,7 +7,7 @@
   const {random,noise,clamp,mix}=HanWorld;
   const timber=0x725039,beam=0x523b2a,baseStone=0x918475;
 
-  function crossing(ctx,o,index,boats){
+  function crossing(ctx,o,index){
     const rand=random(6311*index+182),group=new T.Group(),b=new Batch(),geo=ctx.geo;
     const baseline=geo.surface(o.x,o.z);
     group.position.set(o.x,baseline,o.z);group.scale.setScalar(.001);group.name=o.ferry?'津渡':'梁桥';
@@ -48,9 +48,12 @@
       }
     }else{
       for(const side of [-1,1]){
-        const d=side*span*.5,ang=side===-1?o.angle:o.angle+Math.PI;
-        const p=o.x+d*ux*.001,q=o.z+d*uz*.001,h=high(d);
-        b.place(d*ux,h,d*uz,ang);
+        const p=HanPorts.ferry(geo,o,side);
+        // Channels can meet midstream. A neighbouring harbour already
+        // provides access, and a fork has no bank to build on.
+        if(!p||ctx.ports.nearby(p.x,p.z,.11))continue;
+        const h=(geo.surface(p.x,p.z)-baseline)*1000;
+        b.place((p.x-o.x)*1000,h,(p.z-o.z)*1000,p.yaw);
         b.box(0,.25,8.64,7.21,.61,28.22,0x886443,3);
         b.box(0,.24,22,26.71,.64,6.63,0xa57e59,3);
         for(const j of [-1,1]){
@@ -60,11 +63,23 @@
         b.box(-14.4,.36,-16.6,18.4,4.6,8.3,0xc3a588,4);
         HanCities.roof(b,-14.4,4.94,-16.6,21,10.48,3.43,0x454542,1);
         for(let k=0;k<8;k++)b.box(-18+k*1.6,.07,-12.32,1.2,2.45,.18,0x553d27,3);
-        const ship=new T.Mesh(boats[side>0?1:0],ctx.mat);
-        ship.castShadow=true;ship.receiveShadow=true;ship.userData.shared=true;
-        const x=ux*(d-29*side),z=uz*(d-29*side);
-        ship.rotation.y=o.bearing;
-        ship.position.set(x,high(d-29*side)-2.11,z);ship.scale.setScalar(1.29);
+        const type=side>0?'grain':'sampan';
+        const ship=ctx.ships.mesh(type,true);
+        const pos=HanPorts.point(p,0,29);
+        ship.rotation.y=p.yaw+Math.PI*.5;
+        ship.position.set((pos.x-o.x)*1000,h-2.11,(pos.z-o.z)*1000);
+        ship.userData.berth=[pos.x,pos.z];
+        const shape=HanShips.types[type];
+        for(const s of [-1,1]){
+          const pin=HanShips.bollard(type,s);
+          const u=s*(shape.length*.5+2);
+          b.post(u,.84,24.92,.138,.74,timber,7,.103,3);
+          b.beam([u,1.29,24.92],[pin.z,pin.y-2.1,29-pin.x],.043,0xab8255);
+        }
+        for(const s of [-1,1])for(const z of [4.28,10.11])
+          b.post(s*2.82,.86,z,.132,3.17,timber,7,.121,3);
+        HanCities.roof(b,0,3.94,7.22,7.61,7.37,1.96,0x5d5044,1);
+        if(side>0)HanCities.lantern(b,-2.23,3.26,10.36,.257);
         group.add(ship);
       }
     }
@@ -105,6 +120,7 @@
     }
     function build(ix,iz){
       const rand=random(ix*7273+iz*120431),span=25,stones=[],hits=[];
+      const ports=ctx.ports.sites.filter(p=>p.sea&&Math.abs(p.x-ix-.5)<.633&&Math.abs(p.z-iz-.5)<.633);
       const sample=(x,z)=>D(ix+x*.001,iz+z*.001)*1000;
       // Grid crossings are refined against the irregular contour. A broad
       // terrace supports sand, steep promontories shed larger rock falls.
@@ -140,6 +156,7 @@
           dummy.scale.set(r*(1.12+.63*rand()),r*(.55+rand()*.57),r*.86);
           dummy.updateMatrix();
           const k=.59+rand()*.73;
+          if(ports.some(p=>HanPorts.occupies(p,ix+u*.001,iz+w*.001,r*1.5)))continue;
           stones.push([dummy.matrix.clone(),new T.Color(.233*k,.209*k,.175*k)]);
           if(d<.3&&r>main*.67&&r>1.3)hits.push([ix+u*.001,iz+w*.001,tilt,r*.0013]);
         }
@@ -319,10 +336,12 @@
   }
   // Sparse fishing routes on open lowland lakes. Each circuit has a fixed
   // centre and period, so revisiting a tile does not restart a boat.
-  function lakeTraffic(ctx,boats){
+  function lakeTraffic(ctx){
     const {geo,landscape,scene,view}=ctx;
-    const holder=new T.Object3D(),fleet=boats.map(shape=>{
-      const mesh=new T.InstancedMesh(shape,ctx.mat,49);
+    const holder=new T.Object3D(),types=['fisher','trader','sampan','strait'];
+    const fleet=types.map(type=>{
+      const mesh=new T.InstancedMesh(ctx.ships.geometry(type,false),ctx.ships.mat,49);
+      mesh.userData.type=type;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled=false;mesh.receiveShadow=true;
       mesh.name='湖上渔舟';mesh.count=0;mesh.visible=false;
@@ -357,7 +376,10 @@
       // A float32 instance at 2844 km would jump 24 cm at a time. Keep
       // only the same small offsets as the wake in the instance buffer.
       const level=(basin.level-1.88)*geo.exaggeration*.001;
-      for(const mesh of fleet)mesh.position.set(x,level,z);
+      for(const mesh of fleet){
+        mesh.position.set(x,level,z);
+        mesh.geometry=ctx.ships.geometry(mesh.userData.type,width<.58);
+      }
       const cx=Math.floor(x/lakeCell),cz=Math.floor(z/lakeCell);
       const reach=Math.min(2.29,Math.max(.51,width*1.87));
       for(let j=cz-3;j<=cz+3;j++)for(let i=cx-3;i<=cx+3;i++){
@@ -369,9 +391,9 @@
         holder.position.set(u-x,.00019+.000042*Math.sin(time*1.86+o.phase),v-z);
         holder.rotation.set(.018*Math.cos(time*1.37+o.phase),yaw,.029*Math.sin(time*1.18+o.phase),'YXZ');
         holder.scale.setScalar(o.scale*.001);holder.updateMatrix();
-        const mesh=fleet[o.sail];
+        const mesh=fleet[o.sail+(o.phase<1.75?2:0)];
         mesh.setMatrixAt(mesh.count++,holder.matrix);
-        ctx.water.boat(u,v,yaw,velocity*.49,.0064*o.scale,o.phase,.85);
+        ctx.water.boat(u,v,yaw,velocity*.49,HanShips.types[mesh.userData.type].length*.0005*o.scale,o.phase,.85);
       }
       for(const mesh of fleet)if(mesh.count){mesh.instanceMatrix.needsUpdate=true;mesh.visible=true}
     };
@@ -380,9 +402,8 @@
 
   function install(ctx){
     const {scene,geo,view}=ctx;
-    const boats=[false,true].map(large=>{const b=new Batch();HanTraffic.junk(b,large);return b.geometry()});
     const cache=new Map(),shore=rockyShore(ctx),reeds=reedBeds(ctx);
-    const fishing=lakeTraffic(ctx,boats);
+    const fishing=lakeTraffic(ctx);
     const flotilla=new T.Group();scene.add(flotilla);
     const ships=[];
     let last='';
@@ -392,7 +413,7 @@
       if(!flotilla.visible)return;
       const near=geo.river(x,z,2.01);
       if(!near){flotilla.visible=false;return}
-      const line=near.line;
+      const line=near.line,landings=ctx.ports.rivers.get(line.id);
       // Scroll each lane by whole route cells. The old 127-second time
       // wrap moved every ship, and its wake, by up to a quarter kilometre.
       const speed=.00152,shift=Math.floor(4*speed*time);
@@ -410,11 +431,12 @@
           if(side!==lane)continue;
           const s=source/4+rand()*.15-side*(.07+rand()*.053);
           for(let j=0;j<n;j++){
-            const ship=new T.Mesh(boats[j===0?1:0],ctx.mat);
-            ship.receiveShadow=true;
-            ctx.mirror.vessel?.(ship);
-            ship.userData={s:s+j*.048,offset:offset+(rand()-.5)*.047,speed:side*speed};
-            ship.scale.setScalar(j?.00104:.00155);
+            const types=j?['sampan','grain','fisher','skiff']:line.width>.39?
+              ['trader','grain','patrol','trader','tower','grain']:['trader','fisher','grain','sampan'];
+            const type=types[Math.abs(source*13+line.id*3+j)%types.length];
+            const ship=ctx.ships.mesh(type);
+            Object.assign(ship.userData,{s:s+j*.048,offset:offset+(rand()-.5)*.047,speed:side*speed});
+            ship.scale.setScalar(j?.00095:.00105);
             flotilla.add(ship);ships.push(ship);
           }
         }
@@ -424,17 +446,24 @@
         const lead=Math.max(.017,v.width*.18);
         const a=line.sample(v.s-lead),b=line.sample(v.s+lead);
         const angle=Math.atan2(b.x-a.x,b.z-a.z);
-        const px=v.x+Math.cos(angle)*offset*v.width,pz=v.z-Math.sin(angle)*offset*v.width;
+        const lane=HanPorts.channel(landings,v.s,v.width,offset);
+        const px=v.x+Math.cos(angle)*lane*v.width,pz=v.z-Math.sin(angle)*lane*v.width;
         const close=Math.hypot(px-x,pz-z)<Math.max(1.3,width*1.67);
         ship.visible=close&&v.s>.043&&v.s<line.total-.043;
         if(!ship.visible)continue;
         for(const w of geo.crossings)if(w.riverId===line.id&&!w.ferry&&Math.abs(w.at-v.s)<.023){ship.visible=false;break}
         if(!ship.visible)continue;
-        const heading=angle+(speed<0?Math.PI:0);
+        // Face the tangent of the detour, not the centreline, while
+        // leaving room for traffic entering or passing a wharf.
+        const turn=landings?HanPorts.channel(landings,v.s+.012,v.width,offset)-
+          HanPorts.channel(landings,v.s-.012,v.width,offset):0;
+        const heading=angle+Math.atan2(turn*v.width,.024)+(speed<0?Math.PI:0);
+        const {type}=ship.userData;
+        ship.geometry=ctx.ships.geometry(type,width<.8&&Math.hypot(px-x,pz-z)<width*2.03+.04);
         ship.rotation.y=heading;ship.rotation.z=.029*Math.sin(time*.97+s*1.33);
         ship.position.set(px,geo.surface(px,pz)-geo.exaggeration*.00188+.00024+.000082*Math.sin(time*1.41+s*24),pz);
         ctx.water?.boat(px,pz,heading,Math.min(1,Math.abs(speed)*520),
-          6.4*ship.scale.x,s*1.7,ship.scale.x>.0013?.98:.76);
+          HanShips.types[type].length*.5*ship.scale.x,s*1.7,ship.scale.x>.001?.98:.76);
       }
     }
     function update(time){
@@ -444,10 +473,18 @@
         const o=geo.crossings[i];
         if(Math.hypot(o.x-x,o.z-z)>width*1.86+.7*o.span)continue;
         if(!cache.has(i)){
-          cache.set(i,crossing(ctx,o,i,boats));ctx.renderer.shadowMap.needsUpdate=true;
+          cache.set(i,crossing(ctx,o,i));ctx.renderer.shadowMap.needsUpdate=true;
         }
         const g=cache.get(i);
         g.position.y=geo.surface(o.x,o.z);g.visible=true;visible.add(i);
+        if(o.ferry)for(const ship of g.children){
+          const {berth,type}=ship.userData;
+          if(!berth)continue;
+          const [x,z]=berth;
+          ship.geometry=ctx.ships.geometry(type,width<.64,true);
+          ship.position.y=(geo.surface(x,z)-g.position.y)*1000-1.88*geo.exaggeration+.08+.04*Math.sin(time*1.36+i);
+          ctx.water.boat(x,z,ship.rotation.y,0,HanShips.types[type].length*.0005,i,.6);
+        }
       }
       for(const [id,g] of cache)if(!visible.has(id)){
         g.visible=false;
@@ -455,7 +492,7 @@
       }
       shipping(time);fishing(time);shore();reeds();
     }
-    return {update,boats};
+    return {update};
   }
   root.HanBanks={install,fishingFocus};
 

@@ -43,6 +43,8 @@ Back in Chengdu, 300 units of grain can’t get through the northern suburbs. Sp
   <sub>Click either view to visit Chengdu’s western market or the canals of Wu.</sub>
 </p>
 
+Press `K` to browse **50 ports** across 48 cities. Visit Jiangling’s cargo wharves on the Yangtze, inspect the tower ship at Jianye or follow a two-masted merchant ship out of Hepu. Choose a vessel in the lower toolbar for a close-up. At 35 ports, **随船** follows a ship under way. Drag to leave the tracking shot.
+
 It can be raining in Jiangling while the sun shines over Chengdu. Press `M`, select a city and open the weather panel at the top left for local winds and a 24-hour forecast. Press `H` and choose 天气 to see the same city gate in rain, snow, fog or blowing sand.
 
 Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/#战役/222). Recruit from a roster of 285 officers and regional leaders. March along **610 routes** connecting **272 cities, settlements and passes**. Take every stronghold to win.

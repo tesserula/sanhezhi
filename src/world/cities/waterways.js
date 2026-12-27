@@ -229,38 +229,6 @@
       }
     }
   }
-  function vessel(awning){
-    const b=new HanArt.Batch();
-    const sections=[[-4.27,.21,.93],[-3.86,.673,.825],[-3,.938,.719],[-1.94,1.062,.68],[1.43,1.077,.676],[3,.9,.763],[3.73,.592,.96],[4.28,.123,1.38]];
-    for(let i=1;i<sections.length;i++){
-      const [z0,w0,h0]=sections[i-1],[z,w,h]=sections[i];
-      for(const s of [-1,1]){
-        b.quad([s*w0*.62,-.44,z0],[s*w*.62,-.44,z],[s*w,h,z],[s*w0,h0,z0],s<0?0x634126:0x472e1b,3);
-        b.beam([s*w0,h0,z0],[s*w,h,z],.089,0x947044,3);
-        b.beam([s*w0*.81,h0-.517,z0],[s*w*.8,h-.517,z],.046,0x905336,3);
-      }
-      b.quad([-w0,h0-.091,z0],[w0,h0-.091,z0],[w,h-.098,z],[-w,h-.098,z],plank,3);
-    }
-    if(awning){
-      const arc=(i,z)=>[Math.cos(i*Math.PI/9)*1.095,.72+1.69*Math.sin(i*Math.PI/9),z];
-      for(let i=0;i<9;i++){
-        b.quad(arc(i,-1.868),arc(i,1.79),arc(i+1,1.79),arc(i+1,-1.868),tone(0x776040,i%2?.9:1),13);
-        for(const z of [-1.903,-.674,.674,1.836])b.beam(arc(i,z),arc(i+1,z),.048,0x3c2b1c,3);
-      }
-    }else{
-      for(let j=0;j<5;j++)for(const s of [-1,1]){
-        b.post(s*.404,.58,j*.731-1.42,.331,.72+j%3*.183,j%2?0x997249:0xb49a61,9,.373,4);
-      }
-    }
-    const z=-2.81;
-    b.post(0,.67,z,.284,.91,0x645340,7,.172,4);
-    b.post(0,1.5,z,.219,.54,0x48505a,7,.271,4);
-    b.post(0,1.951,z,.142,.338,0xbb8154,7,.116,4);
-    b.post(0,2.174,z,.423,.227,0xab8856,12,.033,13);
-    b.beam([.32,1.772,z-.21],[1.41,.31,z-.81],.053,0xc5a264,3);
-    b.beam([1.32,.461,z-.763],[1.76,-.15,z-1.07],.126,wood,3);
-    return b.geometry();
-  }
   function traffic(ctx,t,p,parent){
     if(!p.canals.length&&!p.ponds.length)return;
     const T=window.THREE,r=random(441+t.id*913),sets=[[],[]];
@@ -298,16 +266,21 @@
       }
     }
     const holder=new T.Object3D();
-    ctx.sampans??=[vessel(false),vessel(true)];
-    const draws=sets.map((ships,i)=>{
-      const mesh=new T.InstancedMesh(ctx.sampans[i],ctx.mat,ships.length);
+    const draws=[];
+    for(const [i,list] of sets.entries())for(const moored of [false,true]){
+      const type=i?'sampan':'skiff';
+      const ships=list.filter(a=>(a.q?a.reach<=1:a.rate===0)===moored);
+      if(!ships.length)continue;
+      const mesh=new T.InstancedMesh(ctx.ships.geometry(type,false,moored),ctx.ships.mat,ships.length);
+      mesh.name=HanShips.types[type].name;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.userData.shared=true;mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);
+      mesh.userData={shared:true,type,moored};mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);
       ctx.mirror.vessel?.(mesh);
-      return (time,x,z,width)=>{
+      draws.push((time,x,z,width)=>{
         let count=0;
         mesh.visible=width<2.41;
         if(!mesh.visible)return;
+        mesh.geometry=ctx.ships.geometry(type,width<.43,moored);
         for(const {q,mid,reach,rate,phase,scale,s,across,cx,cz,rx,rz} of ships){
           const a=time*rate+phase;
           let u,v,angle,speed;
@@ -332,13 +305,13 @@
           const c=Math.cos(t.angle),sine=Math.sin(t.angle);
           const worldX=t.x+.001*(u*c+v*sine),worldZ=t.z+.001*(-u*sine+v*c);
           ctx.water?.boat(worldX,worldZ,t.angle+angle,Math.min(1,speed*.56),
-            .0061*scale,phase,.83);
+            HanShips.types[type].length*.0005*scale,phase,.83);
           holder.scale.setScalar(scale);holder.updateMatrix();
           mesh.setMatrixAt(count++,holder.matrix);
         }
         mesh.count=count;mesh.instanceMatrix.needsUpdate=true;
-      };
-    });
+      });
+    }
     return (...args)=>draws.forEach(f=>f(...args));
   }
   root.HanCanals={build,footing,traffic};

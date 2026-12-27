@@ -146,10 +146,12 @@
       const rng=random(37019+Math.imul(i,1376251)+Math.imul(j,53017));
       const blades=[],herbs=[],stones=[],minerals=[];
       const moat=ctx.cities.plans[t.id].moat,limit=moat?.029+moat*.001:.007;
+      const landing=ctx.ports.nearby(cx,cz);
       const samples=innerWidth<720?542:955;
       for(let l=0;l<samples;l++){
         const x=x0+rng()*stride,z=z0+rng()*stride;
         const edge=geo.townDistance(t,x,z);
+        if(landing&&HanPorts.occupies(landing,x,z))continue;
         if(edge<limit||coastGap<1.14&&coastClearance(x,z)<1.08)continue;
         const p=geo.road(x,z,.017);
         if(p&&p.distance<.0032)continue;

@@ -93,6 +93,12 @@ npm run build
 
 这些命令分别更新 `assets/vistas.webp`、`docs/城邑图录.html`、`docs/screenshots` 中的预设镜头、`docs/山河志-三维实机.mp4` 和离线文件。`node tools/film.cjs draft` 只试拍部分帧。切换渲染服务请设置 `GAME_URL`，默认使用 `http://127.0.0.1:4173/`。
 
+### 舟船与港口
+
+`src/world/ports.js` 保存河段里程、岸别、海岸朝向、泊位与通航范围。`src/world/render/ships.js` 用米建模，局部 +Z 指向船头，Y 为零处是水线。`src/world/render/harbors.js` 管理港区、随船镜头和按视距加载的模型。同一船型的远近模型、行驶与停泊状态分别缓存。
+
+更改船型或港址后，先运行 `node --test tests/ports.test.js`，启动本地服务后再运行 `node tests/ports.cjs` 核对实景水线和操作。运行 `node tools/capture-vistas.cjs --ports` 重新拍摄名录缩略图，写入 `assets/port-views.webp`。缩略图和卡片按相同的港口编号排列。
+
 ## 实时战役的地块与模拟
 
 - `node tests/western.cjs` 实测三维、二维地区筛选、安息调兵、天竺换城和跨剧本存档恢复，并验证五处近景。
@@ -117,6 +123,7 @@ node tests/audio.cjs
 node tests/realm.cjs
 node tests/realm-map.cjs
 node tests/weather.cjs
+node tests/ports.cjs
 node tests/campaigns.cjs
 node tests/columns.cjs
 node tests/realm-cities.cjs

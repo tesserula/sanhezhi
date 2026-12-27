@@ -50,23 +50,24 @@
     b.post(.36,.49,.17,.04,1.92,0xe4ba78,4);
     return b.geometry();
   }
-  function armor(color,clock){
+  function armor(color,clock,aboard){
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     mat.onBeforeCompile=shader=>{
       shader.uniforms.tint={value:new T.Color(color).multiplyScalar(1.62)};
       shader.uniforms.beat=clock;
-      shader.vertexShader='attribute vec3 surface; attribute float gait; uniform vec3 tint; uniform float beat;\n'+
+      shader.uniforms.march={value:aboard?0:1};
+      shader.vertexShader='attribute vec3 surface; attribute float gait; uniform vec3 tint; uniform float beat,march;\n'+
         shader.vertexShader.replace('#include <color_vertex>',`
           #include <color_vertex>
           if(surface.z>6.5)vColor.rgb*=tint;
         `).replace('#include <begin_vertex>',`
           #include <begin_vertex>
           float a=beat+gait;
-          float step=sin(a);
+          float step=sin(a)*march;
           if(position.y<.735&&abs(position.x)<.27){
             float weight=1.-smoothstep(.04,.74,position.y);
             transformed.z+=weight*.36*step*sign(position.x);
-            transformed.y+=weight*.135*max(0.,cos(a)*sign(position.x));
+            transformed.y+=weight*.135*max(0.,cos(a)*sign(position.x))*march;
           }
           transformed.y+=.045*abs(step)*smoothstep(.15,.73,position.y);
           if(position.x>.298)transformed.z-=step*.075;
@@ -79,7 +80,7 @@
   function install(ctx){
     const {scene,geo,container,view}=ctx;
     const active=new Map(),materials=new Map(),beat={value:0},helper=new T.Object3D();
-    let detailed,simple,shadow,shade,pole,boat;
+    let detailed,simple,shadow,shade,pole;
     function prepare(){
       if(detailed)return;
       ctx.standards??=HanTraffic.standards(ctx);
@@ -92,21 +93,20 @@
       mast.post(0,0,0,.069,5.7,0x805020,6,.05);
       mast.post(0,5.67,0,.164,.42,0xffcd78,6,0);
       pole=mast.geometry();
-      const hull=new Batch();HanTraffic.junk(hull,false,true);boat=hull.geometry();
     }
     function create(m){
       prepare();
-      const group=new T.Group(),staff=new T.Group();
+      const group=new T.Group(),deck=new T.Group(),staff=new T.Group();
       const faction=ctx.game.factions[m.f];
       group.name=faction.lord+'军 · '+m.n+' 人';
-      scene.add(group);group.add(staff);
-      if(!materials.has(m.f))materials.set(m.f,armor(faction.color,beat));
-      const men=new T.InstancedMesh(simple,materials.get(m.f),capacity);
+      scene.add(group);group.add(deck);deck.add(staff);
+      if(!materials.has(m.f))materials.set(m.f,[armor(faction.color,beat,false),armor(faction.color,beat,true)]);
+      const men=new T.InstancedMesh(simple,materials.get(m.f)[0],capacity);
       const feet=new T.InstancedMesh(shadow,shade,capacity);
       for(const obj of [men,feet]){
-        obj.instanceMatrix.setUsage(T.DynamicDrawUsage);obj.frustumCulled=false;group.add(obj);
+        obj.instanceMatrix.setUsage(T.DynamicDrawUsage);obj.frustumCulled=false;deck.add(obj);
       }
-      const ferry=new T.Mesh(boat,ctx.mat);group.add(ferry);
+      const ferry=ctx.ships.mesh('transport');deck.add(ferry);
       staff.add(new T.Mesh(pole,ctx.mat));
       const flag=ctx.standards.make([{x:0,y:5.62,z:0,w:3.95,h:2.79,id:m.from}],staff);
       flag.change(ctx.game,m.f);
@@ -119,7 +119,7 @@
       function dispose(){
         tag.remove();group.removeFromParent();men.dispose();feet.dispose();flag.mesh.geometry.dispose();
       }
-      return {group,men,feet,ferry,staff,tag,dispose,line};
+      return {group,deck,men,feet,ferry,staff,tag,dispose,line};
     }
     function place(mesh,i,x,y,z,angle,scale){
       helper.position.set(x,y,z);
@@ -127,7 +127,7 @@
       mesh.setMatrixAt(i,helper.matrix);
     }
     function draw(unit,m,p,following,lane){
-      const {line,group,men,feet,staff,ferry,tag}=unit;
+      const {line,group,deck,men,feet,staff,ferry,tag}=unit;
       const {w,h}=ctx.size(),zoom=view.width;
       const at=ctx.project(p.x,p.y,p.z);
       if(at.distance<=ctx.cam.near||at.x< -70||at.x>w+70||at.y< -90||at.y>h+90){
@@ -147,10 +147,21 @@
       const centre=clamp(p.s,length*.5,Math.max(length*.5,line.total-length*.5));
       men.geometry=close?detailed:simple;
       group.position.set(p.x,p.y,p.z);group.visible=true;
+      deck.rotation.set(0,0,0);deck.position.y=0;unit.voyage=null;
+      men.material=materials.get(m.f)[+sailing];
+      for(const mesh of [men,...staff.children]){
+        if(sailing)ctx.mirror.vessel?.(mesh);else mesh.layers.set(0);
+      }
       men.count=feet.count=rows*files;
       ferry.visible=sailing;
       if(sailing){
-        ferry.position.set(0,.00012,0);ferry.rotation.y=heading;ferry.scale.setScalar(size);
+        // The empty water between the banks lies below the elevation
+        // grid. Keep the deck, shadows, men and standard on one transform.
+        const river=p.sailing?null:geo.river(p.x,p.z);
+        const cut=river?HanWorld.smooth(0,.006,river.width*.5-river.distance)*geo.exaggeration*.00188:0;
+        unit.voyage={y:-cut,heading,size,phase:m.mid*.83,sea:p.sailing};
+        ferry.geometry=ctx.ships.geometry('transport',zoom<1.1,!ctx.game.speed);
+        ferry.position.set(0,0,0);ferry.rotation.y=heading;ferry.scale.setScalar(size);
       }
       for(let r=0;r<rows;r++){
         const off=(.5*(rows-1)-r)*gap;
@@ -161,7 +172,7 @@
         for(let file=0;file<files;file++){
           const side=(file-(files-1)*.5)*(sailing?.96:1.21)*size;
           const x=a.x+ux*side,z=a.z+uz*side;
-          const y=sailing?.00012+1.22*size:geo.surface(x,z)-p.y+size*.07+(cross>0?.0004+.00316*cross:0);
+          const y=sailing?HanShips.types.transport.deck*size:geo.surface(x,z)-p.y+size*.07+(cross>0?.0004+.00316*cross:0);
           const i=r*files+file;
           place(men,i,x-p.x,y,z-p.z,yaw,size);
           place(feet,i,x-p.x,y+.015*size,z-p.z,yaw,size);
@@ -206,7 +217,7 @@
         stamp=null;
       }
       if(!all.length)return;
-      const key=[s.campaignDay,s.hour,s.visualFraction,s.follow,ctx.scenic,view.x,view.z,view.width,view.yaw,view.elevation,ctx.size().w,ctx.size().h].join('/');
+      const key=[s.campaignDay,s.hour,s.visualFraction,s.follow,s.speed,ctx.scenic,view.x,view.z,view.width,view.yaw,view.elevation,ctx.size().w,ctx.size().h].join('/');
       if(key===stamp)return;
       stamp=key;
       const lanes=new Map();
@@ -220,7 +231,18 @@
         draw(unit,m,p,s.follow===m.mid,lane);
       }
     }
-    return {frame,update,active};
+    function afloat(time){
+      for(const {group,deck,voyage:v} of active.values()){
+        if(!group.visible||!v)continue;
+        const {heading,size,phase,sea}=v;
+        const roll=(sea?.022:.012)*Math.sin(time*1.24+phase);
+        deck.rotation.set(roll*Math.sin(heading),0,roll*Math.cos(heading));
+        deck.position.y=v.y+.000074+(sea?.000091:.000042)*Math.sin(time*1.49+phase);
+        ctx.water.boat(group.position.x,group.position.z,heading,ctx.game.speed?.94:0,
+          HanShips.types.transport.length*.5*size,phase,.91);
+      }
+    }
+    return {frame,update,active,afloat};
   }
   function position(geo,game,m){
     const line=geo.track(m.from,m.to),progress=Han.progress(game,m,game.visualFraction);

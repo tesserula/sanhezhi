@@ -311,6 +311,13 @@
             active=drawing=true;
           }
         }
+        for(const p of ctx.ports?.sites||[]){
+          if(Math.abs(p.x-x)>pad+.7||Math.abs(p.z-z)>pad+.7)continue;
+          p.path??=HanPorts.approach(geo,p,ctx.landscape.coastDistance);
+          g.moveTo(p.path[0].x,p.path[0].z);
+          for(let i=1;i<p.path.length;i++)g.lineTo(p.path[i].x,p.path[i].z);
+          drawing=true;
+        }
         if(drawing){
           g.strokeStyle='#000600';
           for(let i=0;i<34;i++){g.lineWidth=(i+.5)*.0004;g.stroke()}
@@ -323,6 +330,13 @@
         }
       }
       g.fillStyle='#0000ff';
+      if(!whole&&r<8)for(const p of ctx.ports?.sites||[]){
+        if(Math.abs(p.x-x)>r+.2||Math.abs(p.z-z)>r+.2)continue;
+        g.save();g.translate(p.x,p.z);g.rotate(-p.yaw);
+        g.fillRect(-.001*p.radius,-.024,p.radius*.002,.025);
+        g.fillRect(-.00072*p.radius,-.055,p.radius*.00144,.031);
+        g.restore();
+      }
       if(r<27)for(const o of geo.vistas){
         if(o.heading==null||Math.abs(o.x-x)>r+1||Math.abs(o.z-z)>r+1)continue;
         g.save();g.translate(o.x,o.z);g.rotate(-o.heading);
@@ -526,6 +540,7 @@
     Object.assign(uniforms,{
       meadow:{value:tex.meadow},rockMap:{value:tex.cliff},grain:{value:tex.grain},outcrop:{value:tex.rock_06},gravel:{value:tex.grass_path_2},
       heights:{value:relief.t},localHeights:{value:relief.near},province:{value:regions.tex},provinceRect:{value:regions.extent},incline:{value:tex.slope},
+      quayFrame:{value:new T.Vector4()},quaySize:{value:new T.Vector4()},
       survey:{value:new T.Vector4()},outerHeights:{value:relief.outer},
       outerGrid:{value:new T.Vector3(geo.outer.west,geo.outer.north,1/geo.outer.step)},
       field:{value:new T.Vector4()},center:{value:new T.Vector4()},heading:{value:new T.Vector4()},climate:{value:tex.biome},crowns:{value:crowns()},
@@ -568,6 +583,17 @@
       uniforms.survey.value.set(s?.x||0,s?.z||0,s?geo.highWeight:0,s?.step||16);
       uniforms.field.value.set(c?.ix||0,c?.iz||0,c?geo.localWeight:0,geo.exaggeration*.001);
       uniforms.center.value.set(view.x,view.z,view.width,aspect);
+      // Share the sheltered basin between elevation, water and the shore
+      // material. Camera-relative metres keep the quay fixed when panning.
+      const pier=view.width<4&&ctx.ports?.nearby(view.x,view.z,.74);
+      const port=uniforms.quaySize.value;
+      port.w=0;
+      if(pier){
+        const x=pier.x-view.x,z=pier.z-view.z;
+        const weight=(1-smooth(.41,.74,Math.hypot(x,z)))*(1-smooth(1.78,4,view.width));
+        uniforms.quayFrame.value.set(x*1000,z*1000,pier.co,pier.si);
+        port.set(pier.radius,pier.reach+11,HanPorts.level(geo,pier),pier.sea?weight:-weight);
+      }
       uniforms.heading.value.set(Math.cos(view.yaw),Math.sin(view.yaw),Math.sin(ctx.pitch),Math.cos(ctx.pitch));
     }
     function update(){
@@ -715,6 +741,15 @@
 
   `;
   const basinProfile=`
+    uniform vec4 quayFrame,quaySize;
+    vec3 quayAt(vec2 meters){
+      if(quaySize.w==0.)return vec3(0.);
+      vec2 d=meters-quayFrame.xy;
+      vec2 p=vec2(d.x*quayFrame.z-d.y*quayFrame.w,d.y*quayFrame.z+d.x*quayFrame.w);
+      float mask=1.-smoothstep(quaySize.x-2.,quaySize.x+11.,abs(p.x));
+      mask*=1.-smoothstep(quaySize.y,quaySize.y+17.,p.y);
+      return vec3(p,mask*abs(quaySize.w));
+    }
     uniform vec4 lakeBounds;
     uniform vec2 lakeStage;
     float lakeWeight(vec2 q){
@@ -792,6 +827,14 @@
       float foreSlope=min(land.y,max(0.,-coastD*.000039));
       float dry=mix(land.y,foreSlope,smoothstep(-55.,.0,coastD));
       land.y=mix(land.y,mix(dry,height*.001,seaLevel),interior);
+    }
+    // A straight working edge lies under the masonry. Fill the last
+    // metres cut from the bank instead of exposing the river raster's
+    // individual triangles. Keep a little swell in the lee of sea piers.
+    if(quaySize.w!=0.){
+      vec3 wharf=quayAt(surfacePoint);
+      float wet=wharf.z*smoothstep(-2.1,-.5,wharf.y);
+      land.y=mix(land.y,quaySize.w>0.?land.y*.223:quaySize.z,wet);
     }
     vTop=objectNormal;
     trueAltitude=alti;
@@ -1100,7 +1143,10 @@
       swellPhase=swashPhase(q,clock);
       tide=2.07*cos(swellPhase-.84)+.69*sin(1.62*swellPhase+.94*n5.r);
     }
-    float tideD=coastD+tide;
+    vec3 quay=quayAt(surfacePoint);
+    float harbor=quay.z*smoothstep(-1.8,-.5,quay.y);
+    float shelter=quaySize.w>0.?harbor:0.;
+    float tideD=mix(coastD+tide,max(coastD,quay.y+4.),shelter);
     float shoreAA=clamp(max(waterPixel*.74,fwidth(tideD)*.67),.24,316.);
     float sea=smoothstep(-shoreAA,shoreAA,tideD);
     float salt=sea;
@@ -1114,6 +1160,7 @@
     float pool=lakeWeight(q);
     float island=smoothstep(23.,29.,h-lakeStage.x);
     river*=1.-island*pool;
+    if(quaySize.w<0.)river=max(river,harbor);
     float water=max(sea,river);
     if(mirrorPass>.5&&water>.02)discard;
     // On the open water the road halos, farms, cliffs and crown atlas
@@ -1598,7 +1645,7 @@
         // Incoming fronts straighten offshore, roll over, then disperse in
         // streaks behind the breaker. Short wind ripples persist in the gaps.
         float detail=1.-smoothstep(1.12,10.,waterPixel);
-        float nearSurf=1.-smoothstep(7.,87.+37.*n4.x,m);
+        float nearSurf=(1.-smoothstep(7.,87.+37.*n4.x,m))*(1.-.87*shelter);
         float travel=breakerPhase(swellPhase,max(0.,coastD))+ws.crest*.44+.42*(n5.r-.5);
         float surge=.5+.5*cos(travel);
         float breaker=pow(surge,5.);

@@ -8,29 +8,36 @@ const fs=require('node:fs'),path=require('node:path');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   const errors=[];
-  const water=process.argv.includes('--water');
+  const water=process.argv.includes('--water'),ports=process.argv.includes('--ports');
   try{
     const page=await browser.newPage({viewport:{width:832,height:468}});
     page.on('pageerror',e=>errors.push(String(e)));
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     await page.waitForSelector('body.playing #world.is3d');
-    const encoded=await page.evaluate(water=>{
+    const encoded=await page.evaluate(({water,ports})=>{
       sight();
       const atlas=document.createElement('canvas'),ctx=terrain.ctx,g=atlas.getContext('2d');
       const w=304,h=171;
-      const columns=water?4:6,count=water?HanSurvey.waters.length:ctx.geo.vistas.length;
+      const columns=ports?10:water?4:6,count=ports?ctx.ports.sites.length:water?HanSurvey.waters.length:ctx.geo.vistas.length;
       atlas.width=w*columns;atlas.height=h*Math.ceil(count/columns);g.imageSmoothingQuality='high';
       for(let i=0;i<count;i++){
         const point=water?HanSurvey.waters[i]:null;
         if(point)terrain.light('春',point.light);
-        terrain.glide(point?HanSurvey.waterView(ctx,point):HanSurvey.landmark(ctx,i),0);
+        if(ports){
+          const p=ctx.ports.sites[i],mode=p.sailing.length&&i%4===2?'sail':['all','ship','pier'][i%3];
+          // Frame the same instant as ctx.render below, even for a moving hull.
+          ctx.uniforms.clock.value=7;
+          ctx.weather.setPreview(i%4?'clear':'cloud');
+          terrain.light(['春','夏','秋'][i%3],i%7===5?2:0);
+          terrain.glide(HanHarbors.view(ctx,p,mode),0);
+        }else terrain.glide(point?HanSurvey.waterView(ctx,point):HanSurvey.landmark(ctx,i),0);
         ctx.mirror.invalidate(true);ctx.render(7);
         g.drawImage(ctx.canvas,i%columns*w,Math.floor(i/columns)*h,w,h);
       }
       return atlas.toDataURL('image/webp',.895).split(',')[1];
-    },water);
+    },{water,ports});
     if(errors.length)throw new Error(errors.join('\n'));
-    const output=path.resolve(__dirname,water?'../assets/water-views.webp':'../assets/vistas.webp');
+    const output=path.resolve(__dirname,ports?'../assets/port-views.webp':water?'../assets/water-views.webp':'../assets/vistas.webp');
     fs.writeFileSync(output,Buffer.from(encoded,'base64'));
     console.log('Saved',output,fs.statSync(output).size,'bytes');
   }finally{await browser.close()}

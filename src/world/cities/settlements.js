@@ -128,6 +128,7 @@
       const rand=random(seed),treeRand=random(seed^0x2eded),x0=(cx+.5)*cell,z0=(cz+.5)*cell;
       const towns=geo.towns.filter(t=>Math.abs(t.x-x0)<t.w+2.6&&Math.abs(t.z-z0)<t.d+2.6);
       const gates=geo.vistas.filter(o=>o.heading!=null&&Math.hypot(o.x-x0,o.z-z0)<1.59);
+      const ports=ctx.ports.sites.filter(p=>Math.abs(p.x-x0)<cell&&Math.abs(p.z-z0)<cell);
       const nearTown=towns.length>0,center=geo.elevation(x0,z0);
       const arid=smooth(.23,.91,ctx.landscape.aridity(x0,z0));
       const brush=random(seed^0x978f5);
@@ -136,6 +137,7 @@
       const dry=(1-smooth(630,960,z0))*(1-smooth(1100,1930,x0));
       const nearest=(x,z)=>{
         let margin=999;
+        for(const p of ports)if(HanPorts.occupies(p,x,z,11))return -1;
         for(const o of gates){
           const u=x-o.x,v=z-o.z,c=Math.cos(o.heading),s=Math.sin(o.heading);
           const du=Math.abs(u*c-v*s),dv=Math.abs(u*s+v*c);

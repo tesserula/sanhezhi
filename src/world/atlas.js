@@ -275,6 +275,29 @@
   function install(ctx,container,host,glide){
     const {geo,view}=ctx,thumbnails=new Map();
     const ink=mapInk(ctx,container);
+    const pins=new Map();
+    function ports(w,h,kept,overlap){
+      const show=view.width>.25&&view.width<Math.min(186,w*.116);
+      if(!show&&!pins.size)return;
+      const seen=new Set();
+      if(show)for(const site of ctx.ports.sites){
+        if(Math.hypot(site.x-view.x,site.z-view.z)>view.width*Math.max(2,h/w*3))continue;
+        const p=ctx.project(site.x,HanPorts.level(geo,site),site.z),half=21+site.name.length*7;
+        const x=p.x,y=p.y-19;
+        if(p.distance<ctx.cam.near||x<half+4||x>w-half-4||y<16||y>h-26||overlap(x,y,half,17))continue;
+        kept.push([x-half,y-15,x+half,y+21]);seen.add(site.id);
+        let pin=pins.get(site.id);
+        if(!pin){
+          pin=document.createElement('button');pin.className='port-pin';
+          pin.dataset.act='port:'+site.id;
+          pin.title=site.water+' · 观赏'+site.name;
+          pin.innerHTML='<svg class="ico" aria-hidden="true"><use href="#ship"/></svg>'+site.name;
+          pins.set(site.id,pin);container.append(pin);
+        }
+        pin.style.left=x.toFixed(1)+'px';pin.style.top=y.toFixed(1)+'px';
+      }
+      for(const [id,pin] of pins)if(!seen.has(id)){pin.remove();pins.delete(id)}
+    }
     let mini,nodes=[],blocked=[],selection=ctx.game.selected;
     function navigator(){
       if(!mini||!mini.isConnected||!mini.offsetWidth)return;
@@ -392,6 +415,7 @@
         el.classList.toggle('principal',priority>=4);
         el.tabIndex=dot?-1:0;
       }
+      ports(w,h,kept,overlap);
       ink(selection,kept,overlap);
       navigator();measure(ctx,host);
     }

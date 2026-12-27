@@ -63,7 +63,8 @@ async function startCampaign(){
     const scope=(name,label)=>'<button data-live="'+name+'" class="'+(area===name?'active':'')+'" aria-pressed="'+(area===name)+'">'+label+'</button>';
     fill(layers,'<button class="r-switch" data-live="roster" aria-label="城邑簿 · 当前经营'+town.name+'" title="切换城邑（G）">'+
       emblem(s.cities[town.id].f)+'<b>'+town.name+'</b>'+icon('down')+'</button>'+
-      scope('local',suburb)+scope('overview','城郭')+scope('map',icon('map')+'天下'));
+      scope('local',suburb)+scope('overview','城郭')+scope('map',icon('map')+'天下')+
+      (ctx&&area==='map'?'<button data-live="ports" title="港津名录（K）">'+icon('ship')+'港口</button>':''));
   }
   function scoreScene(){
     HanAudio.campaign(sightseeing?'scenic':area==='map'?'realm':'city');
@@ -901,7 +902,8 @@ async function startCampaign(){
     hud.hide();
     if(cmd==='log')hud.readNews();
     if(realm.command(cmd,arg))return;
-    if(cmd==='visit'||cmd==='scenery'||cmd==='vistas'){
+    if(cmd==='ports'&&!ctx)return;
+    if(cmd==='visit'||cmd==='scenery'||cmd==='vistas'||cmd==='ports'){
       if(dlg.open)dlg.close();
       setBuilding(false);
       if(!ctx){
@@ -911,6 +913,7 @@ async function startCampaign(){
       if(!sightseeing)sight();
       if(cmd==='visit')gazetteer();
       if(cmd==='vistas')landmarks();
+      if(cmd==='ports')portDirectory();
       return;
     }
     if(cmd==='fold')foldCity(!document.body.classList.contains('city-folded'));
@@ -990,7 +993,8 @@ async function startCampaign(){
       '<h3>一条支路解粮荒</h3><p>在「道路」中选街道，从下方横街接到'+secondGate+'。切换到「规划」，沿路划出田庄、里坊和营屯。按空格开始计时。道路立即通行，其余项目的工期见所选工具。</p>'+
       '<h3>织锦与政务</h3><p>桑园产丝，锦坊织锦，商贩每旬售锦。建市亭和邸店可增销路。建县署后可在「政务」中调整赋税，建招贤馆后可选任一名本地人才。「经营簿」可查各项收支与缺员情况。</p>'+
       '<h3>以民养兵</h3><p>每旬十日。在「民生」点开募兵目标，观察农夫转职、军粮与训练。常住 1,200 人，具备乡亭、足额住房和存粮，坚持 30 日立村。</p>'+
-      '<h3>近看街坊，远看天下</h3><p>左键拖动平移，右键旋转，滚轮缩放。军务可调兵、出征。远景关闭街坊人车模拟，沿用同一套粮账。</p>');
+      '<h3>近看街坊，远看天下</h3><p>左键拖动平移，右键旋转，滚轮缩放。军务可调兵、出征。远景关闭街坊人车模拟，沿用同一套粮账。</p>'+
+      '<h3>港口观景</h3><p>在天下舆图点「港口」或按 K，选择商港、水寨、漕港、渔埠、渡港或海港。点船名近看各个泊位，按 P 留影、Esc 返回。观景不改变战役进度。</p>');
   }
   // A touch can open an inspection or confirmation on pointerup. The browser
   // may then target its synthetic click at the new dialog, including its
@@ -1018,9 +1022,11 @@ async function startCampaign(){
       if(e.code==='KeyG'){e.preventDefault();scenicCities()}
       if(e.code==='KeyC')gazetteer();
       if(e.code==='KeyJ')landmarks();
+      if(e.code==='KeyK')portDirectory();
       if(e.code==='KeyP')snap();
       return;
     }
+    if(e.code==='KeyK'&&ctx){command('ports');return}
     if(e.code==='KeyH'||e.code==='KeyC'||e.code==='KeyJ'){
       command(e.code==='KeyH'?'scenery':e.code==='KeyC'?'visit':'vistas');return;
     }
@@ -1075,7 +1081,7 @@ async function startCampaign(){
     revision++;caption();draw();
   }
   world.addEventListener('pointerdown',e=>{
-    if(e.target.closest('.march-pin'))return;
+    if(e.target.closest('.march-pin,.port-pin'))return;
     if(e.button===2&&(stake||press)){
       e.stopPropagation();e.preventDefault();undoPoint();return;
     }

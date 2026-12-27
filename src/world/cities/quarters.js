@@ -8,8 +8,7 @@
   const tau=2*Math.PI,timber=0x714629,bark=0x573923,earth=0x998062;
   const kinds=['relay','garden','kiln','craft'];
 
-  function cart(b,a,c,heading,rand){
-    const y=.27;
+  function cart(b,a,c,heading,rand,y=.27){
     b.place(a,y,c,heading);
     for(const side of [-1,1]){
       b.box(side*.53,.634,.92,.094,.126,4.34,timber,3);
