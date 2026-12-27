@@ -63,6 +63,8 @@
 .live #estimate p{font-size:13px}
 .live #dialog .menu-grid .art{width:24px;margin-right:7px}
 .live #dialog .menu-grid [data-live="new"]{grid-column:1/-1}
+.live #dialog .to-website{color:var(--light);padding:8px 14px;text-underline-offset:4px}
+.live #dialog .to-website:hover{color:var(--gold)}
 
 
 /* Search and policy sheets. Pin the query and filters while browsing 229 seats. */

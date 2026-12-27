@@ -3,6 +3,7 @@
 // the map-only tests. Run against npm start or an offline build via GAME_URL.
 'use strict';
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -13,8 +14,7 @@ const assert=require('node:assert/strict');
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,420))});
     const act=k=>page.locator('[data-act="'+k+'"]:visible').first().click();
     const live=k=>page.locator('[data-live="'+k+'"]:visible').first().click();
-    const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
-    await page.goto(base);
+    await page.goto(gameURL);
     await page.waitForSelector('body.playing #world.is3d');
     await live('map');
     const state=()=>page.evaluate(()=>[s.selected,s.campaignDay,s.hour,s.scenarioId,{...terrain.ctx.view}]);
@@ -166,7 +166,7 @@ const assert=require('node:assert/strict');
       const r=button.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;
     }));
     assert.ok(within);
-    await page.goto(base+'#港口/吴郡渔市/船舷');
+    await page.goto(gameURL+'#港口/吴郡渔市/船舷');
     await page.waitForFunction(()=>document.querySelector('#sight .current')?.textContent==='吴郡渔市');
     assert.equal(await page.locator('.lookouts button.active').innerText(),'渔舟');
     // Rotate while looking at a moored vessel. The net extends beyond
@@ -199,7 +199,7 @@ const assert=require('node:assert/strict');
     }
     await framed(1440,900);
     await framed(390,844);
-    await page.goto(base+'#港口/合浦海港/双桅海船');
+    await page.goto(gameURL+'#港口/合浦海港/双桅海船');
     await page.waitForFunction(()=>document.querySelector('#sight .current')?.textContent==='合浦海港');
     for(const [w,h] of [[568,320],[812,375],[2240,630],[1280,720],[360,780]])await framed(w,h);
     await act('view:city');await act('ports');await act('close');await act('sight');

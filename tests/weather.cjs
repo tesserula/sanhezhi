@@ -3,7 +3,7 @@
 // Run against a local server or the single-file build with GAME_URL.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
+const {gameURL}=require('../tools/game-url.cjs');
 
 async function exercise(browser,flat=false){
   const page=await browser.newPage({reducedMotion:'reduce',
@@ -29,7 +29,7 @@ async function exercise(browser,flat=false){
   const paint=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   const read=()=>page.evaluate(()=>localStorage.getItem('shanhe.chengdu.1'));
   const snapshot=()=>page.evaluate(()=>[HanWeather.time(s),...[...document.querySelectorAll('#towns .town')].map(t=>t.title)]);
-  await page.goto(base);await ready();
+  await page.goto(gameURL);await ready();
   const start=await snapshot();
   assert.equal(start.length,273);
   assert.match(start[9],/成都 · 晴/);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 (async()=>{
@@ -10,7 +11,7 @@ const assert=require('node:assert/strict');
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))});
-    await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    await p.goto(gameURL);
     await p.waitForFunction(()=>document.body.classList.contains('playing'));
     await p.evaluate(()=>{sight();window.audit=[]});
     const count=await p.evaluate(()=>terrain.ctx.geo.towns.length);

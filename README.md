@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/"><img src="docs/readme/shanhe-zhi.webp" width="100%" alt="Shanhe Zhi · Three Kingdoms — the terraces of Ye at dusk. Play in your browser."></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html"><img src="docs/readme/shanhe-zhi.webp" width="100%" alt="Shanhe Zhi · Three Kingdoms — the terraces of Ye at dusk. Play in your browser."></a>
 </h1>
 
 <p align="center">
@@ -9,20 +9,20 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/">Play</a></strong> · <a href="#first-steps">Controls</a> · <a href="#run-locally">Run locally</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
+  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/play.html">Play</a></strong> · <a href="https://yorkiemakoto.github.io/sanhezhi/">Website</a> · <a href="#first-steps">Controls</a> · <a href="#run-locally">Run locally</a> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#战役/219"><img src="docs/readme/campaign-en.webp" width="32%" alt="Choose a scenario and a ruler"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#演武"><img src="docs/readme/skirmish-en.webp" width="32%" alt="Play the battle of Tianshui without touching your campaign save"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#瞿塘峡"><img src="docs/readme/explore-en.webp" width="32%" alt="Explore Qutang Gorge in 3D"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#战役/219"><img src="docs/readme/campaign-en.webp" width="32%" alt="Choose a scenario and a ruler"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#演武"><img src="docs/readme/skirmish-en.webp" width="32%" alt="Play the battle of Tianshui without touching your campaign save"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#瞿塘峡"><img src="docs/readme/explore-en.webp" width="32%" alt="Explore Qutang Gorge in 3D"></a>
 </p>
 
-**The game interface is in Simplified Chinese.** The [controls below](#first-steps) pair English instructions with the buttons you’ll see in the game. Try the [Tianshui skirmish](https://yorkiemakoto.github.io/sanhezhi/#演武) without touching your campaign save.
+**The game interface is in Simplified Chinese.** The [controls below](#first-steps) pair English instructions with the buttons you’ll see in the game. Try the [Tianshui skirmish](https://yorkiemakoto.github.io/sanhezhi/play.html#演武) without touching your campaign save.
 
 ## Thirteen days to Tianshui
 
-The [Hanzhong campaign](https://yorkiemakoto.github.io/sanhezhi/#战役/219) opens in the spring of 219 CE. Zhang Fei commands **13,200 soldiers**. Across the mountains, Zhang He holds Tianshui with **7,100**.
+The [Hanzhong campaign](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/219) opens in the spring of 219 CE. Zhang Fei commands **13,200 soldiers**. Across the mountains, Zhang He holds Tianshui with **7,100**.
 
 Send 10,000 men north at a steady pace (稳进) and the march costs 15,000 rations. It takes thirteen days to reach Tianshui. **Can the 3,200 left behind hold Hanzhong?**
 
@@ -41,8 +41,8 @@ In Chengdu, 300 units of grain are stuck north of the city. Press `B` and mark a
 Or press `V` to set a different course. Choose **通商织造** to develop the silk trade, mark two commercial plots and let the governor decide what goes where. A mulberry grove supplies the weaving workshop. Merchants sell the cloth. The ten-day report shows the receipts, wages and construction costs. Issue a decree to one city, its province or your whole realm. Open **辖城总览** to compare the latest accounts and find cities short of grain or workers.
 
 <p align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#成都/西市/夕照"><img src="docs/readme/chengdu.webp" width="49%" alt="Visit Chengdu’s western market at dusk"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#吴郡/水巷"><img src="docs/readme/wu.webp" width="49%" alt="Visit the canals of Wu"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#成都/西市/夕照"><img src="docs/readme/chengdu.webp" width="49%" alt="Visit Chengdu’s western market at dusk"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#吴郡/水巷"><img src="docs/readme/wu.webp" width="49%" alt="Visit the canals of Wu"></a>
   <br>
   <sub>Click either view to visit Chengdu’s western market or the canals of Wu.</sub>
 </p>
@@ -51,11 +51,11 @@ Press `K` to browse **50 ports** across 48 cities. Visit Jiangling’s cargo wha
 
 It can be raining in Jiangling while the sun shines over Chengdu. Press `M`, select a city and open the weather panel at the top left for local winds and a 24-hour forecast. Press `H` and choose 天气 to see the same city gate in rain, snow, fog or blowing sand.
 
-Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/#战役/222). Recruit from a roster of 285 officers and regional leaders. March along **610 routes** connecting **272 cities, settlements and passes**. Take every stronghold to win.
+Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/222). Recruit from a roster of 285 officers and regional leaders. March along **610 routes** connecting **272 cities, settlements and passes**. Take every stronghold to win.
 
-Follow the caravan routes west from the Jade Gate. Cross the Pamirs and turn south toward [Mathura](https://yorkiemakoto.github.io/sanhezhi/#秣菟罗/红砂岩塔院), or take the western road to [Ctesiphon](https://yorkiemakoto.github.io/sanhezhi/#泰西封/安息王庭) and [Palmyra](https://yorkiemakoto.github.io/sanhezhi/#帕尔米拉/绿洲大柱廊). The 31 settlements along these routes form six playable groups in each scenario.
+Follow the caravan routes west from the Jade Gate. Cross the Pamirs and turn south toward [Mathura](https://yorkiemakoto.github.io/sanhezhi/play.html#秣菟罗/红砂岩塔院), or take the western road to [Ctesiphon](https://yorkiemakoto.github.io/sanhezhi/play.html#泰西封/安息王庭) and [Palmyra](https://yorkiemakoto.github.io/sanhezhi/play.html#帕尔米拉/绿洲大柱廊). The 31 settlements along these routes form six playable groups in each scenario.
 
-Explore twelve settlements on the Korean Peninsula and in the Japanese archipelago. Visit the [iron market at Gimhae](https://yorkiemakoto.github.io/sanhezhi/#狗邪/铁市), follow the [strait crossings](https://yorkiemakoto.github.io/sanhezhi/#天下/对马海峡) through Tsushima and Iki, or see the [elevated ceremonial hall at Yoshinogari](https://yorkiemakoto.github.io/sanhezhi/#吉野里/北内郭祭殿).
+Explore twelve settlements on the Korean Peninsula and in the Japanese archipelago. Visit the [iron market at Gimhae](https://yorkiemakoto.github.io/sanhezhi/play.html#狗邪/铁市), follow the [strait crossings](https://yorkiemakoto.github.io/sanhezhi/play.html#天下/对马海峡) through Tsushima and Iki, or see the [elevated ceremonial hall at Yoshinogari](https://yorkiemakoto.github.io/sanhezhi/play.html#吉野里/北内郭祭殿).
 
 [Scenario list](docs/guide.md#实时天下战役) · [Illustrated atlas](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [Water rendering comparison](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [Historical geography](docs/历史地理.md)
 
@@ -63,9 +63,9 @@ Explore twelve settlements on the Korean Peninsula and in the Japanese archipela
 
 | Start here | What to do |
 | --- | --- |
-| [Skirmish · 天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武) | Press `Home` to see both armies and click **开战** to start. Use `1`–`4` to select a unit. Click the ground to move or an enemy flag to attack. Press `Space` to pause and `C` to follow a soldier. |
-| [Campaign · 天下战役](https://yorkiemakoto.github.io/sanhezhi/) | A fresh save opens in Chengdu, paused. Press `V` for decrees and reports, `B` to zone land, `Space` to start the clock, `M` for the realm map and `G` for the city list. Choose **军务 → 调兵 / 出征** to dispatch troops. |
-| [Explore · 山川巡游](https://yorkiemakoto.github.io/sanhezhi/#瞿塘峡) | Drag to pan, right-drag to orbit and scroll to zoom. Press `J` to visit another landmark, `P` to save a clean screenshot or `H` to return to the campaign. |
+| [Skirmish · 天水演武](https://yorkiemakoto.github.io/sanhezhi/play.html#演武) | Press `Home` to see both armies and click **开战** to start. Use `1`–`4` to select a unit. Click the ground to move or an enemy flag to attack. Press `Space` to pause and `C` to follow a soldier. |
+| [Campaign · 天下战役](https://yorkiemakoto.github.io/sanhezhi/play.html) | A fresh save opens in Chengdu, paused. Press `V` for decrees and reports, `B` to zone land, `Space` to start the clock, `M` for the realm map and `G` for the city list. Choose **军务 → 调兵 / 出征** to dispatch troops. |
+| [Explore · 山川巡游](https://yorkiemakoto.github.io/sanhezhi/play.html#瞿塘峡) | Drag to pan, right-drag to orbit and scroll to zoom. Press `J` to visit another landmark, `P` to save a clean screenshot or `H` to return to the campaign. |
 
 For city planning, battlefield controls and save management, see the [player’s guide](docs/guide.md) in Chinese.
 
@@ -79,7 +79,7 @@ cd sanhezhi
 npm start
 ```
 
-Open [127.0.0.1:4173](http://127.0.0.1:4173/) with hardware acceleration enabled. Without WebGL 2, you can still manage cities and move troops on the 2D map.
+Open the [homepage](http://127.0.0.1:4173/) or [play directly](http://127.0.0.1:4173/play.html). Enable hardware acceleration for 3D. Without WebGL 2, you can still manage cities and move troops on the 2D map.
 
 Click or press a key to start the soundtrack. Adjust music and effects separately in **菜单** (Menu) or use the speaker button in battle. The four instrumental themes and seven sound effects also work offline.
 

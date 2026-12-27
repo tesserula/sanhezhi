@@ -2,6 +2,7 @@
 // Check an actual sea crossing from the campaign controls, then visit both shores.
 'use strict';
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -11,7 +12,7 @@ const assert=require('node:assert/strict');
     p.on('pageerror',e=>errors.push(e.stack));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))});
     const click=k=>p.locator('[data-live="'+k+'"]:visible').first().click();
-    await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    await p.goto(gameURL);
     await p.waitForSelector('body.playing #world.is3d');
     const [home,from,to]=await p.evaluate(()=>['伊都','一支','对马'].map(name=>s.cities.find(c=>c.name===name).id));
     await click('menu');await click('new');

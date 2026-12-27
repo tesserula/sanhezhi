@@ -2,9 +2,9 @@
 'use strict';
 // Use the production Worker and ordinary orders. Only accelerate the wall clock.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 const shots=process.env.RIVAL_SHOTS;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 async function check(browser,mobile){
@@ -35,7 +35,7 @@ async function check(browser,mobile){
     assert.deepEqual(data,{visible:true,overflow:[]});
   };
   try{
-    await page.goto(base+'#live');
+    await page.goto(gameURL+'#live');
     await page.waitForSelector('body.playing');
     await click('council:law',page);
     await click('c-aim:1');await dialogReady();

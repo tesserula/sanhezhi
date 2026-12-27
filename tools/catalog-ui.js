@@ -4,7 +4,7 @@
 const points=JSON.parse(document.getElementById('records').textContent);
 const search=document.getElementById('query'),region=document.getElementById('region');
 const results=document.getElementById('atlas'),buttons=[...document.querySelectorAll('[data-tab]')];
-const base=new URL(location.protocol==='file:'?'../山河志.html':'../',location.href);
+const base=new URL(location.protocol==='file:'?'../山河志.html':'../play.html',location.href);
 const address=ref=>base.href+'#'+ref.split('/').map(encodeURIComponent).join('/');
 document.getElementById('allMap').href=address('天下');
 const main=['成都','长安','洛阳','邺城','吴郡','襄阳','江陵','建业','许昌','汉中','永安','下邳'];

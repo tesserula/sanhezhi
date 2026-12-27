@@ -2,6 +2,7 @@
 
 'use strict';
 const {chromium}=require('playwright');
+const {siteURL}=require('../tools/game-url.cjs');
 const path=require('node:path'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const root=path.join(__dirname,'..');
@@ -16,7 +17,7 @@ const root=path.join(__dirname,'..');
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,280))});
    p.on('request',r=>{if(local&&/^http/.test(r.url()))errors.push(r.url())});
    const base=local?pathToFileURL(path.join(root,'docs/城邑图录.html')).href:
-     new URL('docs/城邑图录.html',process.env.GAME_URL||'http://127.0.0.1:4173/').href;
+     new URL('docs/城邑图录.html',siteURL).href;
    await p.goto(base);await p.waitForSelector('article');
    const cards=p.locator('article'),query=p.locator('#query');
    assert.equal(await cards.count(),272);

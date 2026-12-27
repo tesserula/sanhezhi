@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/"><img src="docs/readme/shanhe-zhi.webp" width="100%" alt="山河志 · 三国 — 夕照下的邺城三台，点击进入游戏"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html"><img src="docs/readme/shanhe-zhi.webp" width="100%" alt="山河志 · 三国 — 夕照下的邺城三台，点击进入游戏"></a>
 </h1>
 
 <p align="center">
@@ -8,18 +8,18 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/">在线游玩</a></strong> · <a href="docs/guide.md">玩家手册</a> · <a href="#运行与构建">本地运行</a> · <a href="README.md" lang="en">English</a>
+  <strong><a href="https://yorkiemakoto.github.io/sanhezhi/play.html">在线游玩</a></strong> · <a href="https://yorkiemakoto.github.io/sanhezhi/">官网</a> · <a href="docs/guide.md">玩家手册</a> · <a href="#运行与构建">本地运行</a> · <a href="README.md" lang="en">English</a>
 </p>
 
 <p align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#战役/219"><img src="docs/readme/campaign.webp" width="32%" alt="天下战役，选择年代和君主"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#演武"><img src="docs/readme/skirmish.webp" width="32%" alt="天水演武，直接指挥张飞对阵张郃"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#瞿塘峡"><img src="docs/readme/explore.webp" width="32%" alt="山川巡游，从瞿塘峡开始自由观景"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#战役/219"><img src="docs/readme/campaign.webp" width="32%" alt="天下战役，选择年代和君主"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#演武"><img src="docs/readme/skirmish.webp" width="32%" alt="天水演武，直接指挥张飞对阵张郃"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#瞿塘峡"><img src="docs/readme/explore.webp" width="32%" alt="山川巡游，从瞿塘峡开始自由观景"></a>
 </p>
 
 ## 张飞北上，谁守汉中？
 
-[汉中之战](https://yorkiemakoto.github.io/sanhezhi/#战役/219)，219 年三月。张飞驻守汉中，手里有 **13,200 人**。秦岭另一头，张郃守天水，兵力 **7,100 人**。选「稳进」，一万人的队伍要带上 15,000 份军粮，十三日后才能抵达。出发当天，汉中就只剩 **3,200 人**。
+[汉中之战](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/219)，219 年三月。张飞驻守汉中，手里有 **13,200 人**。秦岭另一头，张郃守天水，兵力 **7,100 人**。选「稳进」，一万人的队伍要带上 15,000 份军粮，十三日后才能抵达。出发当天，汉中就只剩 **3,200 人**。
 
 [![战役实机，三月初四，张飞率一万人从汉中向天水行军，距抵达还有九日二十一时](docs/readme/hanzhong.jpg)](docs/guide.md#第一局可以试什么)
 
@@ -27,7 +27,7 @@
 
 两军接战，天下时钟停下，轮到你布阵。张飞坐镇中军，号令范围内的部队受击时，士气损失减少 20%。让他率[亲骑冲锋](docs/screenshots/野战战马冲锋.webp)，就有机会从侧翼破阵，前排却可能失去主将的照应。
 
-想先打一场，可以打开[天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武)，按 `Home` 俯瞰两军，点「开战」。空格暂停，`1` 至 `4` 选兵，`C` 跟随前排士兵。演武独立运行，不会改动战役存档。
+想先打一场，可以打开[天水演武](https://yorkiemakoto.github.io/sanhezhi/play.html#演武)，按 `Home` 俯瞰两军，点「开战」。空格暂停，`1` 至 `4` 选兵，`C` 跟随前排士兵。演武独立运行，不会改动战役存档。
 
 ## 成都北门外的 144 米
 
@@ -36,8 +36,8 @@
 也可以按 `V`，给成都换个方向。选「通商织造」，划两块商贸用地，交给太守安排。先种桑，再织锦，等商贩开市，翻开旬报看第一笔锦钱能抵多少工费。你可以只改成都的城令，也可以推行到益州或全部辖城。打开「辖城总览」，看看各地收支和哪些城缺粮、缺人。[照着营造手册试三种开局 →](docs/city-management/成都营造手册.md#在成都试三种开局)
 
 <p align="center">
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#成都/西市/夕照"><img src="docs/readme/chengdu.webp" width="49%" alt="进入夕照下的成都西市"></a>
-  <a href="https://yorkiemakoto.github.io/sanhezhi/#吴郡/水巷"><img src="docs/readme/wu.webp" width="49%" alt="进入吴郡水巷，沿河看桥市与舟船"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#成都/西市/夕照"><img src="docs/readme/chengdu.webp" width="49%" alt="进入夕照下的成都西市"></a>
+  <a href="https://yorkiemakoto.github.io/sanhezhi/play.html#吴郡/水巷"><img src="docs/readme/wu.webp" width="49%" alt="进入吴郡水巷，沿河看桥市与舟船"></a>
   <br>
   <sub>点击实机画面走进成都西市或吴郡水巷。观景时按 J 巡游山川，按 P 留下无界面截图。</sub>
 </p>
@@ -46,11 +46,11 @@
 
 江陵大雨时，成都也许还晒着太阳。按 `M` 展开天下图，点城名，再点左上角的天气牌，查看当地风向和未来一天的预报。按 `H` 进入观景，还能在同一座城楼前试看雨、雪、雾和风沙。
 
-从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/#战役/222)，**285 位武将与地方首领**分布在 **9 个剧本**中。你可以选择任一势力，沿 **610 条路线**调兵，攻下全部 **272 座城邑与关隘**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
+从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/222)，**285 位武将与地方首领**分布在 **9 个剧本**中。你可以选择任一势力，沿 **610 条路线**调兵，攻下全部 **272 座城邑与关隘**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
 
-从玉门出关，经过疏勒，到巴克特拉向南翻山，探访[秣菟罗的红砂岩塔院](https://yorkiemakoto.github.io/sanhezhi/#秣菟罗/红砂岩塔院)。也可以从木鹿一路西行，走入[泰西封王庭](https://yorkiemakoto.github.io/sanhezhi/#泰西封/安息王庭)和[帕尔米拉大柱廊](https://yorkiemakoto.github.io/sanhezhi/#帕尔米拉/绿洲大柱廊)。西域、中亚、印度及周边、中东的 31 座城邑分属六组可选势力。
+从玉门出关，经过疏勒，到巴克特拉向南翻山，探访[秣菟罗的红砂岩塔院](https://yorkiemakoto.github.io/sanhezhi/play.html#秣菟罗/红砂岩塔院)。也可以从木鹿一路西行，走入[泰西封王庭](https://yorkiemakoto.github.io/sanhezhi/play.html#泰西封/安息王庭)和[帕尔米拉大柱廊](https://yorkiemakoto.github.io/sanhezhi/play.html#帕尔米拉/绿洲大柱廊)。西域、中亚、印度及周边、中东的 31 座城邑分属六组可选势力。
 
-朝鲜半岛和日本列岛有十二处聚落。到[狗邪铁市](https://yorkiemakoto.github.io/sanhezhi/#狗邪/铁市)看铁料交易，沿[对马海峡](https://yorkiemakoto.github.io/sanhezhi/#天下/对马海峡)经一支到北九州，再去[吉野里北内郭](https://yorkiemakoto.github.io/sanhezhi/#吉野里/北内郭祭殿)看高床祭殿。
+朝鲜半岛和日本列岛有十二处聚落。到[狗邪铁市](https://yorkiemakoto.github.io/sanhezhi/play.html#狗邪/铁市)看铁料交易，沿[对马海峡](https://yorkiemakoto.github.io/sanhezhi/play.html#天下/对马海峡)经一支到北九州，再去[吉野里北内郭](https://yorkiemakoto.github.io/sanhezhi/play.html#吉野里/北内郭祭殿)看高床祭殿。
 
 [全部剧本](docs/guide.md#实时天下战役) · [城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [水景对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [历史地理](docs/历史地理.md)
 
@@ -64,7 +64,7 @@ cd sanhezhi
 npm start
 ```
 
-打开 [127.0.0.1:4173](http://127.0.0.1:4173/)。建议开启浏览器硬件加速。没有 WebGL 2 时，仍可用二维舆图经营和调兵。
+打开[本地官网](http://127.0.0.1:4173/)或[直接进入游戏](http://127.0.0.1:4173/play.html)。建议开启浏览器硬件加速。没有 WebGL 2 时，仍可用二维舆图经营和调兵。
 
 首次点击或按键后会响起配乐。右上角「菜单」和战场的扬声器按钮都能分别调整配乐与音效。四首场景配乐、七种音效也随离线版一起提供。
 

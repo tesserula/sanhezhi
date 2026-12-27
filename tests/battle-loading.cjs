@@ -3,8 +3,8 @@
 // Hold a real response until every other pack is ready. The first camera
 // follows the commander, so even the off-camera archers must block entry.
 const {chromium}=require('playwright');
+const {gameURL,siteURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 async function restore(browser){
   const G=require('../src/game.js');
   const {chengduSimulation}=require('../src/campaign/simulation.js');
@@ -32,7 +32,7 @@ async function restore(browser){
   let release;
   const held=new Promise(resolve=>release=resolve);
   await page.route('**/battle_arms_mesh.bin',async r=>{await held;await r.continue()});
-  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.goto(gameURL,{waitUntil:'domcontentloaded'});
   await page.getByText('正在载入兵器').waitFor();
   assert.ok(await page.locator('#battlefield').isHidden());
   assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).battle.elapsed,saveKey),elapsed);
@@ -53,14 +53,15 @@ async function restore(browser){
 async function check(browser){
   const page=await browser.newPage({viewport:{width:1280,height:720}});
   page.setDefaultTimeout(20000);
+  const assets=siteURL+'assets/';
   const requests=[],errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{
     if(/WebGLProgram|INVALID_OPERATION|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,200));
   });
   page.on('request',r=>{
-    if(/^https?:/.test(r.url())&&!r.url().startsWith(base))errors.push('请求超出了站点目录 '+r.url());
-    if(r.url().startsWith(base+'assets/'))requests.push(r.url().slice(base.length+7));
+    if(/^https?:/.test(r.url())&&!r.url().startsWith(siteURL))errors.push('请求超出了站点目录 '+r.url());
+    if(r.url().startsWith(assets))requests.push(r.url().slice(assets.length));
   });
   await page.addInitScript(()=>{
     window.atEntry={names:[],progress:[]};
@@ -85,7 +86,7 @@ async function check(browser){
   let release;
   const gate=new Promise(resolve=>release=resolve);
   await page.route('**/battle_archer_mesh.bin',async r=>{await gate;await r.continue()},{times:1});
-  const go=()=>page.goto(base+'?view=horse#演武',{waitUntil:'domcontentloaded'});
+  const go=()=>page.goto(new URL('?view=horse#演武',gameURL).href,{waitUntil:'domcontentloaded'});
   const cover=page.locator('.battle-loading'),field=page.locator('#battlefield');
   let continueKernel;
   const waitKernel=new Promise(resolve=>continueKernel=resolve);
@@ -158,7 +159,7 @@ async function check(browser){
   assert.deepEqual(errors,[]);
   console.log('Wasm 请求失败时战场可使用 JavaScript 开局');
   const before=requests.length;
-  await page.goto(base+'?engine=js#演武',{waitUntil:'domcontentloaded'});
+  await page.goto(new URL('?engine=js#演武',gameURL).href,{waitUntil:'domcontentloaded'});
   await field.waitFor();
   assert.equal(await field.getAttribute('data-formations'),'js');
   assert.equal(await field.locator('.battle-canvas').getAttribute('data-motion'),'js');

@@ -3,7 +3,7 @@
 // Optional WebGL checks for camera-relative masks and streamed ground cover.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
+const {gameURL}=require('../tools/game-url.cjs');
 
 async function check(browser,viewport){
   const page=await browser.newPage({viewport,reducedMotion:'reduce'});
@@ -13,7 +13,7 @@ async function check(browser,viewport){
     if(m.type()==='error'||/WebGL: INVALID_/.test(m.text()))errors.push(m.text().slice(0,400));
   });
   try{
-    await page.goto(base+'#华山');
+    await page.goto(gameURL+'#华山');
     await page.waitForSelector('body.playing.scenic #world.is3d');
     const report=await page.evaluate(()=>{
       const ctx=terrain.ctx,{geo,uniforms,scene}=ctx;

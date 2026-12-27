@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const game=require('../src/game.js');
 const id=name=>game.atlas.places.find(c=>c.name===name).id;
-const url=process.env.GAME_URL||'http://127.0.0.1:4173/';
 async function check(browser,flat){
   const p=await browser.newPage({viewport:{width:1360,height:814},reducedMotion:'reduce'});
   const errors=[];
@@ -33,7 +33,7 @@ async function check(browser,flat){
       }),name+' 首府标记');
       await click('begin');await arrive(name);
     };
-    await p.goto(url);await arrive('成都');
+    await p.goto(gameURL);await arrive('成都');
     await click('roster');
     for(const [key,count] of [['西域与中亚',9],['印度及周边',11],['中东',11]]){
       await p.selectOption('#realm-filter select',key);

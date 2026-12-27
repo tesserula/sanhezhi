@@ -3,6 +3,7 @@
 // Optional WebGL sweep through the same live city switcher used by the player.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try{
@@ -10,7 +11,7 @@ const {chromium}=require('playwright');
     const errors=[];
     p.on('pageerror',e=>errors.push(e.stack||e.message));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))});
-    await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    await p.goto(gameURL);
     await p.waitForSelector('body.playing #world.is3d');
     const all=await p.evaluate(()=>s.cities.map(c=>[c.name,c.f]));
     const seen=new Set();

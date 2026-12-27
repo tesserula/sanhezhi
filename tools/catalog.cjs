@@ -4,6 +4,7 @@
 // Produce the illustrated gazetteer with the same camera anchors, labels,
 // plans and season data that the playable version uses.
 const {chromium}=require('playwright');
+const {gameURL}=require('./game-url.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),output=path.join(root,'docs','城邑图录.html');
 const cache=process.env.ATLAS_CACHE;
@@ -15,7 +16,7 @@ async function record(){
     const page=await browser.newPage({viewport:{width:1104,height:684},reducedMotion:'reduce'});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,440))});
-    await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    await page.goto(gameURL);
     await page.waitForSelector('body.playing #world.is3d');
     const [cities,sites]=await page.evaluate(async()=>{
       sight();await document.fonts.ready;

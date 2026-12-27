@@ -3,10 +3,10 @@
 // Observe the real Web Audio graph in Chrome, including decoded samples,
 // regardless of whether the test machine has a physical output device.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 const offline=pathToFileURL(path.resolve(__dirname,'../山河志.html')).href;
 
 function listen(){
@@ -119,7 +119,7 @@ async function delayedAudio(browser){
   const held=new Promise(done=>release=done);
   await page.route('**/audio/realm.mp3',async route=>{await held;await route.continue()});
   await page.route('**/audio/scenic.mp3',route=>route.fulfill({body:'broken'}));
-  await page.goto(base);
+  await page.goto(gameURL);
   await page.waitForSelector('body.playing #world.is3d');
   await page.keyboard.press('Shift');
   await page.waitForFunction(()=>probe.music.length===1);
@@ -141,7 +141,7 @@ async function delayedAudio(browser){
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try{
-    await check(browser,base);
+    await check(browser,gameURL);
     await check(browser,offline);
     await delayedAudio(browser);
   }finally{await browser.close()}

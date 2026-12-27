@@ -2,8 +2,8 @@
 // Run with npm start or point GAME_URL at the Pages / offline build.
 'use strict';
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 
 async function check(browser,mobile){
   const viewport=mobile?{width:390,height:844}:{width:1440,height:900};
@@ -37,7 +37,7 @@ async function check(browser,mobile){
     });
   }
   try{
-    await page.goto(base+'#战役/'+year);
+    await page.goto(gameURL+'#战役/'+year);
     await live('begin');
     await page.waitForSelector('body.playing #world.is3d');
     await page.waitForFunction(y=>s.scenarioId===y&&!atlas.hasAttribute('aria-busy'),year);
@@ -93,9 +93,9 @@ async function check(browser,mobile){
     await click(pin);await scene('悬泉置');
     await act('sight');await pin.waitFor();
     assert.deepEqual(await state(),map);
-    await page.goto(base+'#都江堰');const weir=await scene('湔堋');
-    await page.goto(base+'#湔堋/堰头');assert.ok(await scene('湔堋')<weir*.6);
-    await page.goto(base+'#悬泉置/地势');await scene('悬泉置');
+    await page.goto(gameURL+'#都江堰');const weir=await scene('湔堋');
+    await page.goto(gameURL+'#湔堋/堰头');assert.ok(await scene('湔堋')<weir*.6);
+    await page.goto(gameURL+'#悬泉置/地势');await scene('悬泉置');
     assert.equal(await page.locator('#sight [data-act="passView"]').innerText(),'近看细节');
     await esc();await pin.waitFor();
     assert.deepEqual(await state(),map);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 
 async function check(browser,url,offline){
   const page=await browser.newPage({viewport:{width:1920,height:958},reducedMotion:'reduce'});
@@ -85,7 +85,7 @@ async function check(browser,url,offline){
     let attempts=0;
     await page.route('**/atlas.wasm',route=>{attempts++;return route.fulfill({body:'invalid wasm'})});
     for(const query of ['?engine=js','']){
-      await page.goto(url+query+'#天下');
+      await page.goto(new URL(query+'#天下',url).href);
       await page.waitForSelector('body.playing #world.is3d');
       assert.equal(await page.evaluate(()=>terrain.ctx.canvas.dataset.map),'js');
       assert.equal(attempts,query?0:1);
@@ -99,7 +99,7 @@ async function check(browser,url,offline){
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try{
-    await check(browser,base,false);
+    await check(browser,gameURL,false);
     await check(browser,pathToFileURL(path.resolve(__dirname,'../山河志.html')).href,true);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

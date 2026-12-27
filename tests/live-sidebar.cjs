@@ -2,6 +2,7 @@
 'use strict';
 // Run with the local game server and Playwright, in an isolated campaign.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 
 (async()=>{
@@ -23,7 +24,7 @@ const assert=require('node:assert/strict');
       await page.waitForTimeout(350);
       await panel.screenshot({path:process.env.HUD_SHOTS+'/'+name+'.png'});
     };
-    await page.goto((process.env.GAME_URL||'http://127.0.0.1:4173/')+'#live');
+    await page.goto(gameURL+'#live');
     await page.waitForSelector('body.playing');
     const start=await snapshot();
     assert.ok((await panel.boundingBox()).width<=260);

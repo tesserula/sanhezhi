@@ -3,7 +3,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
+const {gameURL}=require('../tools/game-url.cjs');
 
 async function monitor(browser,options={}){
   const page=await browser.newPage({viewport:{width:1280,height:720},...options});
@@ -79,7 +79,7 @@ async function gated(browser){
   });
   const transfers=[];
   page.on('request',r=>transfers.push(new URL(r.url()).pathname.split('/').pop()));
-  await page.goto(base+'#港口/巴丘水寨/随船',{waitUntil:'domcontentloaded'});
+  await page.goto(gameURL+'#港口/巴丘水寨/随船',{waitUntil:'domcontentloaded'});
   const bar=page.getByRole('progressbar',{name:'游戏加载进度'});
   await bar.waitFor();
   await page.waitForFunction(()=>window.finishSurvey&&openingTrace.progress.at(-1)>23);
@@ -111,7 +111,7 @@ async function gated(browser){
 async function retry(browser){
   const {page,done}=await monitor(browser,{reducedMotion:'reduce',viewport:{width:390,height:844}});
   await page.route('**/terrain.bin',r=>r.abort(),{times:1});
-  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.goto(gameURL,{waitUntil:'domcontentloaded'});
   const retry=page.getByRole('button',{name:'重新加载'});
   await retry.waitFor();
   assert.match(await page.locator('#loading p').innerText(),/失败/);
@@ -134,7 +134,7 @@ async function fallback(browser){
       return type==='webgl2'?null:old.call(this,type,...args);
     };
   });
-  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.goto(gameURL,{waitUntil:'domcontentloaded'});
   const trace=await done();
   assert.ok(trace.full.flat&&trace.transition);
   assert.ok(await page.evaluate(()=>!!localStorage.getItem('shanhe.chengdu.1')));

@@ -4,7 +4,7 @@
 // Count completed render calls. Avoid readPixels stalls during the sample.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
+const {gameURL}=require('../tools/game-url.cjs');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try{
@@ -14,7 +14,7 @@ const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,350))});
-    await page.goto(base);
+    await page.goto(gameURL);
     await page.waitForSelector('body.live.playing #world.is3d');
     const results=await page.evaluate(async()=>{
       const c=terrain.ctx,gl=c.renderer.getContext(),rows=[];

@@ -2,10 +2,10 @@
 'use strict';
 // Real clicks, real campaign Worker and real WebGL projection. No save editing.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 
 async function campaign(browser,{touch=false,packed=false,flat=false}={}){
   const p=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1440,height:900},
@@ -55,7 +55,7 @@ async function campaign(browser,{touch=false,packed=false,flat=false}={}){
     if(touch)await p.touchscreen.tap(u+offset,v);else await p.mouse.click(u+offset,v);
   };
   try{
-    await p.goto(packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:base);
+    await p.goto(packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:gameURL);
     await city(8);
     assert.equal(await p.evaluate(()=>Boolean(terrain?.active)),!flat);
     await snap('chengdu');

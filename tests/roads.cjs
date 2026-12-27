@@ -3,10 +3,10 @@
 // Use the game's actual camera, pointer handlers and Worker. Each scenario
 // starts in its own browser context. No campaign or storage writes via JS.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 const shots=process.env.ROAD_SHOTS;
 
 async function play(browser,scenario){
@@ -68,7 +68,7 @@ async function play(browser,scenario){
   };
   const a=[-690,-2020],turn=[-565,-2258],end=[-361,-2052];
   try{
-    await p.goto(scenario==='link'?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:base);
+    await p.goto(scenario==='link'?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:gameURL);
     await p.waitForSelector(flat?'body.playing.no-volume':'body.playing #world.is3d');
     await p.evaluate(()=>document.fonts.ready);
     const initial=await read();

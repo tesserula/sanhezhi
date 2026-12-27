@@ -3,14 +3,14 @@
 // Run against either the development server or the bundled file. All saves
 // used for date and stock edge cases live only in the test browser context.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const key='shanhe.chengdu.1';
 
 async function check(browser,offline){
-  const url=offline?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:
-    process.env.GAME_URL||'http://127.0.0.1:4173/';
+  const url=offline?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:gameURL;
   const page=await browser.newPage({viewport:{width:1440,height:900},hasTouch:true});
   require('./fast-clock.cjs')(page);
   const errors=[];

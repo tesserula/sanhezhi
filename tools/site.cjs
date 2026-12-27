@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const load = file => fs.readFileSync(path.join(root, file));
 const read = file => load(file).toString('utf8');
-const entry = () => read('index.html').replace(/<script id="source-entry">[\s\S]*?<\/script>/, '');
+const entry = () => read('play.html').replace(/<script id="source-entry">[\s\S]*?<\/script>/, '');
 const notices = ['NOTICE.txt', 'LICENSE', 'assets/OFL.txt', 'vendor/THREE-LICENSE.txt', 'data/NOTICE.txt'];
 const field = 'assets/field.wasm';
 const atlas = 'assets/atlas.wasm';

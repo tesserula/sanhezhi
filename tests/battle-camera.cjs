@@ -3,8 +3,8 @@
 // Exercise the real renderer, pointer capture and drill. Instrument only
 // the test page so we can distinguish a camera gesture from a sent order.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
-const url=process.env.GAME_URL||'http://127.0.0.1:4173/';
 const nearly=(a,b,e=.001)=>assert.ok(Math.abs(a-b)<e,a+' ≠ '+b);
 
 async function check(browser){
@@ -25,7 +25,7 @@ async function check(browser){
         }});
       })();\n`+await response.text()});
   });
-  await page.goto(url+'#演武');
+  await page.goto(gameURL+'#演武');
   await page.locator('#battlefield').waitFor();
   const mouse=page.mouse,k=page.keyboard,cmd=id=>page.locator('[data-battle-command="'+id+'"]');
   const frames=(n=2)=>page.evaluate(n=>new Promise(done=>{

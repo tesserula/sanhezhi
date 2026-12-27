@@ -5,6 +5,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
+const {gameURL}=require('./game-url.cjs');
 
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -13,7 +14,7 @@ const {chromium}=require('playwright');
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
-    await page.goto((process.env.GAME_URL||'http://127.0.0.1:4173/')+'#live');
+    await page.goto(gameURL+'#live');
     await page.waitForSelector('body.playing #world.is3d');
     const atlas=await page.evaluate(async()=>{
       const ctx=terrain.ctx,T=THREE,land=chengduWorks(),catalog=chengduCatalog();

@@ -75,7 +75,7 @@ function select(i){
   const s=records[i];
   $('#before').src=s.before;$('#after').src=s.after;
   $('#shot').textContent=s.name;$('#desc').textContent=s.desc;
-  $('#play').href=(location.protocol==='file:'?'../山河志.html':'../')+'#'+s.name;
+  $('#play').href=(location.protocol==='file:'?'../山河志.html':'../play.html')+'#'+s.name;
   document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
 }
 records.forEach((s,i)=>{

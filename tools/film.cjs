@@ -7,6 +7,7 @@
  * All distances in the shot list are kilometres, angles are radians.
  */
 const {chromium}=require('playwright');
+const {gameURL}=require('./game-url.cjs');
 const {spawn}=require('node:child_process');
 const {once}=require('node:events');
 const path=require('node:path'),fs=require('node:fs');
@@ -79,7 +80,7 @@ async function capture(){
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,330))});
-    await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    await page.goto(gameURL);
     await page.waitForSelector('body.playing #world.is3d');
     await page.evaluate(async()=>{
       sight();terrain.resize();await document.fonts.ready;

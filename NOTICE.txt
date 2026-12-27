@@ -35,3 +35,8 @@ offline HTML file does not change those terms.
   adapted for the game. See tools/README.md in the source repository for
   the model import process. The project grants no additional license to
   those models under the MPL.
+
+* Website key art and title lettering in assets/site/ were created for
+  Shanhe Zhi with OpenAI image generation. The other scene illustrations
+  are in-engine captures. The 30-second preview journey.mp4 combines
+  in-engine footage with the game's existing realm theme, 山河入望.

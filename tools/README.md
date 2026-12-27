@@ -92,7 +92,9 @@ node tools/film.cjs
 npm run build
 ```
 
-这些命令分别更新 `assets/vistas.webp`、`docs/城邑图录.html`、`docs/screenshots` 中的预设镜头、`docs/山河志-三维实机.mp4` 和离线文件。`node tools/film.cjs draft` 只试拍部分帧。切换渲染服务请设置 `GAME_URL`，默认使用 `http://127.0.0.1:4173/`。
+这些命令分别更新 `assets/vistas.webp`、`assets/antiquities.webp`、`docs/城邑图录.html`、`docs/screenshots` 中的预设镜头、`docs/山河志-三维实机.mp4` 和离线文件。`node tools/film.cjs draft` 只试拍部分帧。
+
+实机取景工具和浏览器测试默认打开 `http://127.0.0.1:4173/play.html`。通过 `GAME_URL` 指定项目目录时，工具会自动补上 `play.html`。也可以直接指定游戏页面或离线 HTML 文件的网址。
 
 ### 舟船与港口
 
@@ -119,6 +121,7 @@ npm run build
 在上述终端保留 `NODE_PATH`，确保默认端口服务运行，且生成的游戏和图录均为最新版本。
 
 ```sh
+node tests/website.cjs
 node tests/play.cjs
 node tests/audio.cjs
 node tests/realm.cjs
@@ -141,6 +144,7 @@ CYCLES=2 node tests/cities.cjs
 node tests/catalog.cjs
 ```
 
+- `website.cjs` 核对官网首屏加载、窄屏导航、影音播放、史料链接、进入和返回游戏、旧书签。
 - `play.cjs` 测试离线和本机服务的地图操作、观景、无界面截图、旧链接、存档保护和 WebGL 恢复。
 - `realm.cjs` 测试跨城营造、汉中出征、攻取并接管天水、太守与外交、换势力和在途读档。可用 `MODE=desktop`、`touch`、`flat` 或 `packed` 分别运行键鼠、模拟触屏、二维兼容或离线单文件测试。
 - `weather.cjs` 对比云层开关、雨雪和风沙实际渲染的像素，核对城市预报、跨日存读档、观景预览、窄屏布局及二维舆图。`npm test` 中的 `weather.test.js` 覆盖战役历、天气场连续性、海拔、风向和不同区域的季节差异。
@@ -163,7 +167,7 @@ node tests/catalog.cjs
 - `cities.cjs` 连续渲染各城与山川，检查 WebGL、缓存和近景切换。`CYCLES` 控制遍历城关的轮数。
 - `catalog.cjs` 测试图录筛选、缩略图、城市与山川跳转、窄屏和战役进度，兼顾在线与离线入口。
 
-验证 Pages 项目子路径时，先在本地将 `dist/` 挂载到 `/sanhezhi/`。可在项目根目录执行以下命令，再在测试终端设置 `export GAME_URL=http://127.0.0.1:4188/sanhezhi/`。网址末尾保留斜线。
+验证 Pages 项目子路径时，先在本地将 `dist/` 挂载到 `/sanhezhi/`。可在项目根目录执行以下命令，再在测试终端设置 `export GAME_URL=http://127.0.0.1:4188/sanhezhi/`。此时官网位于 `/sanhezhi/`，游戏位于 `/sanhezhi/play.html`。
 
 ```sh
 npm run build:pages

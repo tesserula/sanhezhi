@@ -7,21 +7,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {execFileSync} = require('node:child_process');
-const {root, entry, notices, images, audio, meshes, field, atlas, stylesheet} = require('./site.cjs');
+const {root, read, entry, notices, images, audio, meshes, field, atlas, stylesheet} = require('./site.cjs');
 const dist = path.join(root, 'dist');
 
 function build(out = dist) {
-  const html = entry();
+  const game = entry();
   const files = new Set([
+    'index.html', 'history.html', 'sitemap.xml', 'llms.txt', 'assets/site/cover.jpg',
     ...notices, field, atlas, ...Object.values(images), ...Object.values(audio), ...meshes.map(name => 'assets/' + name + '.bin'),
     'data/terrain.bin', 'data/detail.bin', 'data/eurasia.bin', 'docs/城邑图录.html', 'docs/江河湖海对照.html'
   ]);
-  for (const [,file] of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)) {
-    files.add(file);
-    if (file.endsWith('.css')) stylesheet(file, asset => {
-      files.add(asset);
-      return asset;
-    });
+  // Include the pages' static media, including the portrait <picture> source.
+  // The offline game keeps its own asset list and never embeds the website.
+  for (const html of [game, read('index.html'), read('history.html')]) {
+    for (const [,file] of html.matchAll(/<(?:script|link|img|source|video|audio)\b[^>]*?\b(?:src|srcset|href)="([^"]+)"/g)) {
+      if (file.startsWith('https://')) continue; // canonical link
+      files.add(file);
+      if (file.endsWith('.css')) stylesheet(file, asset => {
+        files.add(asset);
+        return asset;
+      });
+    }
   }
   for (const file of files) {
     if ((file !== 'LICENSE' && !/^(?:[\w-]+\/)*[\w\u4e00-\u9fff-]+(?:\.\w+)+$/.test(file)) ||
@@ -33,13 +39,13 @@ function build(out = dist) {
   fs.rmSync(out, {recursive:true, force:true});
   fs.mkdirSync(out, {recursive:true});
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
-  fs.writeFileSync(path.join(out, 'index.html'), html);
+  fs.writeFileSync(path.join(out, 'play.html'), game);
   for (const file of files) {
     const to = path.join(out, file);
     fs.mkdirSync(path.dirname(to), {recursive:true});
     fs.copyFileSync(path.join(root, file), to);
   }
-  return ['.nojekyll', 'index.html', ...files];
+  return ['.nojekyll', 'play.html', ...files];
 }
 
 // Use a temporary index so the current branch, staged changes and source

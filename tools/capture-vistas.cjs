@@ -4,6 +4,7 @@
 // Optional offline art pipeline. Use the live renderer and the regular
 // gliding-camera destinations so a card never promises an unrelated view.
 const {chromium}=require('playwright');
+const {gameURL}=require('./game-url.cjs');
 const fs=require('node:fs'),path=require('node:path');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -14,7 +15,7 @@ const fs=require('node:fs'),path=require('node:path');
     const page=await browser.newPage({viewport:{width:832,height:468}});
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))});
-    await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    await page.goto(gameURL);
     await page.waitForSelector('body.playing #world.is3d');
     const encoded=await page.evaluate(({water,ports,history})=>{
       sight();

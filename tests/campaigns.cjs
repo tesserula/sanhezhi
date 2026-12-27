@@ -2,10 +2,10 @@
 'use strict';
 // Unaccelerated campaign clock, real WebGL uniforms, manual and automatic saves.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 const key='shanhe.chengdu.1';
 async function check(browser,packed){
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -25,7 +25,7 @@ async function check(browser,packed){
     await page.screenshot({path:path.join(process.env.CAMPAIGN_SHOTS,name+'.jpg'),quality:92});
   };
   try{
-    const address=packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:base;
+    const address=packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:gameURL;
     await page.goto(address+'#战役/184');
     await page.waitForSelector('.realm-new[open]');
     assert.equal(await page.locator('.r-eras button').count(),9);

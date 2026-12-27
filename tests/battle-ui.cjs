@@ -3,6 +3,7 @@
 // Browser smoke test for the battle HUD. Make a deployment save with the
 // simulation, then let the real game worker handle all UI commands.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
@@ -30,8 +31,7 @@ async function check(browser,offline){
     const key='shanhe.chengdu.1';
     if(!localStorage.getItem(key))localStorage.setItem(key,save);
   },deployment());
-  const url=offline?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:
-    process.env.GAME_URL||'http://127.0.0.1:4173/';
+  const url=offline?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:gameURL;
   await page.goto(url);
   const field=page.locator('#battlefield');
   const cmd=name=>field.locator('[data-battle-command="'+name+'"]');

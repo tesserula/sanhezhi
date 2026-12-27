@@ -3,8 +3,8 @@
 // Optional real-time benchmark. Count completed game draws rather than
 // animation callbacks, and keep synchronous pixel reads out of the sample.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 const campaign=process.argv.includes('--play');
 
 async function check(browser){
@@ -14,7 +14,7 @@ async function check(browser){
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-400))});
-  await page.goto(base+(campaign?'':'#太湖归帆'));
+  await page.goto(gameURL+(campaign?'':'#太湖归帆'));
   await page.waitForSelector(campaign?'body.live.playing #world.is3d':'body.playing.scenic #world.is3d');
   const scenes=await page.evaluate(()=>HanSurvey.waters.filter(o=>o.width<12).map(o=>o.name));
   const rows=[];

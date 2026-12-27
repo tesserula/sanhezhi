@@ -3,10 +3,10 @@
 // Drive the shipped controls and the real campaign Worker. The first run
 // uses the ordinary clock. No grants, injected commands or prebuilt districts.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 const shots=process.env.GOV_SHOTS;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 async function exercise(browser,mobile){
@@ -38,7 +38,7 @@ async function exercise(browser,mobile){
     await page.screenshot({path:path.join(shots,(mobile?'mobile-':'')+name+'.png')});
   };
   try{
-    await page.goto(base+'#live');
+    await page.goto(gameURL+'#live');
     await page.waitForSelector('body.playing');
     const initial=await save();
     await shot('home');
@@ -207,7 +207,7 @@ async function funding(browser){
     await page.screenshot({path:path.join(shots,name+'.png')});
   };
   try{
-    await page.goto(base+'#live');await page.waitForSelector('body.playing');
+    await page.goto(gameURL+'#live');await page.waitForSelector('body.playing');
     await page.keyboard.press('v');
     for(const key of ['aim:2','auto:0','works:1','tab:land','zone:3','plot:153','plot:154','submit'])
       await click('c-'+key);

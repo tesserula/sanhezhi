@@ -1,192 +1,257 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: MPL-2.0
-     Source: https://github.com/yorkiemakoto/sanhezhi
-     The license covers the original code. See NOTICE.txt for asset credits. -->
+     Source: https://github.com/yorkiemakoto/sanhezhi -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<script id="source-entry">
-// Local file origins block WebGL texture uploads from neighbouring files.
-if(location.protocol==='file:')location.replace(new URL('./山河志.html',location.href).href+location.hash);
+<script>
+// Before the website, the game shared this address. Keep old campaign and
+// sightseeing bookmarks working, including hash changes on an open homepage.
+function openGameBookmark(){
+  let hash;
+  try { hash=decodeURIComponent(location.hash) } catch { return }
+  if(/^#(?:[\u3400-\u9fff]|classic$|play$)/i.test(hash))
+    location.replace('play.html'+location.search+location.hash);
+}
+openGameBookmark();
+addEventListener('hashchange',openGameBookmark);
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#121e1c">
-<title>山河志 · 三国</title>
+<title>山河志官网｜三国历史策略游戏 · 在线游玩</title>
+<meta name="description" content="《山河志》是一款开源的三国历史策略网页游戏。从黄巾起义到三足鼎立，在九个剧本中经营城邑、调兵征战，走访 272 处城邑与关隘。浏览实机画面与复原史料，免费在线游玩。">
+<meta name="theme-color" content="#f4e8d4">
+<meta name="robots" content="index,follow,max-image-preview:large,max-video-preview:-1">
+<link rel="canonical" href="https://yorkiemakoto.github.io/sanhezhi/">
+<link rel="sitemap" type="application/xml" href="sitemap.xml">
 <link rel="icon" href="assets/seal.svg" type="image/svg+xml">
-<link rel="preload" href="assets/brush.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/campaign.webp" as="image">
-<link rel="stylesheet" href="src/styles/base.css">
-<link rel="stylesheet" href="src/styles/launch.css">
-<link rel="stylesheet" href="src/styles/campaign.css">
-<link rel="stylesheet" href="src/styles/intelligence.css">
-<link rel="stylesheet" href="src/styles/council.css">
-<link rel="stylesheet" href="src/styles/battle.css">
-<link rel="stylesheet" href="src/styles/audio.css">
-<link rel="stylesheet" href="src/styles/weather.css">
-<link rel="stylesheet" href="src/styles/ports.css">
-<link rel="stylesheet" href="src/styles/antiquities.css">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="山河志">
+<meta property="og:title" content="山河志 · 三国历史策略游戏">
+<meta property="og:description" content="循着田垄、驿路与城墙，走进汉末三国。九个剧本，一幅可游玩的三国山河。">
+<meta property="og:url" content="https://yorkiemakoto.github.io/sanhezhi/">
+<meta property="og:image" content="https://yorkiemakoto.github.io/sanhezhi/assets/site/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="山河志主视觉，披红袍的骑将远眺群山与城池">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="src/styles/website.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://yorkiemakoto.github.io/sanhezhi/#site",
+      "name": "山河志",
+      "alternateName": "Shanhe Zhi",
+      "url": "https://yorkiemakoto.github.io/sanhezhi/",
+      "inLanguage": "zh-CN",
+      "mainEntity": {"@id": "https://yorkiemakoto.github.io/sanhezhi/#game"}
+    },
+    {
+      "@type": "VideoGame",
+      "@id": "https://yorkiemakoto.github.io/sanhezhi/#game",
+      "url": "https://yorkiemakoto.github.io/sanhezhi/play.html",
+      "name": "山河志",
+      "alternateName": "Shanhe Zhi",
+      "description": "以汉末三国为背景的单人历史策略网页游戏。玩家可在九个剧本中经营城邑、颁行法令、指挥战斗或巡游山川。",
+      "genre": ["历史策略", "模拟经营", "即时战术"],
+      "inLanguage": "zh-CN",
+      "gamePlatform": "Web browser",
+      "applicationCategory": "GameApplication",
+      "playMode": "https://schema.org/SinglePlayer",
+      "isAccessibleForFree": true,
+      "image": "https://yorkiemakoto.github.io/sanhezhi/assets/site/cover.jpg",
+      "screenshot": ["https://yorkiemakoto.github.io/sanhezhi/assets/site/market.webp","https://yorkiemakoto.github.io/sanhezhi/assets/site/battle.webp"],
+      "subjectOf": {"@type":"Article","url":"https://yorkiemakoto.github.io/sanhezhi/history.html","headline":"山河志史料考据"},
+      "potentialAction": {"@type":"PlayAction","target":"https://yorkiemakoto.github.io/sanhezhi/play.html"}
+    }
+  ]
+}
+</script>
+<script defer src="src/website.js"></script>
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
-  <symbol id="mountains" viewBox="0 0 24 24"><path d="m1 19 7-12 3 5 4-8 8 15ZM5 13l3-1 2 2 2-4 3 2 2-3"/><circle cx="5" cy="5" r="1.8"/></symbol>
-  <symbol id="observe" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5m3 1 4-6 3 4 2-3 3 5Z"/><circle cx="16" cy="8" r="1"/></symbol>
-  <symbol id="birdview" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5Zm0 4 10 5 10-5M2 16l10 5 10-5"/></symbol>
-  <symbol id="rotate" viewBox="0 0 24 24"><path d="m8 10-5-1 2-5M3 9C5 4 10 3 14 4a8.5 8.5 0 1 1-9 13"/></symbol>
-  <symbol id="photo" viewBox="0 0 24 24"><path d="M2 8h5l2-4h6l2 4h5v12H2Z"/><circle cx="12" cy="13" r="4"/></symbol>
-  <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
-  <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
-  <symbol id="next" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></symbol>
-  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
-  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
-  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .5-1 2.2M12 17h.01"/></symbol>
-  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
-  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
-  <symbol id="focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
-  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
-  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-  <symbol id="list" viewBox="0 0 24 24"><path d="M6 4H3v4h3M6 4v14c0 3 3 3 3 0v-2h12v2q0 2-2 2H8M5 4h12a1 1 0 0 1 1 1v11M9 8h6m-6 4h6"/></symbol>
-  <symbol id="map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zm6-2v15M15 6v15"/></symbol>
-  <symbol id="civic" viewBox="0 0 24 24"><path d="M4 4q2 1 3 1h10q1 0 3-1M7 5q-1 4-5 5l4 1h12l4-1q-4-1-5-5M5 11v9m14-9v9M3 20h18m-12 0v-6h6v6M12 3v2"/></symbol>
-  <symbol id="grain" viewBox="0 0 24 24"><path d="M12 22V9c-3-2-2-5 0-7q4 4 0 7m0 10c-5 0-7-2-8-6 4 0 7 2 8 6m0-6q-6 0-7-6 6 0 7 6m0 6c5 0 7-2 8-6-4 0-7 2-8 6m0-6q6 0 7-6-6 0-7 6"/></symbol>
-  <symbol id="bazaar" viewBox="0 0 24 24"><path d="m2 10 3-6h14l3 6M2 10q2 5 5 0 2 5 5 0 2 5 5 0 2 5 5 0M4 13v7h16v-7M4 16h16M9 4l-2 6m5-6v6m3-6 2 6"/></symbol>
-  <symbol id="dismantle" viewBox="0 0 24 24"><path d="M3 20 14 9l2 2L5 22Zm8-16 3-2 5 5-2 2 5 5-3 3-5-5-2 2-5-5 2-3Z"/></symbol>
-  <symbol id="army" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 4h2l.6 2a7 7 0 0 1 5.2 6l2.2 3H3l2.1-3a7 7 0 0 1 5.3-6zM5 16h4v5l-6-2zm10 0h4l2 3-6 2z"/></symbol>
-  <symbol id="ship" viewBox="0 0 24 24"><path d="M3 15h18l-3.5 4H6zm8-1V2l-7 10h7m3-9 5 9h-5zm-12 19q2-2 5 0 2.5-1.8 5 0 2.5-1.8 5 0 3-2 5 0"/></symbol>
-  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 22V3m0 1q4-2 8 0t7 0v10q-4 2-8 0t-7 0"/></symbol>
-  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q6-2 10 1 4-3 10-1V5q-5-2-10 1v14"/></symbol>
-  <symbol id="flower" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 9C4-1 20-1 12 9M14 11C21-1 28 15 14 11M14 13C28 15 15 26 14 13M10 13C9 26-4 15 10 13M10 11C-4 15 3-1 10 11"/><circle cx="12" cy="12" r="1"/></symbol>
-  <symbol id="switch" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+<a class="skip" href="#about">跳到游戏介绍</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+    <feColorMatrix values="0 0 0 0 .045  0 0 0 0 .04  0 0 0 0 .036  -.32 -.65 -.11 1.03 0"/>
+  </filter>
 </svg>
-<div id="loading" class="launch" aria-label="山河志启动画面" role="region">
-  <div class="launch-art" aria-hidden="true"></div>
-  <div class="launch-embers" aria-hidden="true"></div>
-  <h1><strong>山河志</strong><i>三国</i></h1>
-  <section>
-    <div class="launch-meter" role="progressbar" aria-label="游戏加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <div class="launch-track"><div class="launch-fill"></div></div>
-      <div class="launch-tip"></div>
+<header class="mast">
+  <div class="mast-inner">
+    <a class="brand" href="#home" aria-label="山河志首页"><img src="assets/site/title.webp" alt="山河志" width="1320" height="508"><i class="seal">三国</i></a>
+    <nav id="navigation" aria-label="官网导航">
+      <a href="#home" aria-current="location">首页</a>
+      <a href="#about">游戏介绍</a>
+      <a href="#features">玩法特色</a>
+      <a href="#sources">史料考据</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <div class="tools">
+      <button class="sound" type="button" aria-label="播放主题曲《山河入望》" title="播放主题曲《山河入望》" aria-pressed="false" hidden>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 22V9l13-3v13M12 13l13-3"/><ellipse cx="8.5" cy="23" rx="4" ry="2.8" transform="rotate(-20 8.5 23)"/><ellipse cx="21.5" cy="20" rx="4" ry="2.8" transform="rotate(-20 21.5 20)"/></svg>
+      </button>
+      <a class="quick-play" href="play.html">游玩 <small lang="en">PLAY</small></a>
+      <a class="repo" href="https://github.com/yorkiemakoto/sanhezhi" aria-label="GitHub 源代码" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.56v-2.17c-3.22.7-3.9-1.37-3.9-1.37-.53-1.33-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.78 2.71 1.27 3.37.97.1-.75.4-1.26.73-1.55-2.58-.29-5.29-1.29-5.29-5.73 0-1.27.46-2.3 1.2-3.1-.12-.3-.52-1.48.12-3.07 0 0 .98-.31 3.2 1.18a11.2 11.2 0 0 1 5.81 0c2.21-1.49 3.18-1.18 3.18-1.18.66 1.59.25 2.77.13 3.07.75.8 1.2 1.83 1.2 3.1 0 4.46-2.72 5.44-5.31 5.72.42.36.79 1.07.79 2.16v3.16c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <button class="menu" type="button" aria-label="展开导航" aria-controls="navigation" aria-expanded="false" hidden><span></span></button>
     </div>
-    <div class="launch-report">
-      <p role="status">正在载入游戏</p>
-      <span class="launch-volume" aria-hidden="true"></span>
-      <output aria-hidden="true">0%</output>
-    </div>
-    <button type="button" hidden>重新加载</button>
-  </section>
-</div>
-<div id="game" inert>
-  <header id="hud"></header>
-  <main>
-    <section id="atlas" aria-label="天下舆图">
-      <div id="world">
-        <canvas class="terrain" aria-hidden="true"></canvas>
-        <svg id="roads" viewBox="0 0 1000 650" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div id="towns"></div>
-        <div class="mist drift1"></div><div class="mist drift2"></div>
+  </div>
+</header>
+<main>
+  <section class="hero" id="home" aria-labelledby="title">
+    <picture class="panorama">
+      <source media="(max-aspect-ratio: 4/5)" srcset="assets/site/rider.webp">
+      <img fetchpriority="high" src="assets/site/mountains.webp" width="1774" height="887" alt="山河志主题画，汉末骑将驻马山巅，隔江远眺城郭">
+    </picture>
+    <div class="hero-copy">
+      <h1 id="title"><span class="sr">山河志</span><img src="assets/site/title.webp" width="1320" height="508" alt=""><i class="seal">三国</i></h1>
+      <p class="motto"><span>以史为据，重绘三国山河</span></p>
+      <div class="actions">
+        <a class="play" href="play.html"><span>游玩</span> <small lang="en">PLAY</small></a>
+        <a class="watch" href="assets/site/journey.mp4" aria-haspopup="dialog"><span class="disc" aria-hidden="true"></span>实机演示</a>
       </div>
-      <div class="vignette"></div>
-      <div id="layers" class="framed" aria-label="切换地图"></div>
-      <div id="orient" aria-label="旋转地图"></div>
-      <div class="minimap framed"><canvas width="560" height="504" aria-label="点击小地图移动视角"></canvas></div>
-      <div id="zoom" class="framed"></div>
-      <div id="ranges" class="framed" aria-label="舆图视距"></div>
-      <div id="scale-readout"><span></span><small></small></div>
-      <div id="bottom"></div>
-      <div id="sight" class="framed" aria-label="观景工具"></div>
-      <div id="toasts" role="status" aria-live="polite"></div>
-    </section>
-    <aside id="city" aria-label="城池详情"></aside>
-  </main>
-</div>
-<dialog id="dialog" aria-labelledby="dlgTitle"></dialog>
-<div id="tip" role="tooltip"></div>
-<noscript>请启用 JavaScript 以运行《山河志》。</noscript>
-<script src="src/launch.js"></script>
-<script defer src="data/gazetteer.js"></script>
-<script defer src="data/campaigns.js"></script>
-<script defer src="src/game.js"></script>
-<script defer src="vendor/three.min.js"></script>
+    </div>
+    <a class="descend" href="#about">向下探索<svg viewBox="0 0 48 22" aria-hidden="true"><path d="m3 3 21 11L45 3 24 18Z"/><path d="m17 2 7 4 7-4-7 7Z"/></svg></a>
+  </section>
 
-<script defer src="src/audio.js"></script>
-<script defer src="src/wasm.js"></script>
-<script defer src="src/world/geography.js"></script>
-<script defer src="src/world/weather.js"></script>
-<script defer src="src/world/raster.js"></script>
-<script defer src="src/world/framing.js"></script>
-<script defer src="src/world/render/water.js"></script>
-<script defer src="src/world/render/weather.js"></script>
-<script defer src="src/world/render/painter.js"></script>
-<script defer src="src/world/render/landscape.js"></script>
-<script defer src="src/world/render/finish.js"></script>
-<script defer src="src/world/render/reflections.js"></script>
-<script defer src="src/world/render/lighting.js"></script>
-<script defer src="src/world/stage.js"></script>
+  <section id="about" class="paper chapter">
+    <div class="wrap introduction">
+      <div class="intent">
+        <p class="kicker">游戏介绍</p>
+        <h2>城门之外，亦是三国</h2>
+        <p>《山河志》是一款开源的三国历史策略网页游戏。你可以在这片三维山河中经营城邑、调兵遣将，也可以暂时放下军务，沿江行船，走进街市。</p>
+        <p>我们想尽可能还原汉末三国的日常。成都北郊的粮食怎样运进城？一匹驿马走到敦煌，在何处歇脚？带着这些问题，我们查阅史书与考古资料，把田垄、街巷和驿站一处处放回地图。</p>
+        <a class="more" href="docs/城邑图录.html">翻阅城邑图录</a>
+      </div>
+      <div class="gallery" role="region" aria-label="实机画廊">
+        <div class="plate">
+          <figure><img src="assets/site/market.webp" alt="暮色中，成都街市两旁的摊棚与往来行人" width="1360" height="765" loading="lazy"><figcaption>蜀郡 · 成都西市</figcaption></figure>
+          <figure hidden><img src="assets/site/wu.webp" alt="吴郡水巷中，木桥与民居沿河排列" width="1360" height="765" loading="lazy"><figcaption>吴郡 · 水巷舟桥</figcaption></figure>
+          <figure hidden><img src="assets/site/pass.webp" alt="山间隘口的关门与木栈道" width="1360" height="765" loading="lazy"><figcaption>蜀道 · 剑门</figcaption></figure>
+          <figure hidden><img src="assets/site/gorge.webp" alt="长江从巫峡两岸高山间穿过" width="1360" height="765" loading="lazy"><figcaption>长江 · 巫峡</figcaption></figure>
+        </div>
+        <div class="gallery-row"><span>游戏实景</span><div class="pager" hidden>
+          <button type="button" aria-label="上一张实景">←</button><output>01 / 04</output><button type="button" aria-label="下一张实景">→</button>
+        </div></div>
+      </div>
+    </div>
+    <dl class="figures wrap">
+      <div><dt>历史剧本</dt><dd>9</dd></div>
+      <div><dt>城邑与关隘</dt><dd>272</dd></div>
+      <div><dt>武将与首领</dt><dd>285</dd></div>
+      <div><dt>行军路线</dt><dd>610</dd></div>
+    </dl>
+  </section>
 
-<script defer src="src/world/cities/cities.js"></script>
-<script defer src="src/world/cities/districts.js"></script>
-<script defer src="src/world/cities/eastern.js"></script>
-<script defer src="src/world/cities/western.js"></script>
-<script defer src="src/world/cities/plans.js"></script>
-<script defer src="src/world/cities/heritage.js"></script>
-<script defer src="src/world/cities/courts.js"></script>
-<script defer src="src/world/cities/quarters.js"></script>
-<script defer src="src/world/cities/waterways.js"></script>
-<script defer src="src/world/cities/passes.js"></script>
-<script defer src="src/world/cities/settlements.js"></script>
-<script defer src="src/world/render/forests.js"></script>
-<script defer src="src/world/cities/banks.js"></script>
-<script defer src="src/world/ports.js"></script>
-<script defer src="src/world/render/ships.js"></script>
-<script defer src="src/world/render/harbors.js"></script>
-<script defer src="src/world/traffic.js"></script>
-<script defer src="src/world/antiquities.js"></script>
-<script defer src="src/world/render/dujiang.js"></script>
-<script defer src="src/world/render/relay.js"></script>
-<script defer src="src/world/render/tuntian.js"></script>
-<script defer src="src/world/render/antiquities.js"></script>
-<script defer src="src/world/atlas.js"></script>
-<script defer src="src/world/weather-ui.js"></script>
-<script defer src="src/world/columns.js"></script>
-<script defer src="src/world/render/atmosphere.js"></script>
-<script defer src="src/world/render/grasses.js"></script>
-<script defer src="src/world/survey.js"></script>
-<script defer src="src/world/terrain.js"></script>
+  <section id="features" class="chapter night">
+    <div class="wrap">
+      <h2 class="section-title">玩法特色</h2>
+      <div class="modes">
+        <div class="mode-list" aria-label="选择玩法" hidden></div>
+        <article id="manage" data-label="经营城邑">
+          <img src="assets/site/suburbs.webp" width="1360" height="765" loading="lazy" alt="成都北郊的农田、道路和城墙">
+          <div><h3>先接通城外的粮道</h3><p>初到成都，北郊的粮食还运不进城。按 <kbd>B</kbd> 规划一段街道，把横街接到东侧门。等太守调派工队、道路通车，再翻开粮账看变化。</p><p>按 <kbd>V</kbd> 颁布城令，划出商贸用地。种桑、织锦到开市，由城中百姓各司其职。</p>
+          <a class="more" href="play.html">游玩天下战役</a></div>
+        </article>
+        <article id="strategy" data-label="运筹天下">
+          <img src="assets/site/map.webp" width="1360" height="658" loading="lazy" alt="汉中盆地与秦岭一带的战役舆图">
+          <div><h3>从秦岭看汉中的得失</h3><p>按 <kbd>M</kbd> 展开天下舆图，沿古道看山口与相邻城池。诸侯会经营领地、集结兵马，也会趁边城空虚出兵。</p><p>察看诸侯动向，再决定从后方调粮增援，还是分兵抢占关隘。</p>
+          <a class="more" href="play.html#天下">游玩天下舆图</a></div>
+        </article>
+        <article id="battle" data-label="临阵指挥">
+          <img src="assets/site/battle.webp" width="1360" height="765" loading="lazy" alt="手持长矛的骑兵从阵前疾驰而过">
+          <div><h3>让骑兵绕到敌阵侧翼</h3><p>两军接战，天下时钟暂停。先让步卒守住正面，再把弓兵布在后排，等待骑兵冲锋的时机。</p><p>按 <kbd>Home</kbd> 俯瞰战局，按 <kbd>C</kbd> 跟随前排士兵。想先练兵，可以单独进入天水演武。</p>
+          <a class="more" href="play.html#演武">游玩天水演武</a></div>
+        </article>
+        <article id="explore" data-label="山川巡游">
+          <img src="assets/site/ships.webp" width="1360" height="765" loading="lazy" alt="建业江岸与水面航船">
+          <div><h3>停下战役，随船出港</h3><p>按 <kbd>J</kbd> 从山川巡游去看古道和城外遗迹。按 <kbd>K</kbd> 翻开港津名录，从五十处港口里挑一处停泊。</p><p>在开阔水域选择「随船」，看晨雾散开、江面入夕。按 <kbd>P</kbd> 保存一张没有界面的实景。</p>
+          <a class="more" href="play.html#山川">游玩山川巡游</a></div>
+        </article>
+      </div>
+      <div class="chronicle">
+        <h3>选择剧本<span>点选年代，在游戏中选择势力</span></h3>
+        <div class="years">
+          <a href="play.html#战役/184"><b>184</b>黄巾起义</a>
+          <a href="play.html#战役/190"><b>190</b>群雄讨董</a>
+          <a href="play.html#战役/194"><b>194</b>群雄割据</a>
+          <a href="play.html#战役/200"><b>200</b>官渡之战</a>
+          <a href="play.html#战役/208"><b>208</b>赤壁之战</a>
+          <a href="play.html#战役/211"><b>211</b>潼关之战</a>
+          <a href="play.html#战役/215"><b>215</b>争夺汉中</a>
+          <a href="play.html#战役/219"><b>219</b>汉中之战</a>
+          <a href="play.html#战役/222"><b>222</b>三足鼎立</a>
+        </div>
+      </div>
+    </div>
+  </section>
 
-<script defer src="data/live-sites.js"></script>
-<script defer src="src/city/catalog.js"></script>
-<script defer src="src/city/governance.js"></script>
-<script defer src="src/city/works.js"></script>
-<script defer src="src/city/curves.js"></script>
-<script defer src="src/city/roads.js"></script>
-<script defer src="src/city/road-ui.js"></script>
-<script defer src="src/city/planning.js"></script>
-<script defer src="src/city/render.js"></script>
-<script defer src="src/campaign/armies.js"></script>
-<script defer src="src/campaign/rivals.js"></script>
-<script defer src="src/battle/engine.js"></script>
-<script defer src="src/battle/simulation.js"></script>
-<script defer src="src/campaign/simulation.js"></script>
-<script defer src="src/campaign/hud.js"></script>
-<script defer src="src/campaign/council.js"></script>
-<script defer src="src/city/build.js"></script>
-<script defer src="src/campaign/intelligence.js"></script>
-<script defer src="src/campaign/realm.js"></script>
+  <section id="sources" class="paper chapter">
+    <div class="wrap">
+      <h2 class="section-title">史料考据</h2>
+      <p class="lede">史书留下年代，遗址留下尺度。走进游戏里的三处地点，看哪些细节有据可查，哪些来自推演。</p>
+      <div class="stories">
+        <a href="history.html#xu"><img src="assets/site/xu.webp" width="1440" height="810" loading="lazy" alt="许下田庄里，两头牛共挽一犁"><span>颍川 · 农事</span><h3>许下屯田始于何时？</h3><p>同一处田庄，到了建安元年，田边多出一座收粮的仓院。</p><strong class="more">查阅史料</strong></a>
+        <a href="history.html#xuanquan"><img src="assets/site/xuanquan.webp" width="1440" height="810" loading="lazy" alt="悬泉置南墙外的传马与马槽"><span>敦煌 · 驿传</span><h3>悬泉置如何安顿人马？</h3><p>从一座方坞的东门走到南墙，辨认角墩、马厩与院落。</p><strong class="more">查阅史料</strong></a>
+        <a href="history.html#hecang"><img src="assets/site/hecang.webp" width="1440" height="810" loading="lazy" alt="河仓城长墙上排列的三角孔洞"><span>玉门 · 仓储</span><h3>仓墙上为什么有两排孔？</h3><p>沿着大方盘城的一百多米长墙，看夯土粮仓怎样通风。</p><strong class="more">查阅史料</strong></a>
+      </div>
+      <p class="next-story"><a class="more" href="history.html#weir">再读一则 · 湔堋的竹笼石堤</a></p>
+    </div>
+  </section>
 
-<script defer src="src/battle/mesh.js"></script>
-<script defer src="src/battle/equipment.js"></script>
-<script defer src="src/battle/actors.js"></script>
-<script defer src="src/battle/motion.js"></script>
-<script defer src="src/battle/rig.js"></script>
-<script defer src="src/battle/troops.js"></script>
-<script defer src="src/battle/infantry.js"></script>
-<script defer src="src/battle/horse.js"></script>
-<script defer src="src/battle/nature.js"></script>
-<script defer src="src/battle/post.js"></script>
-<script defer src="src/battle/camera.js"></script>
-<script defer src="src/battle/battlefield.js"></script>
-<script defer src="src/battle/ui.js"></script>
-
-<script defer src="src/campaign/controller.js"></script>
-<script defer src="src/main.js"></script>
+  <section id="faq" class="chapter paper" itemscope itemtype="https://schema.org/FAQPage">
+    <div class="wrap questions">
+      <div><h2>常见问题</h2><a class="more" href="https://github.com/yorkiemakoto/sanhezhi/blob/main/docs/guide.md">查阅玩家手册</a></div>
+      <div>
+        <details open itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <summary itemprop="name">如何开始游玩《山河志》？</summary>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer">
+            <p itemprop="text">点击「游玩 PLAY」即可免费进入单人战役，无需注册或安装。首次从 219 年三月的成都开始，时间默认暂停，按空格键继续。想换年代和势力，在菜单中选择「新开战役」。</p>
+          </div>
+        </details>
+        <details itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <summary itemprop="name">可以只看风景，不打仗吗？</summary>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer">
+            <p itemprop="text">可以。进入游戏后按 H 观景，或在「天下」点击「山川」。巡游时战役暂停，退出后回到原来的视角。天水演武同样独立于战役存档。</p>
+          </div>
+        </details>
+        <details itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <summary itemprop="name">游戏进度保存在哪里？</summary>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer">
+            <p itemprop="text">进度保存在当前设备的浏览器中。新开战役会替换自动进度，想保留原来的一局，请先在菜单里手动存档。清除网站数据也会清除本地存档。</p>
+          </div>
+        </details>
+        <details itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <summary itemprop="name">三国世界的复原依据是什么？</summary>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer">
+            <p itemprop="text">城址、驿站和古道参考史籍与遗址资料，地势以现代高程数据为基础。建筑外观、局部河道和田界等细节有推演。可以在<a href="history.html">史料考据</a>中对照出处和实景。开局后的战局由各方行动决定。</p>
+          </div>
+        </details>
+        <details itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+          <summary itemprop="name">游玩需要什么设备？</summary>
+          <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer">
+            <p itemprop="text">推荐在开启硬件加速、支持 WebGL 2 的桌面浏览器中游玩。手机也支持触控操作。无法启动三维场景时，可通过二维舆图经营城池和调兵。</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <a class="brand" href="#home" aria-label="山河志，返回页首"><img src="assets/site/title.webp" alt="山河志" width="1320" height="508"><i class="seal">三国</i></a>
+  <a class="play" href="play.html"><span>游玩</span> <small lang="en">PLAY</small></a>
+  <div class="footlinks"><a href="https://github.com/yorkiemakoto/sanhezhi">GitHub</a><a href="NOTICE.txt">资源署名</a><a href="LICENSE">MPL-2.0</a></div>
+</footer>
+<audio id="theme" src="assets/audio/realm.mp3" preload="none" loop></audio>
+<dialog id="theater" aria-labelledby="film-title">
+  <div><h2 id="film-title">山河志 · 实机演示</h2><button aria-label="关闭视频" type="button" autofocus>×</button></div>
+  <video preload="none" controls playsinline src="assets/site/journey.mp4" aria-label="三十秒实机巡游，从成都、蜀道到吴郡与长江，配乐《山河入望》"></video>
+  <p>天下舆图 · 成都 · 剑门 · 褒斜道 · 吴郡 · 长江</p>
+</dialog>
 </body>
 </html>

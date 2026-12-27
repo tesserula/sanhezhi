@@ -2,7 +2,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
+const {gameURL}=require('../tools/game-url.cjs');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try{
@@ -35,7 +35,7 @@ const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
       });
       assert.deepEqual(failures,[],tag+' '+JSON.stringify(failures));
     };
-    await p.goto(base);await ready(8);
+    await p.goto(gameURL);await ready(8);
     assert.equal(await read('shanhe.autosave.v3'),null);
     await press('m');await p.waitForSelector('#realm-bar:visible');
     await click('select:7','#towns');await p.waitForFunction(()=>s.selected===7);
@@ -78,7 +78,7 @@ const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
     await click('new','#dialog');
     assert.doesNotMatch(await p.locator('#dialog').innerText(),/经典|回合/);
     await press('Escape');
-    await p.goto(base+'#classic');await p.reload();await ready(8);
+    await p.goto(gameURL+'#classic');await p.reload();await ready(8);
     assert.equal(await read('shanhe.autosave.v3'),null);
     assert.equal(await read(),campaign);
     assert.deepEqual(errors,[]);

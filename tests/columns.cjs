@@ -2,6 +2,7 @@
 'use strict';
 // Run with real time to catch stalls between two hourly snapshots.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 (async()=>{
@@ -22,7 +23,7 @@ const path=require('node:path');
       return [p.x,p.z,s.hour,unit.men.count,unit.group.visible,Han.progress(s,m)];
     });
     const ready=()=>page.waitForSelector('body.playing #world.is3d');
-    await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');await ready();
+    await page.goto(gameURL);await ready();
     await click('tab:war');await click('send');await page.selectOption('#to','129');
     await page.locator('#force').evaluate(el=>{el.value=8600;el.dispatchEvent(new Event('input'))});
     await click('march');

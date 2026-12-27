@@ -9,7 +9,8 @@ const root = path.resolve(__dirname, '..');
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.woff2':'font/woff2',
-  '.webp':'image/webp', '.svg':'image/svg+xml', '.png':'image/png',
+  '.webp':'image/webp', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg',
+  '.xml':'application/xml; charset=utf-8',
   '.txt':'text/plain; charset=utf-8', '.md':'text/plain; charset=utf-8',
   '.mp4':'video/mp4', '.bin':'application/octet-stream', '.tsv':'text/tab-separated-values; charset=utf-8',
   '.glb':'model/gltf-binary', '.wasm':'application/wasm', '.mp3':'audio/mpeg'

@@ -1,6 +1,6 @@
 # 山河志 · 玩家手册
 
-[返回中文首页](../README.zh-CN.md)　·　[继续战役](https://yorkiemakoto.github.io/sanhezhi/)　·　[天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武)　·　[全图营造手册](city-management/成都营造手册.md)
+[返回中文首页](../README.zh-CN.md)　·　[继续战役](https://yorkiemakoto.github.io/sanhezhi/play.html)　·　[天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武)　·　[全图营造手册](city-management/成都营造手册.md)
 
 第一次进游戏，你会来到 219 年三月初一的成都。开局默认暂停，可以先看看北门外的街坊，按空格让时间开始走。新开战役会覆盖自动进度，想保留当前局可以先在菜单里手动存档。
 

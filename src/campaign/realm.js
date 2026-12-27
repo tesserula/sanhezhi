@@ -310,6 +310,7 @@ function liveRealm(helpers){
       button('save','手动存档')+button('load','读取存档')+button('new','新开战役　·　选择年代与势力')+'</div>'+
       HanAudio.controls()+
       '<p>'+ (autoOK?'当前战役已自动保存。':'无法写入本地存储，当前进度仅在内存中。')+'</p>',
+      (location.protocol==='file:'?'':'<a class="to-website" href="./">返回官网</a>')+
       button('resume','返回战役','gold confirm'));
     HanAudio.paint();
   }

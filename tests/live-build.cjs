@@ -2,6 +2,7 @@
 'use strict';
 // The palette only previews/arms tools. Money moves on a map edit.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 
 async function check(browser){
@@ -18,7 +19,7 @@ async function check(browser){
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')));
   const preview=page.locator('#build-preview');
   const caption=page.locator('#caption');
-  await page.goto((process.env.GAME_URL||'http://127.0.0.1:4173/')+'#live');
+  await page.goto(gameURL+'#live');
   await page.waitForSelector('body.playing');
   const first=await read();
   await press('1');

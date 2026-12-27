@@ -2,8 +2,8 @@
 'use strict';
 // Optional WebGL checks. Use a separate Playwright installation as in play.cjs.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
-const base=process.env.GAME_URL||'http://127.0.0.1:4173/';
 
 async function check(browser,fallback){
   const viewport=fallback?{width:412,height:853}:{width:1104,height:621};
@@ -20,7 +20,7 @@ async function check(browser,fallback){
       return original.call(this,name);
     };
   });
-  await page.goto(base+'#黄海潮滩');
+  await page.goto(gameURL+'#黄海潮滩');
   await page.waitForSelector('body.playing.scenic #world.is3d');
   assert.equal(await page.evaluate(()=>atlasTitle()),'黄海潮滩');
   await page.mouse.move(viewport.width*.5,viewport.height*.54);

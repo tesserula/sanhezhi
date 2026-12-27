@@ -2,13 +2,13 @@
 'use strict';
 // Exercise the real Worker and pointer handling in the served and offline game.
 const {chromium}=require('playwright');
+const {gameURL}=require('../tools/game-url.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 
 async function check(browser,{packed=false,touch=false,flat=false}={}){
-  const base=packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:
-    process.env.GAME_URL||'http://127.0.0.1:4173/';
+  const base=packed?pathToFileURL(path.resolve(__dirname,'../山河志.html')).href:gameURL;
   const page=await browser.newPage({hasTouch:touch,viewport:touch?{width:390,height:844}:{width:1350,height:866}});
   require('./fast-clock.cjs')(page);
   page.setDefaultTimeout(20000);

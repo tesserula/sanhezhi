@@ -47,7 +47,7 @@ function embedded() {
 }
 
 const html = entry()
-  .replace(/<link rel="preload"[^>]+>/g, '')
+  .replace(/<link rel="(?:preload|canonical)"[^>]+>/g, '')
   .replace('assets/seal.svg', () => uri('assets/seal.svg'))
   .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, file) =>
     `<style>${stylesheet(file, uri)}</style>`)
