@@ -133,7 +133,8 @@ async function check(browser,{packed=false,touch=false,flat=false}={}){
     await click('normal');await mode(false);
     await point(8,12);
     await click('build');await mode(true);
-    assert.equal((await read()).gold,initial.gold-25);
+    assert.equal((await read()).gold,initial.gold);
+    assert.deepEqual((await read()).civic.plots,[283]);
     await click('tool:10');await click('normal');await mode(false);
     await point(7,12);
     await page.waitForSelector('#dialog[open]');
@@ -154,16 +155,22 @@ async function check(browser,{packed=false,touch=false,flat=false}={}){
     assert.deepEqual(await read(),initial);
     await click('build');await click('group:road');await click('tool:1');await road();await page.mouse.up();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).roads.length===1);
-    const branch=(await read()).roads[0];
+    let branch=(await read()).roads[0];
     assert.equal(Math.round(Math.hypot(branch.b.x-branch.a.x,branch.b.z-branch.a.z)),144);
-    assert.equal((await read()).gold,initial.gold-24);
+    assert.equal((await read()).gold,initial.gold);
+    assert.equal(branch.order,true);
     await click('group:farm');await palette('farm');
     await click('tool:7');await point(10,12);await placed(286,7);
     await page.keyboard.press('b');await mode(false);
     await click('speed:8');
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).day>=5);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).day>=7);
     await click('speed:0');
-    assert.equal((await read()).builds.length,0);
+    const complete=await read();
+    assert.equal(complete.builds.length,0);
+    assert.equal(complete.civic.plots.length,0);
+    assert.equal((complete.civic.history[0]||complete.civic.account).spent,24+160);
+    branch=complete.roads[0];
+    assert.ok(!branch.order);
     await click('build');await click('tool:10');await click('tab:war');await mode(false);
     assert.equal((await read()).grid[286],7);
     if(!flat){
@@ -205,8 +212,9 @@ async function check(browser,{packed=false,touch=false,flat=false}={}){
   const startCamp=await read();
   await click('tool:5');await point(8,12);await placed(284,5);
   const camp=await read();
-  assert.equal(camp.gold,startCamp.gold-90);
-  assert.ok(camp.builds.some(b=>b.i===284&&b.due===camp.day+3));
+  assert.equal(camp.gold,startCamp.gold);
+  assert.ok(camp.civic.plots.includes(284));
+  assert.ok(!camp.builds.some(b=>b.i===284));
   await click('normal');
   await click('overview');await mode(false);
   const survey=await page.evaluate(()=>{
@@ -241,13 +249,14 @@ async function check(browser,{packed=false,touch=false,flat=false}={}){
   await page.keyboard.press('Escape');
   await click('tool:2');await click('vacant');await inner(true);
   await page.waitForSelector('#dialog[open] .warn');
-  assert.match(await page.locator('#dialog .warn').innerText(),/不能拆除/);
+  assert.match(await page.locator('#dialog .warn').innerText(),/开工前可免费撤回.*不可拆改/);
   await page.keyboard.press('Escape');
   assert.deepEqual(await read(),before);
   await inner(true);await click('infill:345');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).infill[0]===2);
   const built=await read();
-  assert.equal(built.gold,before.gold-45);
+  assert.equal(built.gold,before.gold);
+  assert.ok(built.civic.plots.includes(345));
   assert.deepEqual(built.grid,before.grid);
   assert.match(await control('vacant').innerText(),/11/);
   await click('tool:10');await inner(true);
@@ -271,7 +280,7 @@ async function check(browser,{packed=false,touch=false,flat=false}={}){
   }else{
     await click('help');
     assert.deepEqual(await page.locator('#dialog[open] .l-row strong').allTextContents(),
-      ['里坊、市肆、田庄、营屯','乡道、街道、驿道、驰道','水井、医舍、义仓、学舍','陂渠、碓坊、粮仓、桑园',
+      ['安居区、商贸区、农桑区、军屯区','乡道、街道、驿道、驰道','水井、医舍、义仓、学舍','陂渠、碓坊、粮仓、桑园',
        '市亭、邸店、锦坊、驿站','教场、军械所、马厩、望楼、军仓','乡亭、县署、户曹、工曹、招贤馆']);
     await page.keyboard.press('Escape');
     await click('build');await click('group:military');
@@ -311,8 +320,17 @@ async function check(browser,{packed=false,touch=false,flat=false}={}){
   await click('infill:346');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).infill[1]===25);
   assert.match(await control('tool:25').innerText(),/已达上限/);
-  await click('normal');await click('local');await click('speed:8');
-  await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('shanhe.chengdu.1')).builds.length);
+  await click('normal');await click('local');
+  // A larger budget and two crews can finish the district before the
+  // first campaign battle interrupts the strategic clock.
+  await page.keyboard.press('v');await click('c-auto:0');await click('c-works:3');
+  await click('c-enact:0');await click('speed:8');
+  // A zone may wait indefinitely for a need. Wait for the eight named
+  // public projects to be funded and completed, across several budgets.
+  await page.waitForFunction(()=>{
+    const save=JSON.parse(localStorage.getItem('shanhe.chengdu.1'));
+    return !save.builds.length&&save.civic.plots.every(i=>[283,284,345].includes(i));
+  },null,{timeout:40000});
   await click('speed:0');
   await page.waitForSelector('[data-live="speed:0"].active');
   await click('build');await click('group:trade');

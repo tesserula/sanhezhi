@@ -95,6 +95,7 @@ function chengduWorks(site){
   function bake(grid,builds,fronts=entrances(grid),extension={}){
     const homes=[],trees=[],pieces={},flags=[],positions=[],colors=[],surfaces=[],normals=[],indices=[];
     const pending=new Set(builds.map(b=>b.i));
+    const reserved=new Set(extension.plots||[]);
     const masks=[],feet=[];
     const footprints={hall:[23,13],tower:[6,6],canopy:[11,6],store:[10,10],
       stall:[4.6,3],stall2:[4.6,3],well:[2.8,2],works:[22,18],cart:[1.85,2]};
@@ -413,6 +414,17 @@ function chengduWorks(site){
         flags.push({x,y,z,id:cityId,w:5.63*vertical,h:3.81*vertical,angle});
       }
       const half=urban?23.3:23.85;
+      if(reserved.has(id)){
+        // Mark the surveyed boundary without erecting a building or a
+        // construction scaffold before the magistrate has paid the crew.
+        patch(0,0,44,44,.02,0x80774b);
+        for(const sign of [-1,1]){
+          patch(0,sign*20,41,.64,.055,0xdfc48c);
+          patch(sign*20,0,.64,41,.055,0xdfc48c);
+          for(const v of [-20,20])part('post',v,sign*20,0,.7);
+        }
+        return;
+      }
       patch(0,0,half*2,half*2,0,k===4?0x807945:dirt,10,.84+rand()*.18);
       if(!urban){
         for(let j=0;j<4;j++){
@@ -591,6 +603,14 @@ function chengduWorks(site){
       const {a,b,levels=[]}=road;
       const path=extension.profiles?.[j]||[a,b];
       const street=extension.streets?.[j],width=street?.width||9,half=width/2;
+      if(road.order){
+        for(let i=0;i<path.length;i+=3){
+          const p=path[i];
+          (pieces.post??=[]).push([p.x,levels[i]??.24,p.z,0,.7,1]);
+          if(road.due&&i%9===0)(pieces.materials??=[]).push([p.x,levels[i]??.24,p.z,0,.65,1]);
+        }
+        continue;
+      }
       const color=width<6?0xa3865e:width>=16?0x938d7e:width>=12?0xae9978:lane;
       const at=i=>[path[i].x,levels[i]??.24,path[i].z];
       // Shared cross sections carry the two wheel tracks and their sloped

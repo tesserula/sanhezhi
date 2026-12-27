@@ -1060,25 +1060,30 @@ function liveBattleUI(options){
   }
   function enter(){
     HanAudio.battle('loading');
-    const screen=entry?.screen||(options.drill&&document.getElementById('loading'))||document.createElement('div');
+    const screen=entry?.screen||document.getElementById('loading')||document.createElement('div');
     const token=entry={screen};
     const current=()=>entry===token&&active;
     root.hidden=true;root.inert=true;root.setAttribute('aria-busy','true');
-    screen.className='battle-loading';
-    screen.innerHTML=`<section>
-      <strong>山河志</strong><i>三国</i>
-      <div class="battle-load-place"></div>
-      <div role="progressbar" aria-label="战场准备进度" aria-valuemin="0" aria-valuemax="100"><b></b></div>
-      <div class="battle-load-status"><span role="status"></span><output></output></div>
-      <button type="button" hidden>重新加载</button>
-    </section>`;
     const city=G.atlas?.places?.[latest.location]?.name||'野外';
-    text(screen.querySelector('.battle-load-place'),city+' · '+(options.drill?'演武':'野战'));
+    const place=city+' · '+(options.drill?'演武':'野战');
+    const opening=screen.classList.contains('launch')&&window.HanLaunch?.battle(place);
+    if(!opening){
+      screen.className='battle-loading';
+      screen.innerHTML=`<section>
+        <strong>山河志</strong><i>三国</i>
+        <div class="battle-load-place"></div>
+        <div role="progressbar" aria-label="战场准备进度" aria-valuemin="0" aria-valuemax="100"><b></b></div>
+        <div class="battle-load-status"><span role="status"></span><output></output></div>
+        <button type="button" hidden>重新加载</button>
+      </section>`;
+      text(screen.querySelector('.battle-load-place'),place);
+    }
     const bar=screen.querySelector('[role=progressbar]'),fill=bar.firstElementChild;
     const phase=screen.querySelector('[role=status]'),number=screen.querySelector('output');
     const retry=screen.querySelector('button');
     function progress(n,label){
-      if(!current()||!retry.hidden)return;
+      if(!current()||token.failed)return;
+      if(opening)return opening.progress(n,label);
       const percent=Math.round(n);
       bar.setAttribute('aria-valuenow',percent);
       fill.style.width=percent+'%';
@@ -1095,8 +1100,7 @@ function liveBattleUI(options){
       if(!current())return;
       initField();
       progress(6,'正在集结两军');
-      // When a save opens in combat, wait for the campaign's own cover
-      // to retire too. Otherwise it can appear again after the field.
+      // A save in combat still needs a complete campaign behind the field.
       await Promise.all([options.campaignReady,loadHUD(),HanAudio.prepareBattle(),
         battlefield?.prepare(latest,(f,label)=>progress(6+f*64,label))]);
       if(!current())return;
@@ -1121,10 +1125,12 @@ function liveBattleUI(options){
       progress(100,'两军就绪');
       await frame();
       if(!current())return;
-      reveal();
+      if(opening)await opening.enter(()=>{if(current())reveal()});
+      else reveal();
     }
     open().catch(error=>{
       if(!current())return;
+      token.failed=true;
       root.hidden=true;
       console.warn('战场准备失败',error);
       text(phase,error.message||'战场加载失败');

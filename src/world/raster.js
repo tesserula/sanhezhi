@@ -19,32 +19,37 @@
     }
   }
 
-  function jsSurface(geo,v){
-    const {W,H}=geo,{earth,coast}=geo.raw,stride=(W+1)*5;
-    for(let i=0,k=0;i<earth.length;i++,k+=4){
-      const height=earth[i];
-      v[k]=height>>8;v[k+1]=height&255;
-      v[k+2]=coast[i]===1&&geo.lakes.length<2?124:coast[i]>1?Math.min(255,132+coast[i]):0;
-      const mid=(earth[i-5]+earth[i+5]+earth[i+stride]+earth[i-stride])*.25;
-      v[k+3]=i<stride||i>=earth.length-stride?126:clamp(125+(height-mid)*.217,0,255);
-    }
-    const width=W+1,weights=[1,2,3,2,1],horizontal=new Uint8Array(earth.length);
-    for(let z=0;z<=H;z++)for(let x=0;x<=W;x++){
-      let sum=0;
-      for(let dx=-2;dx<=2;dx++)sum+=(coast[z*width+clamp(x+dx,0,W)]>1?1:0)*weights[dx+2];
-      horizontal[z*width+x]=sum;
-    }
-    for(let z=0;z<=H;z++)for(let x=0;x<=W;x++){
-      let sum=0;
-      for(let dz=-2;dz<=2;dz++)sum+=horizontal[clamp(z+dz,0,H)*width+x]*weights[dz+2];
-      const i=z*width+x,k=i*4;
-      if(sum||coast[i]>1){
-        if(coast[i]<=1)v[k+2]=112;
-        v[k+3]=Math.round(255*(.56*sum/81+(coast[i]>1?.44:0)));
+  // Browsers can give the compositor a turn between bands. The synchronous
+  // toolchain consumes the exact same iterator without yielding to the UI.
+  function* jsSurface(geo,v){
+    const {W,H}=geo,{earth,coast}=geo.raw,width=W+1,stride=width*5;
+    const weights=[1,2,3,2,1],horizontal=new Uint8Array(earth.length);
+    for(let z=0,i=0;z<=H;z++){
+      for(let x=0;x<=W;x++,i++){
+        const k=i*4,height=earth[i];
+        v[k]=height>>8;v[k+1]=height&255;
+        v[k+2]=coast[i]===1&&geo.lakes.length<2?124:coast[i]>1?Math.min(255,132+coast[i]):0;
+        const mid=(earth[i-5]+earth[i+5]+earth[i+stride]+earth[i-stride])*.25;
+        v[k+3]=i<stride||i>=earth.length-stride?126:clamp(125+(height-mid)*.217,0,255);
+        let sum=0;
+        for(let dx=-2;dx<=2;dx++)sum+=(coast[z*width+clamp(x+dx,0,W)]>1?1:0)*weights[dx+2];
+        horizontal[i]=sum;
       }
+      if((z&31)===31)yield (z+1)/(H+1)*.5;
+    }
+    for(let z=0,i=0;z<=H;z++){
+      for(let x=0;x<=W;x++,i++){
+        let sum=0;
+        for(let dz=-2;dz<=2;dz++)sum+=horizontal[clamp(z+dz,0,H)*width+x]*weights[dz+2];
+        if(sum||coast[i]>1){
+          if(coast[i]<=1)v[4*i+2]=112;
+          v[4*i+3]=Math.round(255*(.56*sum/81+(coast[i]>1?.44:0)));
+        }
+      }
+      if((z&31)===31)yield .5+(z+1)/(H+1)*.5;
     }
   }
-  function jsOwners(geo,id){
+  function* jsOwners(geo,id){
     const {W,H,towns}=geo;
     for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
       const x=i*W/w+noise(i*.046,j*.046)*21+noise(i*.16,j*.16)*7-14;
@@ -55,14 +60,17 @@
         if(dd<d){id[k]=l;d=dd}
       }
       if(d>290*290)id[k]=65535;
+      if(i===w-1&&(j&15)===15)yield (j+1)/h;
     }
   }
   function jsPaint(id,cities,hues,buffer,stride=w){
-    const f=Uint8Array.from(id,i=>cities[i]?.f??255);
+    const f=new Uint8Array(id.length);
+    for(let k=0;k<id.length;k++)f[k]=cities[id[k]]?.f??255;
     for(let k=0;k<f.length;k++){
       const edge=(k%stride&&f[k]!==f[k-1])||(k>=stride&&f[k]!==f[k-stride]);
       const col=edge?[253,192,103]:hues[f[k]]||[50,51,55];
-      buffer.set(col,k*4);buffer[k*4+3]=edge?255:f[k]===255?49:148;
+      const o=k*4;
+      buffer[o]=col[0];buffer[o+1]=col[1];buffer[o+2]=col[2];buffer[o+3]=edge?255:f[k]===255?49:148;
     }
   }
   function create(geo,kernel,palette,onFallback=error=>console.warn('地图计算切换到 JavaScript',error)){
@@ -73,7 +81,7 @@
       kernel=null;
       onFallback(error);
     }
-    function surface(){
+    function* bands(){
       const result=new Uint8Array(earth.length*4);
       if(kernel)try{
         const rows=kernel.rows(),width=W+1,mem=kernel.memory.buffer;
@@ -88,13 +96,19 @@
           mask.set(coast.subarray(start,end),offset);
           if(!kernel.surface(width,H+1,first,count,+(geo.lakes.length<2)))throw RangeError('地形分块无效');
           result.set(rgba.subarray(0,4*width*count),4*width*first);
+          yield (first+count)/(H+1);
         }
         return result;
       }catch(error){fail(error)}
-      jsSurface(geo,result);
+      yield* jsSurface(geo,result);
       return result;
     }
-    function partition(){
+    function consume(work){
+      let step;
+      do{step=work.next()}while(!step.done);
+      return step.value;
+    }
+    function* owners(){
       if(kernel)try{
         const mem=kernel.memory.buffer;
         if(towns.length>512)throw RangeError('城池数量超限');
@@ -108,7 +122,7 @@
         ids.set(new Uint16Array(mem,kernel.owners(),ids.length));
         return ids;
       }catch(error){fail(error)}
-      jsOwners(geo,ids);
+      yield* jsOwners(geo,ids);
       return ids;
     }
     function paint(cities){
@@ -126,14 +140,14 @@
     // Preserve the MoonBit sheet and its pixel alignment. Only evaluate
     // additional cells in the vicinity of an outlying settlement. Offset
     // both axes by whole pixels so the same noise crosses the old seam.
-    function political(){
+    function* borders(){
       const dx=W/w,dz=H/h;
       const left=Math.ceil((320-Math.min(...towns.map(t=>t.x)))/dx);
       const top=Math.ceil((320-Math.min(...towns.map(t=>t.z)))/dz);
       const cols=w+left,rows=h+top;
       const western=new Uint16Array(cols*rows).fill(65535);
       const image=new Uint8Array(cols*rows*4),best=new Float32Array(cols*rows).fill(290**2);
-      partition();
+      yield* owners();
       for(const t of towns){
         if(t.x>320&&t.z>320)continue;
         const start=Math.max(-left,Math.floor((t.x-310)/dx)),end=Math.min(w,Math.ceil((t.x+310)/dx));
@@ -162,7 +176,8 @@
       }
       return {image,draw,cols,rows,x:-left*dx,z:-top*dz,width:cols*dx,height:rows*dz};
     }
-    return {get backend(){return kernel?'moonbit':'js'},surface,partition,paint,political,colors,w,h};
+    return {get backend(){return kernel?'moonbit':'js'},bands,borders,paint,colors,w,h,
+      surface:()=>consume(bands()),partition:()=>consume(owners()),political:()=>consume(borders())};
   }
   const api={instantiate,create};
   if(typeof module!=='undefined')module.exports=api;

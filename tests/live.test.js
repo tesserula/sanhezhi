@@ -8,7 +8,7 @@ const land=require('../src/city/works.js').chengduWorks();
 function campaign(save,elevation){
   const cities=G.create().cities.map((c,i)=>({...c,x:G.atlas.places[i].x,y:G.atlas.places[i].z}));
   let last;
-  const worker=chengduSimulation(data=>{last=data});
+  const worker=chengduSimulation(data=>{last=data},{legacyEdits:true});
   function send(type,params={}){
     worker.receive({type,...params});
     return last;

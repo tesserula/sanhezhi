@@ -34,7 +34,9 @@ Keep Zhang Fei near the front and troops within his command radius lose 20% less
 
 ## A 144-metre road in Chengdu
 
-Back in Chengdu, 300 units of grain can’t get through the northern suburbs. Spend **24 gold** to connect the cross street to the eastern gate. Check the grain ledger (民粮) again. Your surplus for each ten-day period has climbed **from 80 to 380**. Where should the next road go?
+In Chengdu, 300 units of grain are stuck north of the city. Press `B` and mark a street from the crossroad to the eastern gate. The governor checks the route and assigns a crew at dawn. The treasury pays **24 gold** when work begins. Once the street opens, the projected ten-day grain surplus rises **from 80 to 380**.
+
+Or press `V` to set a different course. Choose **通商织造** to develop the silk trade, mark two commercial plots and let the governor decide what goes where. A mulberry grove supplies the weaving workshop. Merchants sell the cloth. The ten-day report shows the receipts, wages and construction costs. Issue a decree to one city, its province or your whole realm. Open **辖城总览** to compare the latest accounts and find cities short of grain or workers.
 
 <p align="center">
   <a href="https://yorkiemakoto.github.io/sanhezhi/#成都/西市/夕照"><img src="docs/readme/chengdu.webp" width="49%" alt="Visit Chengdu’s western market at dusk"></a>
@@ -60,7 +62,7 @@ Explore twelve settlements on the Korean Peninsula and in the Japanese archipela
 | Start here | What to do |
 | --- | --- |
 | [Skirmish · 天水演武](https://yorkiemakoto.github.io/sanhezhi/#演武) | Press `Home` to see both armies and click **开战** to start. Use `1`–`4` to select a unit. Click the ground to move or an enemy flag to attack. Press `Space` to pause and `C` to follow a soldier. |
-| [Campaign · 天下战役](https://yorkiemakoto.github.io/sanhezhi/) | A fresh save opens in Chengdu, paused. Press `Space` to start the clock, `M` for the realm map, `G` for the city list and `B` to build. Choose **军务 → 调兵 / 出征** to dispatch troops. |
+| [Campaign · 天下战役](https://yorkiemakoto.github.io/sanhezhi/) | A fresh save opens in Chengdu, paused. Press `V` for decrees and reports, `B` to zone land, `Space` to start the clock, `M` for the realm map and `G` for the city list. Choose **军务 → 调兵 / 出征** to dispatch troops. |
 | [Explore · 山川巡游](https://yorkiemakoto.github.io/sanhezhi/#瞿塘峡) | Drag to pan, right-drag to orbit and scroll to zoom. Press `J` to visit another landmark, `P` to save a clean screenshot or `H` to return to the campaign. |
 
 For city planning, battlefield controls and save management, see the [player’s guide](docs/guide.md) in Chinese.

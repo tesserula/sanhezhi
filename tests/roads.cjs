@@ -26,6 +26,13 @@ async function play(browser,scenario){
   const click=k=>touch?ctl(k).tap():ctl(k).click();
   const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')));
   const wait=(key,n)=>p.waitForFunction(([key,n])=>JSON.parse(localStorage.getItem('shanhe.chengdu.1'))[key].length===n,[key,n]);
+  const advance=async(days)=>{
+    const before=await read();
+    await click('speed:8');
+    await p.waitForFunction(day=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).day>=day,before.day+days);
+    await click('speed:0');
+    await p.waitForSelector('[data-live="speed:0"].active');
+  };
   const caption=()=>p.locator('#caption').innerText();
   const shot=async name=>{
     if(!shots)return;
@@ -87,18 +94,20 @@ async function play(browser,scenario){
       assert.match(await caption(),/转向点/);
       await tap(turn);await move(end);assert.match(await caption(),/弧线 414 米.*69 金/);
       await shot('弧线修路');await tap(end);await wait('roads',1);
-      assert.equal((await read()).gold,initial.gold-69);
+      assert.equal((await read()).gold,initial.gold);
+      assert.equal((await read()).roads[0].order,true);
       await click('group:plan');assert.equal(await p.locator('#road-tools').isVisible(),false);
       await click('tool:2');await tap([-465,-1860]);
       assert.equal((await read()).builds.length,0);
-      assert.match(await drag([-681,-2091],[-376,-2107],'沿弯道划区'),/里坊 × 8/);await wait('parcels',8);
-      await click('normal');await click('speed:8');await wait('builds',0);await click('speed:0');
+      assert.match(await drag([-681,-2091],[-376,-2107],'沿弯道划区'),/安居区 × 8/);await wait('parcels',8);
+      await click('normal');await advance(7);
+      assert.ok(!(await read()).roads[0].order);
       await click('build');await click('group:civil');await click('tool:11');await move([-540,-2100]);
       await p.waitForFunction(()=>document.querySelector('#caption').textContent.includes('可多供'));
       await shot('沿路供水');
       await click('group:plan');await click('tool:3');
-      assert.match(await drag([-633,-2055],[-415,-2061]),/市肆 × 6/);await wait('parcels',14);
-      await click('normal');await click('speed:8');await wait('builds',0);await click('speed:0');
+      assert.match(await drag([-633,-2055],[-415,-2061]),/商贸区 × 6/);await wait('parcels',14);
+      await click('normal');await advance(10);
       await camera(-531,-2117,.526,.76);await p.mouse.move(1,1);await shot('弧路街景');
       const built=await read();
       await p.reload();await p.waitForSelector('body.playing #world.is3d');
@@ -107,7 +116,14 @@ async function play(browser,scenario){
       const r=built.roads[0],mid=['x','z'].map(k=>(r.a[k]+r.b[k]+2*r.controls[0][k])/4);
       await tap(mid);await p.waitForSelector('#dialog[open]');
       assert.match(await p.locator('#dialog').innerText(),/414 米/);await p.keyboard.press('Escape');
-      await click('build');await click('tool:10');await tap(mid);await wait('roads',0);
+      await click('build');await click('tool:10');await tap(mid);
+      await p.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).civic.removals.length);
+      const planned=await read();
+      await p.keyboard.press('v');await click('c-tab:land');
+      assert.match(await ctl('c-road:0').getAttribute('aria-label'),/道路 1/);
+      await click('c-road:0');await p.waitForSelector('#dialog',{state:'hidden'});
+      assert.deepEqual(await read(),planned);
+      await click('speed:8');await wait('roads',0);await click('speed:0');
       assert.equal((await read()).parcels.length,14);
     }else if(scenario==='grades'){
       // Build equal-length branches perpendicular to the Chengdu–Wenshan highway.
@@ -124,8 +140,13 @@ async function play(browser,scenario){
         const save=await read();
         assert.equal(save.roads.at(-1).k,k);
         cost+=Math.round(270*rate/48);
-        assert.equal(save.gold,initial.gold-cost);
+        assert.equal(save.gold,initial.gold);
+        assert.equal(save.roads.at(-1).order,true);
       }
+      await advance(9);
+      const finished=await read();
+      assert.equal((finished.civic.history[0]||finished.civic.account).spent,cost);
+      assert.ok(finished.roads.every(r=>!r.order));
       await click('normal');await p.mouse.move(1,1);
       await camera(...at(-12,137),.485,1.25,angle+.045);await shot('四种路面');
       await camera(...at(-12,137),.554,1.03,angle);
@@ -155,12 +176,15 @@ async function play(browser,scenario){
         assert.match(await p.locator('#dialog').innerText(),message);
         await p.keyboard.press('Escape');
       };
+      await inspect(/尚未开工/);
+      await advance(5);
       await inspect(/尚未连通/);
       // A faster street from the existing network crosses that third road.
       await click('tool:30');await click('road:magnet');
       await drag([-535,-2016],[-664,-1918]);await wait('roads',4);
       const bridge=(await read()).roads[3];
       assert.equal(bridge.k,30);assert.deepEqual(bridge.a,first.b);
+      await advance(3);
       await inspect(/已接入路网/);
     }else if(scenario==='link'){
       await click('tool:31');await click('road:link');

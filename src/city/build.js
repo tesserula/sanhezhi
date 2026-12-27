@@ -3,7 +3,7 @@
 function chengduBuildBar(root,book,helpers){
   'use strict';
   const {groups,tools}=book;
-  const {model,blockedTool,atLimit,fill}=helpers;
+  const {model,blockedTool,atLimit,fill,rules}=helpers;
   root.innerHTML=`<div class="l-box framed" role="group" aria-label="营造">
     <div class="b-title" aria-hidden="true">营造</div>
     <div id="build-tabs" role="tablist" aria-label="建造分组">${
@@ -11,7 +11,7 @@ function chengduBuildBar(root,book,helpers){
     }</div>
     <div id="caption"></div>
     <button class="l-vacant" data-live="vacant">${icon('focus')}<span>城内空地</span><b></b></button>
-    <button class="b-close" data-live="finish" aria-label="退出建造模式" title="退出建造模式（Esc）">${icon('close')}</button>
+    <button class="b-close" data-live="finish" aria-label="退出用地规划" title="退出用地规划（Esc）">${icon('close')}</button>
     <div id="blueprint"></div>
     <div id="build-preview" role="tooltip" hidden></div>
   </div>`;
@@ -26,11 +26,11 @@ function chengduBuildBar(root,book,helpers){
     const t=tools[i],action=!t.group;
     const symbol=action?icon(i?'dismantle':'observe'):model(i);
     const key=action?'':`aria-keyshortcuts="${index+1}"`;
-    return `<button data-live="tool:${i}" aria-label="${t.name}" ${key} style="--zone:${t.color}">
-      <span class="b-emblem">${symbol}</span><span class="b-item">${t.name}${
+    return `<button data-live="tool:${i}" aria-label="${rules.title(i)}" ${key} style="--zone:${t.color}">
+      <span class="b-emblem">${symbol}</span><span class="b-item">${rules.title(i)}${
         t.width?'<span class="b-road-spec">'+t.width+'米 · '+t.speed+'×</span>':''
       }${
-        action?'':`<span class="b-price">${art(0)}<small></small></span>`
+        action?'':`<span class="b-price">${rules.uses[i]?'':art(0)}<small></small></span>`
       }</span>${action?'':'<em class="b-work" aria-hidden="true"></em>'}</button>`;
   }
   function dismiss(){
@@ -49,13 +49,19 @@ function chengduBuildBar(root,book,helpers){
   }
   function describe(){
     const k=Number(preview.dataset.live.split(':')[1]),t=tools[k],st=state.stats;
+    if(rules.uses[k]){
+      const use=rules.uses[k];
+      fill(card,'<div class="b-preview-title"><b>'+use.name+'</b><span>留地 '+st.planned[k]+' 处</span></div>'+
+        '<p>官吏按需安排'+use.types.map(i=>tools[i].name).join('、')+'。</p><small>沿街拖动可连划。动工前可免费撤回。</small>');
+      return;
+    }
     const fail=blockedTool(k),cost=state.costs[k],days=state.days[k];
     const qty=t.group?`在用 ${st.ops[k]} / 已设 ${st.placed[k]}`+(t.limit?' · 上限 '+t.limit:''):'';
     const construction=t.width?t.detail:t.group?[days?days+' 日建成':'即刻通行',t.crew?t.job+' '+t.crew+' 人':'',t.upkeep?'维护 '+t.upkeep+' 金 / 旬':''].filter(Boolean).join(' · '):'';
     const discount=cost<t.cost?`<del>${t.cost}</del>`:'';
     const key=preview.getAttribute('aria-keyshortcuts');
     const price=k?`<span>${art(0)}${discount}${cost} 金${t.width?' / 48 米':k===10?' / 处':''}</span>`:'';
-    const status=fail||(st.pending[k]?st.pending[k]+' 处在建':'');
+    const status=fail||(st.pending[k]?st.pending[k]+' 处在建':st.planned[k]?st.planned[k]+' 处待办':t.group?'留地免费，获准开工后扣款':'');
     fill(card,`<div class="b-preview-title"><b>${t.name}</b>${key?'<kbd>'+key+'</kbd>':''}${price}</div>
       <p>${t.hint}</p>${construction?'<small>'+construction+'</small>':''}
       ${qty?'<small>'+qty+'</small>':''}${status?'<strong class="'+(fail?'b-warn':'')+'">'+status+'</strong>':''}`);
@@ -103,14 +109,14 @@ function chengduBuildBar(root,book,helpers){
       const price=state.costs[k]+' 金',blocked=blockedTool(k);
       attr(b,'aria-pressed',String(current===k));
       if(t.group){
-        const limited=!!atLimit(k),pending=state.stats.pending[k];
-        text(b.querySelector('small'),limited?'已达上限':price);
-        text(b.querySelector('.b-work'),pending?'在建 '+pending:'');
+        const limited=!!atLimit(k),pending=state.stats.pending[k],planned=state.stats.planned[k];
+        text(b.querySelector('small'),rules.uses[k]?'按需营造':limited?'已达上限':price);
+        text(b.querySelector('.b-work'),pending?'在建 '+pending:planned?'留地 '+planned:'');
         b.classList.toggle('at-limit',limited);
         b.classList.toggle('unavailable',!!blocked);
         b.classList.toggle('discount',state.costs[k]<t.cost);
       }
-      attr(b,'aria-description',(k?price+(t.width?' / 48 米 · ':' / 处 · '):'')+(blocked||t.hint));
+      attr(b,'aria-description',rules.uses[k]?'沿街划区，按需营建':(k?price+(t.width?' / 48 米 · ':' / 处 · '):'')+(blocked||t.hint));
     }
     const free=state.stats.vacant;
     text(vacantText,free?(area==='overview'?'下一处空地':'城内空地'):'城内已建满');

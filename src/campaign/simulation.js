@@ -2,14 +2,16 @@
 /* One clock for the realm. Offscreen districts use cached capacities and
  * stock flows. Road tracing, traffic, building geometry and hover forecasts
  * are reserved for the one district currently being inspected. */
-function chengduSimulation(send){
+function chengduSimulation(send,options){
   'use strict';
+  const legacyEdits=options?.legacyEdits===true;
   const makeWorks=typeof module==='undefined'?chengduWorks:require('../city/works.js').chengduWorks;
   const makeRoads=typeof module==='undefined'?liveRoads:require('../city/roads.js').liveRoads;
   const makeArmies=typeof module==='undefined'?liveArmies:require('./armies.js').liveArmies;
   const makeBattle=typeof module==='undefined'?liveBattle:require('../battle/simulation.js').liveBattle;
   const works=makeWorks(),{width:W,height:H,size:N,gate}=works;
   const book=typeof module==='undefined'?chengduCatalog():require('../city/catalog.js').chengduCatalog();
+  const council=(typeof module==='undefined'?cityGovernance:require('../city/governance.js').cityGovernance)(book);
   const {tools,policies,advisors}=book,names=tools.map(t=>t.name);
   // Economic days begin at midnight. Every era uses the same 30-day months.
   const yields=[1,1,1.5,.5],hourMs=2000;
@@ -40,6 +42,7 @@ function chengduSimulation(send){
   // cover 280 m, so keep the entire simulation on one slower clock while
   // watching the ranks on foot. Retain the original rate for the route view.
   let escort=0;
+  let reviewDay=0,reviewReady=false;
   const rate=()=>escort&&speed?1/200:speed;
   const plans=new Map(),baselines=new Map();
   function report(msg,id,type='民'){
@@ -117,7 +120,7 @@ function chengduSimulation(send){
     put(4,5+rank,farm);put(2,5+2*rank,[9,9]);
     plans.set(key,grid);return grid;
   }
-  function district(city,stored){
+  function district(city,stored,realm=world){
     const id=city.id,site=sitesByCity[id],rank=city.rank,base=basePlan(city);
     const dir='北西南东'[site.turn],suburb=dir+'郊',gateName=dir+'门';
     const villageName=id===8?'锦北村':city.name+dir+'村';
@@ -153,24 +156,32 @@ function chengduSimulation(send){
         point(o)&&point(o.foot)&&Number.isFinite(o.a)&&o.w===44&&valid(o.k)&&o.k!==1?o:null);
       if(Array.isArray(stored.builds))s.builds=stored.builds.filter(b=>Number.isInteger(b?.i)&&occupied(b.i)>1&&Number.isInteger(b.due));
       if(Array.isArray(stored.training))s.training=stored.training.filter(b=>Number.isInteger(b?.n)&&b.n>0&&Number.isInteger(b.due));
+      const charter=council.restore(s,realm.day,stored.civic,occupied);
+      if(charter&&city.f===realm.player){
+        charter.removals=charter.removals.filter(r=>r.i!==gate);
+        s.civic=charter;
+      }
+      s.roads=s.roads.filter(r=>!r.order||s.civic||Number.isSafeInteger(r.due));
     }
     function record(full){
       return {...s,grid:full||s.grid!==base?s.grid:undefined,
         infill:full||s.infill.some(Boolean)?s.infill:undefined,
         roads:full||s.roads.length?s.roads:undefined,parcels:full||s.parcels.length?s.parcels:undefined};
     }
-    let sites,waterRange,waterPreview,waterKey,distances,entrances,live,stats;
-    let paths=[],travellers=[],detail=null,area=null,plan=null,access=null;
+    let sites,waterRange,waterPreview,waterKey,distances,entrances,live,stats,survey,openRoads;
+    let paths=[],travellers=[],detail=null,area=null,plan=null,access=null,transport=null,openSegments=null;
     function roadPlan(grid=s.grid,roads=s.roads,parcels=s.parcels){
       area??=roadAtlas.district(detail||makeWorks(site));
       return area.plan(grid,roads,parcels);
     }
     const note=msg=>{
+      if(realm!==world)return;
       // Routine background production is visible in its own ledger. Only
       // news about managed districts and strategic events enter the log.
-      if(world.cityId===id||s.grid!==base||s.infill.some(Boolean)||s.roads.length||s.parcels.length)report(city.name+' · '+msg,id);
+      if(realm.cityId===id||s.grid!==base||s.infill.some(Boolean)||s.roads.length||s.parcels.length)report(city.name+' · '+msg,id);
     };
     function rebuild(){
+      survey=null;
       const extended=s.roads.length||s.parcels.length;
       const simple=!detail&&!extended&&s.grid===base&&!s.infill.some(Boolean)&&!s.builds.length;
       const cached=simple&&baselines.get(base);
@@ -181,23 +192,33 @@ function chengduSimulation(send){
       }
       const active=uses();
       for(const item of s.builds)active[item.i]=0;
+      for(const i of s.civic?.plots||[])active[i]=0;
       plan=detail||extended?roadPlan():null;
-      access=extended?plan.connect():null;
+      // A surveyed line can already be zoned, but no carts or water may
+      // cross it before the public works crew has opened it to traffic.
+      const roads=s.roads.filter(r=>!r.order);
+      transport=roads.length===s.roads.length?plan:roadPlan(s.grid,roads);
+      openSegments=roads;
+      access=extended?transport.connect():null;
+      let serial=0;
+      openRoads=s.roads.map(r=>r.order?false:access.open[serial++]);
       const net=access||network(active.slice(0,N));
       distances=net.dist;
       live=active.map((k,i)=>!!k&&(i<N?net.online[i]:i<townEnd||access.on(i)));
-      const counts=tools.map(()=>0),placed=tools.map(()=>0),pending=tools.map(()=>0);
+      const counts=tools.map(()=>0),placed=tools.map(()=>0),pending=tools.map(()=>0),planned=tools.map(()=>0);
       sites=tools.map(()=>[]);
       for(const {i} of s.builds)pending[occupied(i)]++;
+      for(const i of s.civic?.plots||[])planned[occupied(i)]++;
       for(const k of uses())if(k)placed[k]++;
       active.forEach((k,i)=>{if(live[i]){counts[k]++;sites[k].push(i)}});
       const open=access?.open.filter(Boolean).length||0;
       s.roads.forEach((r,j)=>{
         const k=r.k||1;
         placed[k]++;
-        if(access.open[j])counts[k]++;
+        if(r.order)(r.due?pending:planned)[k]++;
+        else if(openRoads[j])counts[k]++;
       });
-      stats={id,counts,placed,pending,offline:active.filter((k,i)=>k&&!live[i]).length+s.roads.length-open,
+      stats={id,counts,placed,pending,planned,offline:active.filter((k,i)=>k&&!live[i]).length+roads.length-open,
         second:access?.second??(s.grid[333]===1&&net.online[333]),vacant:s.infill.filter(k=>!k).length,
         inner:active.slice(N,townEnd).filter(Boolean).length};
       if(simple){
@@ -206,11 +227,12 @@ function chengduSimulation(send){
       }
       if(detail||counts[11])waterRange=waterNetwork(active);
       waterKey=null;
+      if(s.civic?.plots.length)survey=plotAccess(net);
       if(detail){
         entrances=access?.entrances||works.entrances(s.grid,distances);
         paths=[];
         if(focus&&showTraffic)routes();
-      }else live=distances=area=plan=access=null;
+      }else live=distances=area=plan=access=transport=openSegments=null;
       economy();
     }
     function trace(){
@@ -241,7 +263,7 @@ function chengduSimulation(send){
       for(const {i,k,route} of paths){
         if(!route.length)continue;
         const home=nodes[i]||s.parcels[i-townEnd];
-        const road=access?route.map(p=>({...p,h:detail.roadHeight(p,plan,s.roads,home)})):route.map(j=>nodes[j]);
+        const road=access?route.map(p=>({...p,h:detail.roadHeight(p,transport,openSegments,home)})):route.map(j=>nodes[j]);
         const a=road[0],end=road.at(-1);
         const fraction=i<N?Math.min(.95,24/roadAtlas.length(home,a)):(home.w/2-1)/home.front;
         road.unshift({x:home.x+(a.x-home.x)*fraction,z:home.z+(a.z-home.z)*fraction,
@@ -249,12 +271,12 @@ function chengduSimulation(send){
         if(roadAtlas.length(end,nodes[gate])<.1)road.push({...detail.gates[0],h:.155});
         else if(road.length===2&&i>=townEnd){
           // A lot directly on a highway has no intermediate junction.
-          const curb=plan.nearest(a,8)?.l;
+          const curb=transport.nearest(a,8)?.l;
           if(curb){
             a.speed=curb.speed;a.width=curb.width;
             const at=roadAtlas.project(a,curb).at;
             const q=roadAtlas.along(curb,at>curb.len*.5?Math.max(0,at-58):Math.min(curb.len,at+58));
-            road.push({...q,h:detail.roadHeight(q,plan,s.roads,home)});
+            road.push({...q,h:detail.roadHeight(q,transport,openSegments,home)});
           }
         }
         const segments=[];
@@ -282,7 +304,7 @@ function chengduSimulation(send){
     function poses(){
       const result=new Float32Array(travellers.length*works.poseSize);
       let j=0;
-      const time=(24*world.day+world.hour)*hourMs/1000+clock/1000;
+      const time=(24*realm.day+realm.hour)*hourMs/1000+clock/1000;
       for(const {segments,id,length,cart,gear,speed,phase} of travellers){
         const t=(time*speed+phase*length*2)%(2*length);
         const back=t>length,pos=back?2*length-t:t;
@@ -422,28 +444,48 @@ function chengduSimulation(send){
       const range=(access||plan.previewAccess||(plan.previewAccess=plan.connect())).supplyAt(o.foot,homes);
       return wellChange(sites[11].slice(0,stats.ops[11]),stats.watered,stats.canAddWell,id,range);
     }
+    function seasonalReserve(){
+      const {season,untilSeason}=calendar(realm.day);
+      stats.winterReserve=council.winterReserve(stats.winterDeficit,season,untilSeason);
+      stats.shipmentHold=s.civic?.signed?Math.max(2000,2*stats.need)+stats.winterReserve:2000;
+    }
     function economy(){
       const training=s.training.reduce((n,b)=>n+b.n,0),serving=s.trained+training+s.out;
       const workers=Math.floor(s.pop*.60);
-      const {ops:a,roles,guards,staff,short,advisor,canAddWell}=crew(Math.max(0,workers-serving));
-      const available=workers-serving-guards-staff;
+      const assigned=s.builds.reduce((n,b)=>n+(b.crew||0),0)+s.roads.reduce((n,r)=>n+(r.order&&r.due?8:0),0);
+      const builders=Math.min(assigned,Math.max(0,workers-serving));
+      const {ops:a,roles,guards,staff,short,advisor,canAddWell}=crew(Math.max(0,workers-serving-builders));
+      const available=Math.max(0,workers-serving-guards-staff-builders);
+      if(builders)roles.push(['民夫',builders]);
       const wells=sites[11].slice(0,a[11]),{watered,byWell}=waterService(wells);
       previewWells(wells,watered,canAddWell);
       const homes=a[2]*80+watered.length*16,beds=a[5]*100;
       const policy=a[25]?s.policy:0,tax=policies[policy];
-      const registry=2400+400*a[26],settle=40+20*a[12]+tax.settle;
-      const merchants=Math.max(0,Math.min(a[3]*40+a[18]*20,Math.floor(s.pop/12)+a[18]*20,available));
-      const farmers=Math.max(0,Math.min(a[4]*40,available-merchants));
+      const law=s.civic?.signed?s.civic.law:null;
+      const registry=2400+400*a[26],settle=40+20*a[12]+tax.settle+(law?.aim===3?20:0);
+      if(law)s.target=council.target(law,s.pop);
+      const farms=a[4]*40,shops=Math.min(a[3]*40,Math.floor(s.pop/12))+a[18]*20;
+      const subsistence=law?Math.ceil(s.pop/(4*yields[seasonAt(realm.day)])):0;
+      const fieldFirst=law?.aim===1||law&&s.food<s.pop;
+      const priority=fieldFirst?farms:law&&law.aim!==2?Math.min(farms,subsistence):0;
+      const merchants=Math.min(shops,Math.max(0,available-priority));
+      const farmers=Math.min(farms,available-merchants);
       const free=Math.max(0,available-merchants-farmers),idle=s.pop-workers;
       const wet=Math.min(a[7]*400,farmers),milled=Math.floor(Math.min(a[15]*160,farmers)/2);
-      const harvest=Math.floor((4*farmers+wet)*yields[seasonAt(world.day)]*(advisor===1?1.2:1));
+      const harvest=Math.floor((4*farmers+wet)*yields[seasonAt(realm.day)]*(advisor===1?1.2:1));
       const gross=harvest+milled,second=stats.second;
       const cap=300+1000*a[6]+500*second+400*a[20];
       const arrivals=Math.min(cap,gross),need=Math.ceil(s.pop-s.out+(s.trained+training+guards)/2);
       const net=arrivals-need,reserveMax=a[13]*600;
+      const winterYield=Math.min(cap,Math.floor((4*farmers+wet)*yields[3]*(advisor===1?1.2:1))+milled);
+      const winterDeficit=Math.max(0,need-winterYield);
+      const shipmentLimit=500*(law?(law.grain===2?a[24]+1:0):a[24]);
       // Unstaffed or dismantled relief stores return their balance. The reserve
       // and the displayed food supply never contain the same grain twice.
-      if(s.reserve>reserveMax){s.food+=s.reserve-reserveMax;s.reserve=reserveMax}
+      if(s.reserve>reserveMax){
+        if(s.civic)s.civic.account.relief-=s.reserve-reserveMax;
+        s.food+=s.reserve-reserveMax;s.reserve=reserveMax;
+      }
       const order=Math.max(0,Math.min(100,56+16*a[9]+12*(a[23]+a[25])+tax.order-
         3*stats.offline-Math.ceil(Math.max(0,s.pop-homes)/40)-(s.food?0:20)));
       const marketRate=order>=90?115:order>=80?110:order>=60?100:80;
@@ -472,14 +514,160 @@ function chengduSimulation(send){
       roles.push(['商贩',merchants],['农民',farmers],['平民',free],['驻军',s.trained],
         ['在训',training],['外派',s.out],['老幼',idle]);
       Object.assign(stats,{ops:a,roles,guards,staff,short,advisor,policy,registry,settle,order,canAddWell,
-        marketRate,business,poll,salary,expenses,saved,trade,homes,beds,merchants,farmers,free,idle,
-        wet,milled,watered,byWell,gross,cap,arrivals,need,net,reserveMax,silk,woven,demand,sales,unitPrice,revenue,
+        marketRate,business,poll,salary,expenses,saved,trade,homes,beds,merchants,farmers,free,idle,builders,assigned,
+        wet,milled,watered,byWell,gross,cap,arrivals,need,net,reserveMax,shipmentLimit,winterDeficit,silk,woven,demand,sales,unitPrice,revenue,
         prices,days,training,serving,second,batch,drill,villageDays:a[25]?20:30,
         value:Math.max(0,Math.min(100,30+merchants/4+a[9]*12+a[6]*8+10*second+watered.length*2-
           stats.offline*4-Math.max(0,s.pop-homes)/40)),
         traffic:Math.round(100*gross/cap)});
+      seasonalReserve();
     }
-    function edit(ids,k){
+    // Reserved frontages remain occupied for collision checks. They have
+    // no households, jobs, production or maintenance until actually built.
+    function plotAccess(net){
+      const plots=s.civic.plots.map(i=>({i,k:occupied(i),linked:i>=townEnd?net.on(i):
+        i>=N||net.online[i]||graph[i].some(j=>s.grid[j]===1&&net.dist[j]>=0)}));
+      return {plots};
+    }
+    // Officers may use surveyed suburban street edges only. Historic
+    // courtyards, new ribbon roads and the gate approaches need a player plan.
+    // Check the very same collision, water and boundary rules as a pointer.
+    function availableSites(list=false){
+      const model=detail||makeWorks(site),outline=plan||roadPlan();
+      const net=access||(s.roads.length||s.parcels.length?roadPlan(s.grid,s.roads.filter(r=>!r.order)).connect():network(s.grid));
+      const chosen={},checked=new Map(),rooms=[];
+      for(let i=0;i<N;i++){
+        const x=i%W,y=Math.floor(i/W);
+        if(s.grid[i]||!x||x>=W-1||!y||y>=13||y===12&&(x===7||x===11)||site.clear?.includes(i))continue;
+        if(!list&&s.civic?.kept.includes(i))continue;
+        if(!graph[i].some(j=>s.grid[j]===1&&net.dist[j]>=0))continue;
+        rooms.push({i,x,y});
+      }
+      function valid({i,x,y}){
+        if(!checked.has(i)){
+          const {o,error}=outline.plot(model.point(x,y));
+          checked.set(i,!error&&o?.id===i);
+        }
+        return checked.get(i);
+      }
+      if(list)return rooms.filter(valid).map(q=>q.i);
+      const clusters=[[2,9,9],[3,12,9],[4,7,5],[5,15,10],[6,6,11]];
+      const distance=(x,y,i)=>Math.abs(x-i%W)+Math.abs(y-Math.floor(i/W));
+      const preferred={};
+      for(const [k,u,v] of clusters){
+        const neighbors=sites[k].filter(i=>i<N);
+        for(const q of rooms){
+          const near=neighbors.reduce((d,i)=>Math.min(d,distance(q.x,q.y,i)),12);
+          q.score=near*3+Math.abs(q.x-u)+Math.abs(q.y-v);
+        }
+        rooms.sort((a,b)=>a.score-b.score||a.i-b.i);
+        const room=rooms.find(valid);
+        if(room)preferred[k]=room.i;
+      }
+      for(const t of tools)if(t.days){
+        const near=[6,20,24].includes(t.id)?6:t.id<=5?t.id:
+          ({civil:2,trade:3,farm:4,military:5,politics:2})[t.group];
+        if(preferred[near]!=null)chosen[t.id]=preferred[near];
+      }
+      return chosen;
+    }
+    function surveyLand(auto){
+      survey??={plots:[]};
+      if(auto)survey.sites??=availableSites();
+      const roads=[];
+      s.roads.forEach((r,j)=>{
+        if(!r.order)return;
+        const k=r.k||1,length=Math.round(roadAtlas.curves.shape(r.a,r.b,r.controls,j,k).len);
+        roads.push({j,k,length,due:r.due,cost:Math.max(1,Math.round(length*stats.prices[k]/48)),
+          days:Math.max(1,Math.ceil(length/240))});
+      });
+      const removals=s.civic?.removals||[];
+      survey.beds??=removals.map(r=>afterRemoval(r).beds);
+      return {plots:survey.plots,sites:survey.sites||{},roads,removals:removals.map((r,j)=>({...r,
+        reason:survey.beds[j]<stats.serving?'营位仍在使用，请先休兵':''}))};
+    }
+    function reserve(ids){
+      s.civic??=council.create(s,realm.day);
+      if(ids.length)s.civic.kept=s.civic.kept.filter(i=>!ids.includes(i));
+      s.civic.plots.push(...ids);
+    }
+    function decree(law){
+      s.civic??=council.create(s,realm.day);
+      s.civic.law={...law};
+      s.civic.signed=true;
+      s.civic.since=realm.day;
+      economy();
+    }
+    function clearPlot(i){
+      if(i<N){s.grid=s.grid.slice();s.grid[i]=0}
+      else if(i<townEnd)s.infill[i-N]=0;
+      else{
+        s.parcels[i-townEnd]=null;
+        while(s.parcels.length&&!s.parcels.at(-1))s.parcels.pop();
+      }
+    }
+    // Recheck actual, open routes before dismantling. A proposed bypass
+    // cannot yet supply a garrison, even if both routes appear on the map.
+    function afterRemoval({road,i}){
+      const grid=s.grid.slice(),roads=s.roads.slice(),parcels=s.parcels.slice();
+      if(road!=null)roads.splice(road,1);
+      else if(i<N)grid[i]=0;
+      else parcels[i-townEnd]=null;
+      while(parcels.length&&!parcels.at(-1))parcels.pop();
+      const net=roadPlan(grid,roads.filter(r=>!r.order),parcels).connect();
+      const beds=100*sites[5].filter(j=>j!==i&&(j<N?net.online[j]:j<townEnd||net.on(j))).length;
+      return {grid,roads,parcels,beds};
+    }
+    function shiftRoads(j){
+      for(const r of s.civic?.removals||[])if(r.road>j)r.road--;
+    }
+    function withdraw(i,j,remove){
+      if(Number.isInteger(remove)&&s.civic?.removals[remove])s.civic.removals.splice(remove,1);
+      else if(Number.isInteger(j)&&s.roads[j]?.order&&!s.roads[j].due){s.roads.splice(j,1);shiftRoads(j)}
+      else if(Number.isInteger(i)&&s.civic?.plots.includes(i)){
+        s.civic.plots.splice(s.civic.plots.indexOf(i),1);clearPlot(i);
+      }else return '';
+      rebuild();
+      return '已撤回规划，未动用府库';
+    }
+    function succession(){
+      if(!s.civic)return;
+      for(const i of s.civic.plots)clearPlot(i);
+      s.roads=s.roads.filter(r=>!r.order||r.due);
+      delete s.civic;
+      rebuild();
+      if(id===realm.cityId)pendingLayout=true;
+    }
+    function commission(){
+      const c=s.civic;
+      if(!c||!council.bands[c.law.works].teams)return false;
+      const {next}=council.propose(s,stats,c,surveyLand(c.law.auto));
+      if(!next)return false;
+      const {k,i,road,price,days,crew}=next,due=realm.day+days;
+      if(k===10){
+        const [r]=c.removals.splice(next.remove,1);
+        const {grid,roads,parcels}=afterRemoval(r);
+        s.grid=grid;s.roads=roads;s.parcels=parcels;
+        if(r.road!=null)shiftRoads(r.road);
+        else if(r.i<N)c.kept.push(r.i);
+        c.account.removed.push(r.k);
+      }else if(road!=null)s.roads[road].due=due;
+      else{
+        const at=c.plots.indexOf(i);
+        if(at>=0)c.plots.splice(at,1);
+        if(i<N){s.grid=s.grid.slice();s.grid[i]=k}
+        else if(i<townEnd)s.infill[i-N]=k;
+        else s.parcels[i-townEnd].k=k;
+        s.builds.push({i,due,crew,start:realm.day});
+        realm.schedule?.push({i,k,day:realm.day,price});
+      }
+      s.gold-=price;c.account.spent+=price;
+      if(k!==10)c.account.started.push(k);
+      if(realm.cityId===id)note((k===10?'迁拆'+names[next.target]:names[k]+'动工')+'，用 '+price+' 金，征民夫 '+crew+' 人。');
+      rebuild();
+      return true;
+    }
+    function edit(ids,k,planning=false){
       if(!Number.isInteger(k)||(!tools[k]?.group&&k!==10)||!Array.isArray(ids)||k!==1&&tools[k]?.width)return '请选择有效工具';
       // Never accept a demolition that crosses the wall, even as a mixed drag.
       // Only the surveyed infill ids are valid. The historic wards, roads and
@@ -497,7 +685,8 @@ function chengduSimulation(send){
       }else{
         for(const i of list)grid[i]=k===10?0:k;
         const net=network(grid);
-        if(k!==10&&list.some(i=>!net.online[i]))return k===1?'道路须接入'+gateName+'路网':'地块须紧邻通向'+gateName+'的道路';
+        if(k!==10&&list.some(i=>!net.online[i]&&!(planning&&access&&graph[i].some(j=>grid[j]===1&&access.dist[j]>=0))))
+          return k===1?'道路须接入'+gateName+'路网':'地块须紧邻通向'+gateName+'的道路';
         if(k===10){
           const operating=grid.filter((v,i)=>v===5&&net.online[i]&&live[i]).length+infill.filter((v,i)=>v===5&&live[N+i]).length;
           if(operating*100<stats.serving)return '仍有军籍占用该营位，请先复员';
@@ -505,18 +694,23 @@ function chengduSimulation(send){
       }
       if(tools[k].limit&&list.length+stats.placed[k]>tools[k].limit)
         return names[k]+'全城限建 '+tools[k].limit+' 处，含在建及断路地块';
+      if(planning&&k>1&&k!==10){
+        s.grid=grid;s.infill=infill;
+        reserve(list);rebuild();
+        return '已划定'+council.title(k)+' × '+list.length+'，开工时支取工费';
+      }
       const days=stats.days[k],price=list.length*stats.prices[k];
       if(price>s.gold)return '府库不足';
       s.gold-=price;s.grid=grid;s.infill=infill;
       if(k===10)s.builds=s.builds.filter(b=>!list.includes(b.i));
-      else if(k!==1)for(const i of list)s.builds.push({i,due:world.day+days});
+      else if(k!==1)for(const i of list)s.builds.push({i,due:realm.day+days});
       rebuild();
       const msg=(inner?'城内补建':'')+names[k]+' × '+list.length+'　耗金 '+price+(days?'，'+days+' 日后落成':'');
       note(msg);return msg;
     }
     // Reconstruct the preview from its two ground points. The caller cannot
     // nominate a free parcel id, its orientation, the price or the road it uses.
-    function construct({k,a,b,heights=[],style}){
+    function construct({k,a,b,heights=[],style},planning=false){
       if(!Number.isInteger(k)||(!tools[k]?.group&&k!==10)||!a||!Number.isFinite(a.x)||!Number.isFinite(a.z))
         return '请选择有效工具与落点';
       if(!plan||!area.legal(a))return '已越过本城辖界';
@@ -528,17 +722,36 @@ function chengduSimulation(send){
         if(r.error)return r.error;
         const {l}=r;
         price=r.cost;
-        if(price>s.gold)return '府库不足';
+        if(planning&&price>council.bands.at(-1).limit)return '单段工费超过 500 金，请分段规划';
+        if(!planning&&price>s.gold)return '府库不足';
         const n=r.profile.length;
         const levels=Array.isArray(heights)&&heights.length===n&&heights.every(Number.isFinite)?heights.slice():[];
         const road={a:l.a,b:l.b,k,levels};
         if(l.controls)Object.assign(road,{mode:r.mode,controls:l.controls});
         roads.push(road);
+        if(planning){
+          road.order=true;
+          s.roads=roads;reserve([]);rebuild();
+          return '已规划'+names[k]+' '+Math.round(l.len)+' 米，预计工费 '+price+' 金';
+        }
         msg='修筑'+names[k]+' '+Math.round(l.len)+' 米';
       }else if(k===10){
         const hit=plan.target(a,10);
         if(!hit)return '请选择要拆除的道路或院落';
         if(hit.fixed)return '官道、环城道与城门通道受保护';
+        if(hit.l?.kind==='road'&&roads[hit.id].order)
+          return roads[hit.id].due?'道路施工中，须待完工':withdraw(null,hit.id);
+        if(hit.l?.kind!=='road'&&s.civic?.plots.includes(hit.id))return withdraw(hit.id);
+        if(hit.l?.kind!=='road'&&builds.some(v=>v.i===hit.id&&(planning||v.crew)))return '工程施工中，须待完工';
+        if(planning){
+          const line=hit.l?.kind==='road',key=line?'road':'i';
+          if(s.civic?.removals.some(r=>r[key]===hit.id))return '已列入迁拆规划，可在工役簿中撤回';
+          const order={[key]:hit.id,k:line?roads[hit.id].k||1:occupied(hit.id)};
+          if(afterRemoval(order).beds<stats.serving)return '仍有军籍占用该营位，请先复员';
+          reserve([]);s.civic.removals.push(order);
+          if(survey)delete survey.beds;
+          return '拟拆'+names[order.k]+'，由太守复核后动工';
+        }
         if(hit.l?.kind==='road')roads.splice(hit.id,1);
         else{
           if(hit.id<N)grid[hit.id]=0;
@@ -560,7 +773,8 @@ function chengduSimulation(send){
         if(tools[k].limit&&items.length+stats.placed[k]>tools[k].limit)
           return names[k]+'全城限建 '+tools[k].limit+' 处，含在建及断路地块';
         price*=items.length;
-        if(price>s.gold)return '府库不足';
+        if(!planning&&price>s.gold)return '府库不足';
+        const proposed=[];
         for(const [j,o] of items.entries()){
           let i=o.id;
           if(i!==undefined)grid[i]=k;
@@ -573,7 +787,13 @@ function chengduSimulation(send){
             parcels[index]={...o,k,h,roadH:Number.isFinite(level?.roadH)?level.roadH:h,
               base:Number.isFinite(level?.base)?level.base:h-1.6};
           }
-          builds.push({i,due:world.day+stats.days[k]});
+          if(planning)proposed.push(i);
+          else builds.push({i,due:realm.day+stats.days[k]});
+        }
+        if(planning){
+          s.grid=grid;s.parcels=parcels;
+          reserve(proposed);rebuild();
+          return '已划定'+council.title(k)+' × '+items.length+'，'+(speed?'次日审办':'推进时间后审办');
         }
         msg=names[k]+' × '+items.length+' · '+stats.days[k]+' 日后落成';
       }
@@ -581,36 +801,53 @@ function chengduSimulation(send){
       s.grid=grid;s.roads=roads;s.parcels=parcels;s.builds=builds;
       s.gold-=price;rebuild();
       msg+=' · 耗金 '+price;
-      if(tools[k].width&&!access.open.at(-1))msg+=' · 尚未接通官道或城门';
+      if(tools[k].width&&!openRoads.at(-1))msg+=' · 尚未接通官道或城门';
       note(msg);return msg;
     }
     // Between construction, training, settlement and harvest dates the
     // same net food flow applies. No graph searches or households per tick.
     function day(){
       let changed=false;
-      if(s.builds.some(b=>b.due<=world.day)){
-        const done=s.builds.filter(b=>b.due<=world.day);
-        s.builds=s.builds.filter(b=>b.due>world.day);rebuild();changed=true;
-        if(done.some(b=>b.i<N||b.i>=townEnd))note('城外新建地块已落成。');
-        if(done.some(b=>b.i>=N&&b.i<townEnd))note('城内补建工程落成，已接入街巷。');
+      const law=s.civic?.signed?s.civic.law:null,account=s.civic?.account;
+      if(stats.assigned>stats.builders){
+        for(const b of s.builds)if(b.crew)b.due++;
+        for(const r of s.roads)if(r.order&&r.due)r.due++;
       }
-      const train=s.training.some(t=>t.due<=world.day);
-      if(train)for(const batch of s.training.filter(t=>t.due<=world.day)){
+      const opened=s.roads.filter(r=>r.order&&r.due<=realm.day);
+      if(opened.length||s.builds.some(b=>b.due<=realm.day)){
+        const done=s.builds.filter(b=>b.due<=realm.day);
+        for(const r of opened){delete r.due;delete r.order}
+        account?.done.push(...done.map(b=>occupied(b.i)),...opened.map(r=>r.k||1));
+        s.builds=s.builds.filter(b=>b.due>realm.day);rebuild();changed=true;
+        if(account){
+          if(realm.cityId===id)note([...done.map(b=>names[occupied(b.i)]),...opened.map(r=>names[r.k||1])].join('、')+'落成。');
+        }else{
+          if(done.some(b=>b.i<N||b.i>=townEnd))note('城外新建地块已落成。');
+          if(done.some(b=>b.i>=N&&b.i<townEnd))note('城内补建工程落成，已接入街巷。');
+        }
+      }
+      const train=s.training.some(t=>t.due<=realm.day);
+      if(train)for(const batch of s.training.filter(t=>t.due<=realm.day)){
         s.trained+=batch.n;city.troops+=batch.n;note(batch.n+' 名新兵编入驻军。');
+        if(account)account.trained+=batch.n;
       }
-      if(train)s.training=s.training.filter(t=>t.due>world.day);
-      if(train||seasonAt(world.day)!==seasonAt(world.day-1))economy();
-      if(world.day%5===0){
+      if(train)s.training=s.training.filter(t=>t.due>realm.day);
+      if(train||seasonAt(realm.day)!==seasonAt(realm.day-1))economy();
+      else if(stats.winterReserve&&seasonAt(realm.day)===3)seasonalReserve();
+      if(account&&commission())changed=true;
+      if(realm.day%5===0){
         let dirty=false;
         const smiths=stats.ops[21];
         s.arms+=Math.max(0,Math.min(40*smiths,120*smiths-s.arms));
-        const armed=Math.min(s.gold,s.arms);
+        const purse=Math.max(0,s.gold-(law?council.floor:0)),armed=Math.min(purse,s.arms);
+        const recruits=law?stats.free+Math.min(stats.farmers,Math.max(0,Math.floor(stats.net/(4*yields[seasonAt(realm.day)])))):stats.free+stats.farmers;
         const n=Math.min(stats.batch,s.target-stats.serving,stats.beds-stats.serving,
-          stats.free+stats.farmers,armed+Math.floor((s.gold-armed)/2));
+          recruits,armed+Math.floor((purse-armed)/2));
         if(n>0&&s.food>=stats.need){
           dirty=true;
           const used=Math.min(s.arms,n);
-          s.training.push({n,due:world.day+stats.drill});s.gold-=n*2-used;s.arms-=used;
+          s.training.push({n,due:realm.day+stats.drill});s.gold-=n*2-used;s.arms-=used;
+          if(account)account.wages+=n*2-used;
           note(n+' 人入营受训。'+(used?'领械 '+used+' 套。':''));
         }else if(s.target<stats.serving&&s.trained){
           dirty=true;
@@ -618,25 +855,58 @@ function chengduSimulation(send){
           s.trained-=r;city.troops-=r;note(r+' 人复员返乡。');
         }
         const delta=Math.min(stats.settle,stats.homes-s.pop,stats.registry-s.pop);
-        if(delta>0&&s.food>0){s.pop+=delta;dirty=true}
+        // A bad harvest is survivable while the granaries last. Once
+        // rations run out, or an entire ward has no home, households leave.
+        // Never turn a deployed conscript or a contracted builder into a
+        // civilian migrant: those registrations must still reconcile.
+        const hunger=!s.food&&stats.net<0&&!s.reserve;
+        const exodus=Math.min(hunger?40:20,s.pop-Math.max(120,Math.ceil((stats.serving+stats.assigned+40)/.6)));
+        if(law&&exodus>0&&(hunger||s.pop-stats.homes>=80)){
+          s.pop-=exodus;dirty=true;account.departed+=exodus;
+          if(id===realm.cityId)note((hunger?'口粮告罄':'居所不足')+'，'+exodus+' 人迁出。');
+        }else if(delta>0&&s.food>=(law?stats.need:1)){
+          s.pop+=delta;dirty=true;
+          if(account)account.settled+=delta;
+        }
         if(dirty)economy();
       }
       s.rebate+=stats.net;
       const flow=Math.trunc(s.rebate/10);s.rebate-=flow*10;
-      const relief=flow<0?-Math.min(-flow,s.reserve,12*stats.ops[13]):
-        Math.min(flow,stats.reserveMax-s.reserve,8*stats.ops[13]);
+      const stores=stats.ops[13]*(law?.grain===0?2:1);
+      const relief=flow<0?-Math.min(-flow,s.reserve,12*stores):
+        Math.min(flow,stats.reserveMax-s.reserve,8*stores);
       s.reserve+=relief;
+      if(account){
+        // Attribute whole sacks on the day they actually reach the store.
+        // The original net remainder is authoritative across save versions.
+        const missing=Math.max(0,-flow+relief-s.food);
+        const delivered=Math.floor((stats.arrivals+s.civic.carry)/10);
+        s.civic.carry+=stats.arrivals-delivered*10;
+        account.relief+=relief;
+        account.shortage+=missing;
+        account.arrivals+=delivered;
+        account.rations+=delivered-flow-missing;
+      }
       const wasEmpty=!s.food;
       s.food=Math.max(0,s.food+flow-relief);
-      if(wasEmpty!==!s.food)economy();
-      if(world.day%10===0){
+      if(wasEmpty!==!s.food||law&&(s.food<s.pop)!==(s.food-flow+relief<s.pop))economy();
+      if(realm.day%10===0){
         s.silk+=stats.silk-2*stats.woven;
         s.brocade+=stats.woven-stats.sales;
+        if(account){
+          account.tax+=Math.max(-s.gold,stats.trade);
+          account.silk+=stats.silk;account.woven+=stats.woven;
+          account.sales+=stats.sales;account.revenue+=stats.revenue;
+        }
         s.gold=Math.max(0,s.gold+stats.trade);
         if(stats.sales)note(product+'售出 '+stats.sales+' 匹，得 '+stats.revenue+' 金。');
-        const stock=city,shipment=Math.min(Math.max(0,s.food-2000),stats.ops[24]*500,150000-stock.stock);
+        const hold=stats.shipmentHold;
+        const quota=stats.shipmentLimit;
+        const stock=city,shipment=Math.min(Math.max(0,s.food-hold),quota,150000-stock.stock);
         if(shipment>0){
-          s.food-=shipment;stock.stock+=shipment;note('军仓转入 '+shipment+' 份粮，民粮留足 2,000 份。');
+          s.food-=shipment;stock.stock+=shipment;
+          if(account)account.sent+=shipment;
+          note('军仓转入 '+shipment+' 份粮，民粮留足 '+hold+' 份。');
         }
         if(!s.food){stock.morale=Math.max(20,stock.morale-5);note(suburb+'粮尽，军心动摇。')}
         if(stats.ops[16]||stats.ops[19])economy();
@@ -697,7 +967,7 @@ function chengduSimulation(send){
       detail=makeWorks(site);detail.survey(elevation);rebuild();
     }
     function cool(){
-      detail=null;paths=[];travellers=[];waterPreview=distances=live=entrances=area=plan=access=null;
+      detail=null;paths=[];travellers=[];waterPreview=distances=live=entrances=area=plan=access=transport=openSegments=null;
       if(!stats.ops[11]&&!sites[11].length)waterRange=null;
       else waterRange=Object.fromEntries(sites[11].map(i=>[i,waterRange[i]]));
     }
@@ -705,6 +975,7 @@ function chengduSimulation(send){
       if(!value){travellers=[];return}
       if(detail&&!travellers.length)routes();
     }
+    const planView=(grid=uses())=>({grid,gate,live,roads:s.roads,parcels:s.parcels,open:openRoads});
     function layout(){
       const grid=uses();
       const anchors={};
@@ -720,16 +991,17 @@ function chengduSimulation(send){
       grid.forEach((k,i)=>{if(tools[k].crew)facilities[tools[k].group].push(i)});
       const refront=new Map();
       if(access)for(const [i,p] of access.refront){
-        refront.set(i,{...p,roadH:detail.roadHeight(p,plan,s.roads)});
+        refront.set(i,{...p,roadH:detail.roadHeight(p,transport,openSegments)});
       }
-      const mesh=detail.bake(grid,s.builds,entrances,{roads:s.roads,refront,profiles:plan.paths.map(roadAtlas.curves.profile),
+      const mesh=detail.bake(grid,s.builds,entrances,{roads:s.roads,plots:s.civic?.plots,refront,profiles:plan.paths.map(roadAtlas.curves.profile),
         streets:plan.paths.map(l=>tools[l.k]),parcels:s.parcels,second:stats.second,
         clear:access&&plan.clearance().near});
       mesh.agents=poses();mesh.levels=detail.levels.slice();
-      return {grid,gate,live,names,candidates,anchors,facilities,mesh,roads:s.roads,parcels:s.parcels,open:access?.open||[]};
+      return {...planView(grid),names,candidates,anchors,facilities,mesh};
     }
     rebuild();
     return {s,record,day,warm,cool,economy,household,govern,edit,construct,wellAt,layout,traffic,poses,uses,
+      decree,succession,surveyLand,withdraw,availableSites,planView,
       get stats(){return stats},get waterPreview(){return waterPreview},get moving(){return travellers.length>0}};
   }
   // The selected district stays at the top level to accept original v1
@@ -810,7 +1082,8 @@ function chengduSimulation(send){
       restorePostings(load,m.cities.map((c,i)=>({...c,f:era.owners[i],troops:era.troops[i]})));
     }
     if(!world.log.length)report(cities[world.cityId].name+'开市，粮车入城。',world.cityId,'令');
-    speed=escort=0;clock=load?.phase>=0&&load.phase<1?load.phase*hourMs:0;building=false;focus=showTraffic=true;
+    speed=escort=reviewDay=0;reviewReady=false;
+    clock=load?.phase>=0&&load.phase<1?load.phase*hourMs:0;building=false;focus=showTraffic=true;
     districts=cities.map((c,i)=>district(c,i===world.cityId?load:load?.districts?.[i]));
     const completeBattle=(battle,result)=>{
       if(battle!==world.battle)return;
@@ -834,6 +1107,7 @@ function chengduSimulation(send){
     if(escort&&!world.armies.some(m=>m.mid===escort))escort=0;
     const {s,stats}=active;
     const data={scenarioId:era.id,fraction:clock/hourMs,day,hour:world.hour,calendar:calendar(day),cityId,epoch,player,status,difficulty,peace,cooldown,loyalty,
+      civic:s.civic||null,survey:active.surveyLand(true),reviewDay,reviewReady,
       gold:s.gold,food:s.food,pop:s.pop,stats,trained:s.trained,target:s.target,
       silk:s.silk,brocade:s.brocade,reserve:s.reserve,arms:s.arms,costs:stats.prices,days:stats.days,
       policy:s.policy,advisor:s.advisor,training:s.training,builds:s.builds,village:s.village,
@@ -843,12 +1117,15 @@ function chengduSimulation(send){
         return m.f!==player&&cities[m.to].f===player&&peace[m.f]<=m.due;
       }).sort((a,b)=>world.armies[a].due-world.armies[b].due||(world.armies[a].startHour||0)-(world.armies[b].startHour||0)),
       cities:cities.map(c=>[c.troops,c.stock,c.f,c.morale,c.tax,c.wall,c.hero,c.appointed]),
-      provinces:districts.map(({s,stats})=>({pop:s.pop,food:s.food,gold:s.gold,works:s.builds.length,
-        next:s.builds.length?Math.min(...s.builds.map(b=>b.due))-day:0,
+      provinces:districts.map(({s,stats})=>({pop:s.pop,food:s.food,gold:s.gold,aim:s.civic?.signed?s.civic.law.aim:null,
+        market:stats.merchants>0,barter:s.civic?.signed&&s.civic.law.grain===1,
+        works:s.builds.length+s.roads.filter(r=>r.order&&r.due).length,
+        planned:s.civic?s.civic.plots.length+s.civic.removals.length+s.roads.filter(r=>r.order&&!r.due).length:0,
+        next:s.builds.length||s.roads.some(r=>r.order&&r.due)?Math.min(...s.builds.map(b=>b.due),...s.roads.filter(r=>r.order&&r.due).map(r=>r.due))-day:0,
         village:s.village,net:stats.net,trade:stats.trade,offline:stats.offline,trained:s.trained,stable:stats.ops[22],depot:stats.ops[24]}))};
-    if(layout&&!focus){
+    if((layout||pendingLayout)&&!focus){
       pendingLayout=true;
-      data.grid=active.uses();
+      Object.assign(data,active.planView());
     }else if(layout||focus&&pendingLayout){
       Object.assign(data,active.layout());pendingLayout=false;
     }
@@ -856,6 +1133,7 @@ function chengduSimulation(send){
     if(deployed)data.deployed=deployed;
     if(world.battle)data.battle=world.battle;
     if(save)data.save=serialize();
+    reviewReady=false;
     send(data);
   }
   function day(interactive=false){
@@ -864,6 +1142,10 @@ function chengduSimulation(send){
     let changed=false;
     for(const d of districts){
       if(d.day()&&d===active)changed=true;
+    }
+    if(world.day%10===0){
+      council.exchange(districts,world.cities,links);
+      for(const d of districts)if(d.s.civic)council.close(d.s,world.day);
     }
     return changed;
   }
@@ -878,6 +1160,10 @@ function chengduSimulation(send){
       world.hour=next%24;
       if(!world.hour){
         changed=day(interactive)||changed;
+        if(reviewDay&&world.day>=reviewDay){
+          reviewReady=!world.battle&&world.cities[world.cityId].f===world.player;
+          speed=reviewDay=clock=0;break;
+        }
         if(world.battle)break;
       }
        else if(world.armies.length){
@@ -886,8 +1172,22 @@ function chengduSimulation(send){
        }
     }
     if(world.cities[world.cityId].f!==world.player)building=false;
-    if(world.status!=='playing'){building=false;speed=0;clock=0}
+    if(reviewDay&&(world.battle||world.cities[world.cityId].f!==world.player))reviewDay=speed=0;
+    if(world.status!=='playing'){building=false;speed=reviewDay=clock=0;reviewReady=false}
     return changed;
+  }
+  // Evaluate a draft only when the council asks. The copy uses the same
+  // daily jobs, harvest, recruiting, opening balances and next tax date.
+  // No armies, neighbour decisions, campaign clock or event log are touched.
+  function forecast(city,law){
+    const local={cityId:city.id,player:world.player,day:world.day,schedule:[]};
+    const copy={...city},trial=district(copy,structuredClone(active.record(true)),local);
+    if(law)trial.decree(law);
+    const until=local.day+10-local.day%10;
+    while(local.day<until){local.day++;trial.day()}
+    const s=trial.s;
+    return {cash:s.gold-active.s.gold,stores:s.food-active.s.food,people:s.pop-active.s.pop,
+      troops:copy.troops-city.troops,sent:copy.stock-city.stock,days:until-world.day,schedule:local.schedule};
   }
   function receive(m){
     const type=m.type;
@@ -919,6 +1219,7 @@ function chengduSimulation(send){
     }
     if(type==='switch'){
       if(!Number.isInteger(m.id)||world.cities[m.id]?.f!==world.player)return snapshot(false,'此城不在我军治下',false);
+      if(reviewDay)reviewDay=speed=0;
       building=false;focus=showTraffic=true;active.cool();
       world.cityId=m.id;active=districts[m.id];active.warm(m.elevation);
       epoch++;return snapshot(true);
@@ -950,12 +1251,13 @@ function chengduSimulation(send){
     if(type==='save'){send({manual:serialize()});return}
     if(world.status!=='playing')return snapshot(false,'战局已定',false);
     if(type==='escort'){
+      if(reviewDay)reviewDay=speed=0;
       escort=world.armies.some(a=>a.mid===m.mid)?m.mid:0;
       if(escort&&m.resume&&!speed)speed=1;
       last=performance.now();return snapshot(false,'',false);
     }
     if(type==='speed'){
-      if([0,1,3,8].includes(m.value)){speed=m.value;escort=0}
+      if([0,1,3,8].includes(m.value)){speed=m.value;escort=reviewDay=0}
       last=performance.now();return snapshot(false,'',!speed&&world.armies.length>0);
     }
     if(type==='step'){
@@ -974,18 +1276,62 @@ function chengduSimulation(send){
     if(!ours)return snapshot(false,'仅可经营己方城池',false);
     const {s}=active;
     let msg='';
-    if(type==='edit'||type==='construct'){
+    if(world.battle)return snapshot(false,'战场进行中',false);
+    if(type==='forecast'){
+      const law=council.validate(m.law);
+      if(law||m.law===null)send({epoch,forecast:forecast(city,law),seq:m.seq});
+      return;
+    }
+    if(type==='survey')return send({epoch,rooms:active.availableSites(true)});
+    if(type==='audit'){
+      const ids=council.jurisdiction(world.cities,world.player,city.id,'realm');
+      return send({epoch,audit:ids.map(id=>council.inspect(districts[id],world.day))});
+    }
+    if(type==='design'){
+      if(!Number.isInteger(m.k)||!council.uses[m.k]||!Array.isArray(m.ids)||!m.ids.length||m.ids.length>N)
+        return snapshot(false,'请选择用地与地块',false);
+      const rooms=new Set(active.availableSites(true));
+      if(!m.ids.every(i=>rooms.has(i)))return snapshot(false,'地块已变动，请重新查勘',false);
+      const grid=s.grid;
+      const msg=active.edit(m.ids,m.k,true);
+      return snapshot(grid!==s.grid,msg,grid!==s.grid);
+    }
+    if(type==='decree'||type==='review'){
+      if(type==='decree'){
+        const law=council.validate(m.law);
+        if(!law)return snapshot(false,'无效的城令',false);
+        const scope=council.jurisdiction(world.cities,world.player,city.id,m.scope);
+        if(!scope.length)return snapshot(false,'请选择施令范围',false);
+        for(const id of scope)districts[id].decree(law);
+        msg=(scope.length>1?(m.scope==='region'?city.region:'所辖')+' '+scope.length+' 城':city.name)+
+          '颁行「'+council.aims[law.aim].name+'」';
+        report(msg,city.id,'令');
+      }
+      if((type==='review'||m.review===true)&&s.civic){
+        reviewDay=world.day+10-world.day%10;
+        escort=0;speed=48;last=performance.now();
+      }else if(!speed&&msg)msg+=' · 时钟暂停中';
+      return snapshot(false,msg);
+    }
+    if(type==='withdraw'){
+      const withdrawn=active.withdraw(m.i,m.road,m.remove);
+      return snapshot(!!withdrawn,withdrawn||'工程已开工或规划不存在',!!withdrawn);
+    }
+    if(type==='edit'||type==='construct'||type==='plan'){
       if(!building||!focus||hidden)return snapshot(false,'请先进入建造模式',false);
-      const previous=s.grid;
-      msg=type==='construct'?active.construct(m):active.edit(m.ids,m.k);
-      return snapshot(previous!==s.grid,msg,previous!==s.grid);
+      const previous=s.grid,roads=s.roads,used=s.civic?.plots.length,lines=s.roads.length,removed=s.civic?.removals.length;
+      // The game always uses planning, even if an older UI sends the old
+      // message names. Only a headless caller replaying pre-decree saves can
+      // opt in at construction time, never through a player command.
+      const planning=!legacyEdits||type==='plan'||!!s.civic;
+      if(planning&&m.ids&&(m.k===10||tools[m.k]?.width))return snapshot(false,'请在地图上规划道路与拆迁',false);
+      msg=type==='edit'||type==='plan'&&m.ids?active.edit(m.ids,m.k,planning):active.construct(m,planning);
+      const changed=previous!==s.grid||roads!==s.roads||lines!==s.roads.length||used!==s.civic?.plots.length||
+        removed!==s.civic?.removals.length;
+      return snapshot(changed,msg,changed);
     }else if(type==='policy'||type==='advisor')msg=active.govern(type,m.id);
-    else if(type==='levy'&&Number.isSafeInteger(m.delta))s.target=Math.max(0,Math.min(1200,s.target+m.delta));
-    else if(type==='ship'){
-      if(s.food<1000)msg='本城须有至少 1,000 份民粮';
-      else if(city.stock>149500)msg='军仓余量不足 500 份';
-      else{s.food-=500;city.stock+=500;msg=city.name+'向军仓调粮 500 份';report(msg,city.id,'军')}
-    }else if(type==='governor')msg=armies.governor(city.id,m.hero);
+    else if(type==='levy'||type==='ship')return snapshot(false,'请在城政中议定兵役与军输。',false);
+    else if(type==='governor')msg=armies.governor(city.id,m.hero);
     else if(type==='truce')msg=armies.truce(city.id,m.f);
     else return;
     snapshot(false,msg);

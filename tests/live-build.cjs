@@ -67,13 +67,14 @@ async function check(browser){
   await page.mouse.click(...coords);
   const works=ctl('tool:27');
   await works.locator('.b-work').waitFor();
-  assert.match(await works.innerText(),/已达上限[\s\S]+在建 1/);
-  assert.equal((await read()).gold,first.gold-190);
+  assert.match(await works.innerText(),/已达上限[\s\S]+留地 1/);
+  assert.equal((await read()).gold,first.gold);
   await works.hover();await preview.waitFor();
   assert.match(await preview.innerText(),/全城限建 1 处/);
   const receipt=await page.locator('#toasts').boundingBox(),tip=await preview.boundingBox();
   assert.ok(receipt.y+receipt.height<tip.y,'开工回执挡住了设施预览');
   await click('speed:8');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).civic.account.spent===190);
   await works.locator('.b-work').waitFor({state:'hidden'});
   await click('speed:0');
   assert.equal((await read()).builds.length,0);

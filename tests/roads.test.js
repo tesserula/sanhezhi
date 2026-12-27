@@ -16,7 +16,7 @@ const plain=({x,z})=>({x,z});
 const cities=G.create().cities.map((c,i)=>({...c,x:G.atlas.places[i].x,y:G.atlas.places[i].z}));
 function game(save,player=0){
   let value;
-  const sim=chengduSimulation(data=>{value=data});
+  const sim=chengduSimulation(data=>{value=data},{legacyEdits:true});
   function send(type,opts={}){
     value=null;sim.receive({type,...opts});return value;
   }

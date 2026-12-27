@@ -128,6 +128,7 @@ node tests/campaigns.cjs
 node tests/columns.cjs
 node tests/realm-cities.cjs
 node tests/live.cjs
+node tests/governance.cjs
 node tests/live-build.cjs
 node tests/roads.cjs
 node tests/landscape.cjs
@@ -146,7 +147,9 @@ node tests/catalog.cjs
 - `realm-cities.cjs` 按默认剧本各方开局领地逐城轮换，检查每座城的城郊、城郭与补建定位画面、WebGL 状态和场景缓存。
 - `node tests/landscape-fps.cjs` 单独运行战役模式下的十组平移、旋转和缩放测试，记录实际绘制尺寸、平均帧率、P95 和最长帧间隔。比较版本时使用相同浏览器和设备，关闭其他渲染测试。
 - `landscape.cjs` 在横屏和竖屏读取官道遮罩，核对路心至路肩的距离、草根与地形的高度差、草石批次上限、气候差异和跨区返回后的植被位置。切换四季时也检查远景是否关闭近处的草丛和碎石。
-- `live-build.cjs` 检查营造栏的鼠标和键盘预览、数字键选取、在建数量、限建与工曹折价，并验证不同屏宽下的触屏操作和北郊最下排地块能否点到。
+- `governance.cjs` 用键鼠、触屏从成都开局，核对草案推算、用地规划、工费不足后复工、两旬织锦、施令范围、辖城总账、读档及小屏布局。设置 `GOV_SHOTS` 为本地输出目录可保存实机截图。
+- `governance.test.js` 使用战役默认的规划与城令流程。`live.test.js`、`roads.test.js` 和 `realm.test.js` 以 `legacyEdits` 重放旧版工程，用于保留对旧档、几何、路网和生产规则的测试。浏览器的战役 Worker 始终依照规划审办。
+- `live-build.cjs` 检查营造栏的鼠标和键盘预览、数字键选取、留地、在建、限建与工曹折价，并验证不同屏宽下的触屏操作和北郊最下排地块能否点到。
 - `live-hud.cjs` 分别检查本机与离线顶栏的时令、倍速、明细跳转、关闭时的误拆保护、触屏布局和大额库存。测试用的跨季存档只写入独立浏览器上下文。
 - `live-sidebar.cjs` 检查侧栏收放、详情展开、预选建造、快进立村和窄屏操作。
 - `roads.cjs` 在成都官道旁修四条等长支路，检查报价、扣款与路段详情。另测弧线、连续曲线、连接线、连修、吸附、划区、供水、拆除与读档，覆盖本机、离线、触屏和二维模式。设置 `ROAD_SHOTS` 为已有目录可保存实机图。`npm test` 中的 `roads.test.js` 逐条验证 610 条路线陆段能否接出支路，并在 272 座城邑与关隘各修路、建坊一次，还核对车马速度、通行选路、改铺复通和旧存档。

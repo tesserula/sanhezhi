@@ -97,7 +97,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
       b.f=f;b.hero=-1;b.morale=Math.max(40,m.morale-8);
       arrive(b,m.n-lost,m.units);
       const home=districts[b.id];
-      home.s.training=[];home.s.target=0;home.s.advisor=0;home.s.policy=0;
+      home.s.training=[];home.s.target=0;home.s.advisor=0;home.s.policy=0;home.succession();
       home.economy();
     }else retreat(m,m.n-lost);
     report(army(f)+'自'+a.name+(win?'攻取':'进攻')+b.name+(win?'。':'未克。')+'攻方损失 '+lost+'，守方损失 '+guardLoss+'。',b.id,'战');
@@ -130,7 +130,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     let msg;
     if(result.winner==='attacker'){
       b.f=f;b.hero=-1;b.morale=Math.max(40,m.morale-8);arrive(b,attacker,m.units);
-      const home=districts[b.id];home.s.training=[];home.s.target=0;home.s.advisor=0;home.s.policy=0;
+      const home=districts[b.id];home.s.training=[];home.s.target=0;home.s.advisor=0;home.s.policy=0;home.succession();
       home.economy();
       const victory=result.reason==='retreat'?army(battle.defender.f)+'野战撤退，'+army(f)+'接管'+b.name:army(f)+'在'+b.name+'野战取胜';
       msg=victory+'，攻方损失 '+lost+'，守方损失 '+guardLoss+'。';

@@ -1,0 +1,130 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The illustration, embers and meter move on separate compositor layers.
+   Nothing behind the cover is scaled, so the camera keeps its true viewport. */
+.launch{
+  position:fixed;inset:0;z-index:4000;overflow:hidden;background:linear-gradient(#331b13,#713b22 42%,#191911);color:#ffe6ad;
+  font-family:var(--serif);isolation:isolate;touch-action:none;
+}
+.launch-art,.launch::after{position:absolute;inset:0;pointer-events:none}
+.launch-art{
+  background:var(--campaign-art) 50% 50%/cover no-repeat;
+  opacity:0;transition:opacity .36s ease-out;
+  transform-origin:56% 52%;animation:launch-approach 23s ease-out both;
+}
+.launch.painted .launch-art{opacity:1}
+.launch::after{
+  content:"";background:
+    linear-gradient(180deg,#100f0de6,#150e0a61 21%,transparent 43%,#29150517 56%,#0a100f9c 73%,#090f0ff2 91%,#080f0f),
+    radial-gradient(ellipse 72% 85% at 50% 49%,transparent 38%,#130e0c61 81%,#0d100fee);
+}
+@keyframes launch-approach{to{transform:scale(1.055)}}
+.launch h1{
+  position:absolute;z-index:1;top:9%;inset-inline:0;
+  display:flex;align-items:center;justify-content:center;gap:.085em;
+  font:clamp(54px,min(11.7vw,14.5vh),176px)/1.17 var(--brush);
+  filter:drop-shadow(0 .025em .02em #250b00b0) drop-shadow(0 .04em .12em #170c06ad);
+}
+.launch strong{
+  font-weight:400;letter-spacing:.035em;padding:0 .02em .06em;
+  background:linear-gradient(172deg,#fffbdc 15%,#ffecb7 49%,#dcad5f 86%,#a56933);
+  background-clip:text;-webkit-background-clip:text;color:transparent;
+}
+.launch h1 i{
+  color:#ffebcb;writing-mode:vertical-rl;font:400 .225em/1.19 var(--brush);
+  letter-spacing:.08em;transform:rotate(4deg);background:linear-gradient(130deg,#c34624,#8f2514);
+  padding:.21em .04em .12em .03em;border:1px solid #ffce88;outline:2px solid #802312;box-shadow:inset 0 0 .2em #5f1009;
+}
+.launch-embers{position:absolute;inset:0;z-index:1;pointer-events:none}
+.launch-embers::before,.launch-embers::after{
+  position:absolute;content:"";width:2px;height:2px;border-radius:50%;background:#ffe7ae;
+  top:80%;left:0;color:#ffbf70;
+  box-shadow:4vw -4vh 1px,9vw 9vh 2px 1px,15vw -11vh 2px,21vw 6vh 1px,27vw -1vh 2px 1px,
+    42vw -4vh 1px,63vw -7vh 2px 1px,75vw 5vh 1px,81vw -8vh 2px,89vw 2vh 1px 1px,94vw -11vh 1px;
+  animation:launch-sparks 7s ease-in infinite;
+}
+.launch-embers::after{animation-delay:-3.6s;animation-duration:8.7s;left:3%;top:87%}
+@keyframes launch-sparks{
+  0%{opacity:0;transform:translate3d(0,7vh,0)}
+  22%,57%{opacity:.83}
+  100%{opacity:0;transform:translate3d(5vw,-18vh,0)}
+}
+.launch section{
+  position:absolute;z-index:1;width:min(76vw,720px);inset-inline:0;margin:auto;
+  bottom:max(8vh,calc(22px + env(safe-area-inset-bottom)));
+  text-shadow:0 2px 5px #100900;letter-spacing:.16em;
+}
+.launch-meter{
+  position:relative;height:7px;box-shadow:0 0 0 1px #ba874c88,0 1px 7px 2px #180d04;
+  background:#100f0ecc;padding:1px;
+}
+.launch-meter::before,.launch-meter::after{
+  content:"";position:absolute;top:50%;width:8px;height:8px;
+  background:#deac5e;border:2px solid #321e10;box-shadow:0 0 0 1px #d8a35e;
+  transform:translateY(-50%) rotate(45deg) scale(.79);
+}
+.launch-meter::before{right:calc(100% + 8px)}
+.launch-meter::after{left:calc(100% + 8px)}
+.launch-track{position:relative;overflow:hidden;height:100%;background:#86633e66}
+.launch-fill,.launch-tip{position:absolute;inset:0;transform:translate3d(-100%,0,0);will-change:transform;transition:transform .18s cubic-bezier(.23,.6,.43,1)}
+.launch-fill{overflow:hidden;background:linear-gradient(90deg,#99521e,#df9841 53%,#f8c368 92%,#fff1b4)}
+.launch-fill::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent 61%,#fffce2a8 84%,transparent);
+  animation:launch-glint 1.65s ease-in-out infinite;
+}
+@keyframes launch-glint{from{transform:translateX(-98%)}to{transform:translateX(40%)}}
+.launch-tip::after{
+  content:"";position:absolute;right:-3px;top:0;width:7px;height:7px;
+  background:#fff1b7;transform:rotate(45deg);box-shadow:0 0 6px #ffd668,0 0 15px 2px #ff8b22;
+}
+.launch-report{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:14px}
+.launch p{color:#ffe7b9;font:500 clamp(15px,1.23vw,19px)/1.5 var(--serif)}
+.launch-volume{
+  margin-right:auto;letter-spacing:.026em;white-space:nowrap;
+  color:#d7bd8f;font:clamp(12px,1.03vw,16px)/1.4 var(--sans);font-variant-numeric:tabular-nums;
+}
+.launch-volume:not(:empty)::before{content:"·";padding-right:8px}
+.launch output{
+  flex:none;font:normal clamp(21px,1.9vw,29px)/1.1 Georgia,serif;letter-spacing:.04em;
+  font-variant-numeric:tabular-nums lining-nums;color:#ffe3a0;
+}
+.launch button:not([hidden]){
+  position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);
+  display:block;white-space:nowrap;background:#351f13e0;border:1px solid #d6a255;
+  padding:7px 23px;font:16px var(--serif);color:#ffe9bb;letter-spacing:.1em;
+}
+.launch button[hidden]{display:none}
+.launch.leaving{animation:launch-reveal .78s cubic-bezier(.55,0,.33,1) forwards}
+.launch.leaving h1{animation:launch-title .49s ease-in forwards}
+.launch.leaving section{animation:launch-meter-out .32s ease-in both}
+@keyframes launch-title{to{transform:translateY(-9%) scale(1.06);opacity:0}}
+@keyframes launch-meter-out{to{transform:translateY(12px);opacity:0}}
+@keyframes launch-reveal{0%,14%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.14)}}
+body.launching #dialog,body.launching #dialog::backdrop{visibility:hidden}
+@media(max-width:640px){
+  .launch-art{background-position:56% 50%}
+  .launch h1{top:12%;font-size:min(19.2vw,13vh)}
+  .launch section{width:79vw;bottom:max(12vh,calc(18px + env(safe-area-inset-bottom)))}
+  .launch-report{letter-spacing:.07em}
+}
+@media(max-width:350px){.launch-volume{display:none}}
+@media(max-height:500px){
+  .launch h1{top:5%;font-size:min(15vw,18vh)}
+  .launch section{bottom:max(5vh,env(safe-area-inset-bottom));width:min(72vw,570px)}
+  .launch-report{margin-top:8px}
+}
+@media(max-height:690px){
+  .launch button:not([hidden]){top:auto;bottom:calc(100% + 24px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .launch,.launch *,.launch ::before,.launch ::after{animation:none!important;transition:none!important}
+  .launch-embers{display:none}
+}
+/* Direct field entry uses a snapshot so the game can take input during
+   the dissolve. No live loading controls remain on top of the battlefield. */
+.opening-field::view-transition{pointer-events:none}
+.opening-field::view-transition-new(root){mix-blend-mode:normal;animation:none}
+.opening-field::view-transition-old(root){
+  mix-blend-mode:normal;z-index:1;animation:launch-reveal .65s cubic-bezier(.55,0,.33,1) forwards;
+}
+@media(max-width:640px){.launch.battle-loading .launch-volume{display:none}}

@@ -22,14 +22,40 @@ const relief = load('data/terrain.bin').toString('base64');
 const detail = load('data/detail.bin').toString('base64');
 const eurasia = load('data/eurasia.bin').toString('base64');
 const script = src => `<script>${src.replace(/<\/script/gi, '<\\/script')}</script>`;
+// Long base64 literals otherwise reach the HTML parser as a single 110 MiB
+// blocking script. Let it paint the cover and report chunks as they arrive.
+function embedded() {
+  const parts = ['window.HanAssets={};'];
+  const add = (key, text) => {
+    const size = 2 * 1024 * 1024;
+    for (let i = 0; i < text.length; i += size) {
+      parts.push(key + (i ? '+=' : '=') + JSON.stringify(text.slice(i, i + size)) + ';');
+    }
+  };
+  add('window.HanField', load(field).toString('base64'));
+  add('window.HanAtlasWasm', load(atlas).toString('base64'));
+  add('window.HanRelief', relief);
+  add('window.HanDetail', detail);
+  add('window.HanEurasia', eurasia);
+  for (const [key, data] of Object.entries(assets)) add('window.HanAssets[' + JSON.stringify(key) + ']', data);
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  let done = 0;
+  return parts.map(part => {
+    done += part.length;
+    return script(part + 'HanLaunch.put("scripts",' + done + '/' + total + ');');
+  }).join('\n');
+}
+
 const html = entry()
   .replace(/<link rel="preload"[^>]+>/g, '')
   .replace('assets/seal.svg', () => uri('assets/seal.svg'))
   .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, file) =>
     `<style>${stylesheet(file, uri)}</style>`)
-  .replace(/<script src="([^"]+)"><\/script>/g, (_, file) => script(read(file)))
   .replace('</body>', () => `<template id="licenses">${notices.map(read).join('\n')}</template></body>`)
-  .replace('</head>', () => script(`window.HanField="${load(field).toString('base64')}";window.HanAtlasWasm="${load(atlas).toString('base64')}";window.HanRelief="${relief}";window.HanDetail="${detail}";window.HanEurasia="${eurasia}";window.HanAssets=${JSON.stringify(assets)};`) + '\n</head>');
+  .replace(/<script (?:defer )?src="([^"]+)"><\/script>/g, (_, file) => {
+    const source = script(read(file));
+    return file === 'src/launch.js' ? source + '\n' + embedded() : source;
+  });
 if (/<(?:link|script) [^>]*(?:href|src)="(?!data:)/i.test(html) || !html.includes('window.HanAssets=')) {
   throw new Error('有资源未打包');
 }

@@ -84,6 +84,7 @@ function chengduHud(root,helpers){
           row('收成 / 运力',fmt(st.gross)+' / '+fmt(st.cap))+
           row('入仓 / 口粮',fmt(st.arrivals)+' / '+fmt(st.need))+
           row('义仓储备',fmt(reserve)+' 份')+
+          (st.winterReserve?row('预计过冬另需',fmt(st.winterReserve)+' 份'):'')+
           '<p>每日入仓，义仓调剂和军粮调拨另计。</p>'+more('ledger','查阅经营簿');
         break;
       case 'res':
@@ -206,8 +207,11 @@ function chengduHud(root,helpers){
       date.dataset.season=season;
     }
     if(speed!==lastSpeed){
+      const fast=speeds.at(-1),review=speed===48;
+      assign(fast.lastElementChild,review?'48×':'8×');
+      fast.setAttribute('aria-label',review?'推至旬报中，点此改为 8 倍速':'8 倍速');
       for(const b of speeds){
-        const on=Number(b.dataset.live.split(':')[1])===speed;
+        const on=Number(b.dataset.live.split(':')[1])===speed||b===fast&&review;
         b.classList.toggle('active',on);
         b.setAttribute('aria-pressed',String(on));
       }

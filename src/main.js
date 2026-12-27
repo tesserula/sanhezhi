@@ -590,5 +590,15 @@ const drillAddress='#'+encodeURIComponent('演武'),drilling=location.hash===dri
 window.addEventListener('hashchange',()=>{
   if(drilling!==(location.hash===drillAddress))location.reload();
 });
-if(drilling)startFieldDrill();
-else startCampaign();
+if(drilling){
+  startFieldDrill();
+}else if(!window.HanLaunch){
+  $('#loading p').textContent='启动程序载入失败';
+  const retry=$('#loading button');
+  retry.hidden=false;retry.onclick=()=>location.reload();
+}else if(!HanLaunch.failed){
+  startCampaign().catch(error=>{
+    console.error(error);
+    HanLaunch.fail('游戏载入失败，请重新加载');
+  });
+}

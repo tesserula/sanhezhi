@@ -20,7 +20,15 @@ async function restore(browser){
   const elapsed=state.battle.elapsed;
   const page=await browser.newPage();
   const saveKey='shanhe.chengdu.1';
-  await page.addInitScript(([key,save])=>localStorage.setItem(key,save),[saveKey,state.save]);
+  await page.addInitScript(([key,save])=>{
+    localStorage.setItem(key,save);
+    const values=window.launchValues=[];
+    const observer=new MutationObserver(()=>{
+      const bar=document.querySelector('#loading [role=progressbar]');
+      if(bar)values.push(Number(bar.getAttribute('aria-valuenow')));
+    });
+    observer.observe(document,{subtree:true,attributes:true,attributeFilter:['aria-valuenow']});
+  },[saveKey,state.save]);
   let release;
   const held=new Promise(resolve=>release=resolve);
   await page.route('**/battle_arms_mesh.bin',async r=>{await held;await r.continue()});
@@ -34,6 +42,9 @@ async function restore(browser){
   assert.equal(await page.locator('.battle-canvas').getAttribute('data-motion'),'moonbit');
   assert.equal(await page.locator('.battle-canvas').getAttribute('data-legs'),'moonbit');
   assert.equal(await page.locator('#loading,.battle-loading').count(),0);
+  const values=await page.evaluate(()=>launchValues);
+  assert.equal(values.at(-1),100);
+  assert.ok(values.length>5&&values.every((n,i)=>!i||n>=values[i-1]),'读档进入战场时进度不能重新归零');
   await page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem(k)).battle.elapsed>t,[saveKey,elapsed]);
   assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).battle.speed,saveKey),2);
   await page.close();

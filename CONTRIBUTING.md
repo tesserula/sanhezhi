@@ -95,8 +95,8 @@ npm run bench:rig
 | 位置 | 职责 |
 | --- | --- |
 | [index.html](index.html)、[src/main.js](src/main.js)、[src/game.js](src/game.js) | 页面与脚本加载顺序、游戏入口、初始城池与人物数据 |
-| [src/campaign/](src/campaign/) | 战役控制器、Worker 模拟、军队调度、顶栏和天下界面 |
-| [src/city/](src/city/) | 城内规划、营造目录、道路和建造交互 |
+| [src/campaign/](src/campaign/) | 战役控制器、Worker 模拟、城政与旬报、军队调度、顶栏和天下界面 |
+| [src/city/](src/city/) | 城令、用地需求与工队审核、营造目录、道路和规划交互 |
 | [src/world/](src/world/) | 地理投影与大地图镜头，`cities/` 负责城郭建筑，`render/` 负责地形、水面和光照 |
 | [src/battle/](src/battle/) | 战斗结算、战场界面、相机、兵种、骨骼与动作 |
 | [src/world/moonbit/](src/world/moonbit/) | 地形、海岸与势力纹理 |

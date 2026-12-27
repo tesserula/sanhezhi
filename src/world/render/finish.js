@@ -92,7 +92,15 @@
       ctx.lastScene={...renderer.info.render};
       renderer.setRenderTarget(null);renderer.render(screen,camera);
     }
-    return {render,frame};
+    function warm(){
+      const saved=renderer.getRenderTarget();
+      const screenReady=renderer.compileAsync(screen,camera);
+      try{
+        renderer.setRenderTarget(frame);
+        return Promise.all([screenReady,renderer.compileAsync(scene,cam)]);
+      }finally{renderer.setRenderTarget(saved)}
+    }
+    return {render,frame,warm};
   }
   root.HanFinish={create};
 })(window,THREE);

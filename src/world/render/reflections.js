@@ -182,7 +182,7 @@
         return {x:p.x,z:p.z,y:sourceLevel};
       }
     }
-    function refresh(time){
+    function refresh(time,compileOnly=false){
       const {w,h}=ctx.size();
       const scenic=ctx.scenic;
       const coverage=scenic?1-smooth(7.4,14.3,view.width):1-smooth(2.85,6.45,view.width);
@@ -245,7 +245,14 @@
               swapped.push(o);o.material=buildings.material;
             }
           });
-          renderer.setRenderTarget(target);renderer.render(scene,eye);
+          renderer.setRenderTarget(target);
+          if(compileOnly){
+            // Offscreen rendering and the simplified reflection materials
+            // have distinct shaders. Do not cache a pass that did not draw.
+            sourceLevel=undefined;last=-Infinity;
+            return renderer.compileAsync(scene,eye);
+          }
+          renderer.render(scene,eye);
         }
         if(separate){
           live??=vesselPass(renderer,target);

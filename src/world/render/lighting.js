@@ -68,6 +68,9 @@
       apply(lastSeason,a,b,t,shadow);
     }
     function cycle(season,hour,speed=0){
+      // A whole day passes in one second during a council review. Hold
+      // daylight for that preview instead of flashing through each night.
+      if(speed===48)hour=12;
       const prev=targetHour;
       if(prev===hour&&season===lastSeason){
         if(!speed&&transition){transition=null;sample(hour,false)}

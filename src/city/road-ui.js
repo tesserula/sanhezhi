@@ -2,7 +2,7 @@
 /* Browser side of road construction. Only the pointer ghost, projections
  * and the current terrain samples live here. The Worker replays the same
  * geometric checks before touching any account or starting a project. */
-function liveRoadUI(atlas,land,geo,screen){
+function liveRoadUI(atlas,land,geo,screen,rules){
   'use strict';
   const region=atlas.district(land),town=geo.towns[land.cityId];
   let plan,cache=null,state;
@@ -23,7 +23,8 @@ function liveRoadUI(atlas,land,geo,screen){
     const mode=l.kind==='road'&&state.roads[l.id]?.mode;
     const shape=({arc:'弧线',free:'连续曲线',link:'连接线'})[mode];
     const name=region.label(l)+(shape?' · '+shape:'');
-    return {...q,name,active:l.kind==='road'?state.open[l.id]:l.kind==='lane'?state.live[l.id]:true};
+    const route=l.kind==='road'&&state.roads[l.id];
+    return {...q,name,order:route?.order,due:route?.due,active:l.kind==='road'?state.open[l.id]:l.kind==='lane'?state.live[l.id]:true};
   }
   function elevation(o){
     const samples=atlas.corners(o);
@@ -52,7 +53,7 @@ function liveRoadUI(atlas,land,geo,screen){
       const order=plan.segment(from,to,state.costs[k],style,k);
       const result={...order,a:from,b:to,style,heights:[]};
       if(!order.error){
-        if(order.cost>state.gold)result.error='府库不足，还差 '+(order.cost-state.gold)+' 金';
+        if(order.cost>rules.bands.at(-1).limit)result.error='单段工费超过 500 金，请分段规划';
         result.heights=order.profile.map(p=>ground(p)+.17);
       }
       return result;
@@ -60,13 +61,16 @@ function liveRoadUI(atlas,land,geo,screen){
     if(k===10){
       const t=plan.target(a,10);
       if(!t)return {a,error:'点选可拆的路段或院落'};
-      return {...t,a,cost:state.costs[k],error:t.fixed?'官道与城门通道受保护':''};
+      const road=t.l?.kind==='road'?state.roads[t.id]:null;
+      const busy=road?road.due:state.builds.some(b=>b.i===t.id);
+      const planned=road?road.order&&!busy:state.civic?.plots.includes(t.id);
+      return {...t,a,planned,cost:planned?0:state.costs[k],
+        error:t.fixed?'官道与城门通道受保护':busy?'工程施工中，须待完工':''};
     }
     const result={...plan.row(a,b,k),a,b};
     if(!result.error){
       result.cost=result.items.length*state.costs[k];
       result.heights=result.items.map(elevation);
-      if(result.cost>state.gold)result.error='府库不足，还差 '+(result.cost-state.gold)+' 金';
       const l=result.l;
       result.isolated=l?.kind==='road'?!state.open[l.id]:l?.kind==='lane'&&!state.live[l.id];
     }
@@ -124,7 +128,7 @@ function liveRoadUI(atlas,land,geo,screen){
         const mid=screen(atlas.curves.pose(route,route.len/2));
         const point=mid.x>70&&mid.x<w-70&&mid.y>62&&mid.y<h-120?mid:p;
         if(route.len*point.scale*.001>90){
-          const open=state.open[l.id],text=region.label(l)+' · '+(open?l.width+' 米 · '+l.speed+'×':'断路');
+          const r=state.roads[l.id],open=state.open[l.id],text=region.label(l)+' · '+(r.order?(r.due?'在建':'规划中'):open?l.width+' 米 · '+l.speed+'×':'断路');
           streets.push({p:point,text,open,score:Math.abs(point.x-w/2)+Math.abs(point.y-h/2)});
         }
       }
@@ -162,8 +166,9 @@ function liveRoadUI(atlas,land,geo,screen){
     g.save();g.lineCap=g.lineJoin='round';
     for(const {l,path,width} of lines){
       const isPublic=fixed(l),main=l.kind==='official';
+      const surveyed=l.kind==='road'&&state.roads[l.id].order;
       const off=l.kind==='road'?!state.open[l.id]:l.kind==='lane'&&!state.live[l.id];
-      const ink=off?'#ff8b61':main?'#ffd17c':isPublic?'#e4bd77':'#e9d7a4';
+      const ink=surveyed?'#90e0d9':off?'#ff8b61':main?'#ffd17c':isPublic?'#e4bd77':'#e9d7a4';
       paintRoad(g,path,width,'#392a1a88',ink+(main?'7c':isPublic?'4d':'55'));
       if(main||l.kind==='road'||off){
         g.setLineDash(main?[7,6]:[3,6]);
@@ -171,9 +176,12 @@ function liveRoadUI(atlas,land,geo,screen){
       }
     }
     for(const {o,path} of lots){
-      const offline=!state.live[o.id]&&!state.builds.some(b=>b.i===o.id);
+      const waiting=state.civic?.plots.includes(o.id);
+      const offline=!waiting&&!state.live[o.id]&&!state.builds.some(b=>b.i===o.id);
       const c=offline?'#ff8265':colors[o.k];
-      g.fillStyle=c+'49';g.fill(path);g.strokeStyle=c+'c0';g.lineWidth=1;g.stroke(path);
+      if(waiting)g.setLineDash([5,3]);
+      g.fillStyle=c+(waiting?'70':'49');g.fill(path);g.strokeStyle=c+'e0';g.lineWidth=waiting?2:1;g.stroke(path);
+      if(waiting)g.setLineDash([]);
     }
     if(atlas.roadSpec(k)&&snapping){
       const points=cache.knots??=plan.junctions().map(n=>({...screen(n),end:n.count===1&&!n.turn}));
@@ -245,7 +253,7 @@ function liveRoadUI(atlas,land,geo,screen){
     }else if(!k&&d.q){
       const {l}=d.q,path=stroke(l,view.center,view.radius);
       if(path)paintRoad(g,path,Math.max(4,p.scale*l.width*.001),'#665323',tint+'ad');
-      name(p,d.q.name+(d.q.active?' · '+l.speed+'×':' · 断路'));
+      name(p,d.q.name+(d.q.order?(d.q.due?' · 在建':' · 规划中'):d.q.active?' · '+l.speed+'×':' · 断路'));
     }else{
       for(const o of d.items?.length?d.items:d.o?[d.o]:[]){
         const path=polygon(o);
@@ -264,9 +272,10 @@ function liveRoadUI(atlas,land,geo,screen){
         g.moveTo(q.x+5,q.y-5);g.lineTo(q.x-5,q.y+5);g.stroke();name(q,d.error);
       }else if(!k&&d.o){
         const i=d.o.id;
-        name(p,state.names[d.o.k]+(state.builds.some(b=>b.i===i)?' · 在建':!state.live[i]?' · 断路':state.stats.short.includes(i)?' · 缺员':' · 通路'));
-      }else if(k===10)name(p,'拆除'+state.names[d.k]+' · '+d.cost+' 金');
-      else if(d.items?.length)name(q,state.names[k]+' × '+d.items.length+' · '+d.cost+' 金');
+        if(state.civic?.plots.includes(i))name(p,rules.title(d.o.k)+' · 留地');
+        else name(p,state.names[d.o.k]+(state.builds.some(b=>b.i===i)?' · 在建':!state.live[i]?' · 断路':state.stats.short.includes(i)?' · 缺员':' · 通路'));
+      }else if(k===10)name(p,d.planned?'撤回规划 · 免费':'拟拆'+state.names[d.k]+' · '+d.cost+' 金');
+      else if(d.items?.length)name(q,rules.title(k)+' × '+d.items.length+(rules.uses[k]?' · 按需营造':' · 预计 '+d.cost+' 金'));
     }
     g.restore();
   }

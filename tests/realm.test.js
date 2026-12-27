@@ -14,7 +14,7 @@ const table=G.create().cities.map((c,i)=>{
 });
 function run(options={}){
   let last;
-  const game=chengduSimulation(row=>{last=row});
+  const game=chengduSimulation(row=>{last=row},{legacyEdits:true});
   function send(type,params={}){
     last=undefined;game.receive({type,...params});
     return last;
