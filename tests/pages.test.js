@@ -17,6 +17,8 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
     'src/audio.js', 'src/styles/audio.css', 'assets/audio/realm.mp3', 'assets/audio/city.mp3',
     'assets/audio/scenic.mp3', 'assets/audio/battle.mp3', 'assets/audio/piece.mp3', 'assets/audio/build.mp3',
     'assets/audio/drums.mp3', 'assets/audio/volley.mp3', 'assets/audio/hooves.mp3', 'assets/audio/steel.mp3', 'assets/audio/gong.mp3',
+    'src/world/antiquities.js','src/world/render/antiquities.js','src/world/render/relay.js',
+    'src/world/render/tuntian.js','src/world/render/dujiang.js','src/styles/antiquities.css','assets/antiquities.webp',
     'src/main.js', 'src/launch.js', 'src/styles/launch.css', 'src/game.js', 'src/campaign/simulation.js', 'src/city/roads.js', 'src/world/geography.js',
     'src/styles/base.css', 'src/styles/campaign.css', 'src/styles/battle.css',
     'src/city/governance.js', 'src/campaign/council.js', 'src/styles/council.css',

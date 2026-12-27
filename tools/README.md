@@ -85,6 +85,7 @@ npm test
 npm install --prefix "$PWD/.map-cache/browser" playwright
 export NODE_PATH="$PWD/.map-cache/browser/node_modules"
 node tools/capture-vistas.cjs
+node tools/capture-vistas.cjs --antiquities
 node tools/catalog.cjs
 node tools/film.cjs stills
 node tools/film.cjs
@@ -124,6 +125,7 @@ node tests/realm.cjs
 node tests/realm-map.cjs
 node tests/weather.cjs
 node tests/ports.cjs
+node tests/antiquities.cjs
 node tests/campaigns.cjs
 node tests/columns.cjs
 node tests/realm-cities.cjs
@@ -143,6 +145,7 @@ node tests/catalog.cjs
 - `realm.cjs` 测试跨城营造、汉中出征、攻取并接管天水、太守与外交、换势力和在途读档。可用 `MODE=desktop`、`touch`、`flat` 或 `packed` 分别运行键鼠、模拟触屏、二维兼容或离线单文件测试。
 - `weather.cjs` 对比云层开关、雨雪和风沙实际渲染的像素，核对城市预报、跨日存读档、观景预览、窄屏布局及二维舆图。`npm test` 中的 `weather.test.js` 覆盖战役历、天气场连续性、海拔、风向和不同区域的季节差异。
 - `realm-map.cjs` 验证地图点选、观景时暂停、键盘切城、11 种宽高、战役菜单和旧书签恢复实时进度。
+- `antiquities.cjs` 检查桌面与手机上的遗迹导航、特写机位、汉塞名录、跨年代田庄和存档保护。调整观景点后运行 `node tools/capture-vistas.cjs --antiquities`，重新拍摄八处遗迹和两个早期剧本机位，写入 `assets/antiquities.webp`。
 - `campaigns.cjs` 在本机和离线版测试选局、将领调任、自然昼夜和跨剧本读档。`columns.cjs` 用真实时钟验证出征、近景随军、中途暂停、读档和抵达。可设置 `CAMPAIGN_SHOTS` 为现有截图目录。
 - 跨日工程和长期战役的浏览器测试用 `fast-clock.cjs` 将测试 Worker 的时钟加快 24 倍。选局与随军测试沿用正常速度。
 - `realm-cities.cjs` 按默认剧本各方开局领地逐城轮换，检查每座城的城郊、城郭与补建定位画面、WebGL 状态和场景缓存。

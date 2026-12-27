@@ -337,6 +337,7 @@
         g.fillRect(-.00072*p.radius,-.055,p.radius*.00144,.031);
         g.restore();
       }
+      if(!whole)ctx.history?.paint(g,x,z,r);
       if(r<27)for(const o of geo.vistas){
         if(o.heading==null||Math.abs(o.x-x)>r+1||Math.abs(o.z-z)>r+1)continue;
         g.save();g.translate(o.x,o.z);g.rotate(-o.heading);
@@ -548,7 +549,7 @@
     Object.assign(uniforms,{
       meadow:{value:tex.meadow},rockMap:{value:tex.cliff},grain:{value:tex.grain},outcrop:{value:tex.rock_06},gravel:{value:tex.grass_path_2},
       heights:{value:relief.t},localHeights:{value:relief.near},province:{value:regions.tex},provinceRect:{value:regions.extent},incline:{value:tex.slope},
-      quayFrame:{value:new T.Vector4()},quaySize:{value:new T.Vector4()},
+      yard:{value:new T.Vector4()},quayFrame:{value:new T.Vector4()},quaySize:{value:new T.Vector4()},
       survey:{value:new T.Vector4()},outerHeights:{value:relief.outer},
       outerGrid:{value:new T.Vector3(geo.outer.west,geo.outer.north,1/geo.outer.step)},
       field:{value:new T.Vector4()},center:{value:new T.Vector4()},heading:{value:new T.Vector4()},climate:{value:tex.biome},crowns:{value:crowns()},
@@ -595,6 +596,11 @@
       uniforms.center.value.set(view.x,view.z,view.width,aspect);
       // Share the sheltered basin between elevation, water and the shore
       // material. Camera-relative metres keep the quay fixed when panning.
+      // The three yards are hundreds of kilometres apart. A single
+      // camera-relative pad is enough, even on the broadest local sheet.
+      const yard=uniforms.yard.value,site=ctx.history?.pad(view.x,view.z,view.width);
+      if(site)yard.set((site.x-view.x)*1000,(site.z-view.z)*1000,geo.surface(site.x,site.z),site.pad);
+      else yard.w=0;
       const pier=view.width<4&&ctx.ports?.nearby(view.x,view.z,.74);
       const port=uniforms.quaySize.value;
       port.w=0;
@@ -772,7 +778,7 @@
     uniform sampler2D heights,localHeights,outerHeights,grain,sheet;
     uniform vec4 survey;
     uniform vec4 frame;
-    uniform vec4 field,center,heading;
+    uniform vec4 field,center,heading,yard;
     uniform float clock;
     varying vec3 landPosition,vTop;
     varying float trueAltitude;
@@ -845,6 +851,11 @@
       vec3 wharf=quayAt(surfacePoint);
       float wet=wharf.z*smoothstep(-2.1,-.5,wharf.y);
       land.y=mix(land.y,quaySize.w>0.?land.y*.223:quaySize.z,wet);
+    }
+    if(yard.w>0.){
+      vec2 gap=abs(surfacePoint-yard.xy);
+      float weight=(1.-smoothstep(yard.w,yard.w+33.,max(gap.x,gap.y)))*(1.-smoothstep(5.,12.,wScene));
+      land.y=mix(land.y,yard.z,weight);
     }
     vTop=objectNormal;
     trueAltitude=alti;
@@ -1282,6 +1293,22 @@
       // Three scales of alluvial fan, small-holding and field margins.
       float tillable=(1.-smoothstep(.025,.147,slope))*(1.-highland)*(1.-arid*.96);
       float fieldwork=tillable*smoothstep(.312,.64,.24*n2.r+.38*n3.b+.19*wet+.23*(1.-canopy)+.09*n4.a-.12*net.r);
+      // Indicative agricultural regions, in projected kilometres, not
+      // cadastral boundaries. Keep the DEM and water exclusions in charge.
+      // The low Min fan supports bunded fields. The Ying basin favours
+      // long dry ridges. In Hexi, irrigated pockets break the gravel plain.
+      float shu=1.-smoothstep(.32,1.,length((q-vec2(1317.,1745.))/vec2(54.,79.)));
+      float ying=1.-smoothstep(.32,1.,length((q-vec2(2249.,1397.))/vec2(64.,51.)));
+      float districtFarm=smoothstep(.25,.71,.44*n2.g+.32*n3.x+.21*n4.z+.14*(1.-canopy));
+      float minFan=shu*(1.-smoothstep(590.,830.,h));
+      fieldwork=max(fieldwork,tillable*districtFarm*max(minFan,ying)*.94);
+      if(q.y<1040.&&q.x<1350.&&q.x>465.){
+        // Only four illustrative oases, not an unbroken ribbon of crops.
+        float oasis=min(length((q-vec2(577.,624.))/vec2(18.,24.)),length((q-vec2(899.,710.))/vec2(31.,24.)));
+        oasis=min(oasis,min(length((q-vec2(1057.,811.))/vec2(36.,29.)),length((q-vec2(1240.,941.))/vec2(30.,31.))));
+        float irrigated=(1.-smoothstep(.32,1.,oasis+.41*(n1.x-.51)))*(1.-smoothstep(.03,.092,slope));
+        fieldwork=max(fieldwork,irrigated*districtFarm*.92);
+      }
       mat2 east=mat2(.934,.355,-.355,.934);
       vec2 basin=east*(q+(.67*n2.rb+.159*n3.xy+.014*n4.zy)*.59+.39*hn+.0017*n5.yw);
       vec2 group=floor(basin*vec2(2.7,2.35));
@@ -1289,6 +1316,7 @@
       vec2 axis=normalize(vec2(.90,.68*(sw-.44)));
       vec2 relField=fract(basin*vec2(2.7,2.35));
       vec2 farms=mat2(axis.x,axis.y,-axis.y,axis.x)*relField*vec2(3.+sw*5.,6.+sw*7.);
+      farms*=vec2(1.+.31*minFan+.25*ying,1.-.37*ying);
       farms=sw>.51?farms.yx:farms;
       farms.x+=floor(farms.y)*.124+sw*12.7+group.x;
       farms.y+=floor(farms.x*.33)*.099+group.y;
@@ -1304,8 +1332,11 @@
       fields=mix(fields,vec3(.245,.156,.085),.86*smoothstep(.72,.97,crop));
       fields*=mix(vec3(1.),vec3(1.39,1.01,.69),autumn)*mix(vec3(1.),vec3(.72,1.,.82),summer);
       float rice=wet*smoothstep(.54,.861,n2.g*.26+.37*n3.y+.53*hash2(fid+32.1));
+      rice=mix(rice,max(rice,.48+.43*hash2(fid+7.3)),minFan)*(1.-.92*ying);
       rice*=(1.-smoothstep(.014,.073,slope))*(1.-smoothstep(390.,1750.,h))*(1.-autumn)*(1.-summer*.81);
+      rice*=1.-winter;
       fields=mix(fields,vec3(.17,.238,.205)*(.87+n4.y*.23),rice*.82);
+      fields=mix(fields,vec3(.21,.158,.094)*(.83+.27*n4.r),.74*winter*max(minFan,ying));
       fields*=1.-hedge*(.18+.372*n5.y);
       if(width<23.){
         // The ridge, the shaded side of the bund and its damp ditch are

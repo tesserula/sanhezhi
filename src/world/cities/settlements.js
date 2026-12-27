@@ -127,6 +127,7 @@
       const group=new T.Group(),seed=1231+cx*462715+cz*17171;
       const rand=random(seed),treeRand=random(seed^0x2eded),x0=(cx+.5)*cell,z0=(cz+.5)*cell;
       const towns=geo.towns.filter(t=>Math.abs(t.x-x0)<t.w+2.6&&Math.abs(t.z-z0)<t.d+2.6);
+      const relics=ctx.history.all.filter(o=>o.id!=='water'&&Math.hypot(o.x-x0,o.z-z0)<1.7);
       const gates=geo.vistas.filter(o=>o.heading!=null&&Math.hypot(o.x-x0,o.z-z0)<1.59);
       const ports=ctx.ports.sites.filter(p=>Math.abs(p.x-x0)<cell&&Math.abs(p.z-z0)<cell);
       const nearTown=towns.length>0,center=geo.elevation(x0,z0);
@@ -135,7 +136,21 @@
       // Preserve the survey's random sequence for homesteads when changing
       // undergrowth, climate or spacing within a grove.
       const dry=(1-smooth(630,960,z0))*(1-smooth(1100,1930,x0));
+      function reserved(x,z){
+        for(const o of relics){
+          const dx=x-o.x,dz=z-o.z;
+          if(o.id==='beacon'){
+            const c=Math.cos(o.angle),s=Math.sin(o.angle);
+            if(Math.abs(dx*c-dz*s)<.21&&Math.abs(dz*c+dx*s)<.024)return true;
+          }
+          if(o.hills){
+            if(o.hills.some(([u,v,w,d])=>Math.abs(dx*1000-u)<w*.54+8&&Math.abs(dz*1000-v)<d*.54+8))return true;
+          }else if(Math.max(Math.abs(dx),Math.abs(dz))<(o.pad?o.pad*.001+.016:o.radius))return true;
+        }
+        return false;
+      }
       const nearest=(x,z)=>{
+        if(reserved(x,z))return -1;
         let margin=999;
         for(const p of ports)if(HanPorts.occupies(p,x,z,11))return -1;
         for(const o of gates){
@@ -161,7 +176,7 @@
         return land.contains(a,b,20)||land.clearance?.near(a,b,pad);
       }
       const plant=(x,z,h,pine=false,y=high(x,z))=>{
-        if(planned(x,z)||ctx.landscape.coastDistance(x,z)<.162)return;
+        if(reserved(x,z)||planned(x,z)||ctx.landscape.coastDistance(x,z)<.162)return;
         if(towns.some(t=>occupied(ctx.cities?.plans[t.id]?.suburb,x,z,.0089)))return;
         if(h>4){
           for(const t of towns){
@@ -220,6 +235,10 @@
           x=track.x+Math.cos(yaw)*sep;z=track.z-Math.sin(yaw)*sep;
         }else if(rand()<.62)continue;
         if(geo.shore(x,z)<.036||nearest(x,z)<.041||grade(x,z)>.053)continue;
+        // In the dry corridor, concentrate farms at the oasis and along
+        // watercourses, leaving the post road and beacon fields open.
+        if(!nearTown&&arid>.61&&geo.shore(x,z)>.21)continue;
+        if(relics.some(a=>['relay','beacon','depot'].includes(a.id)&&Math.hypot(a.x-x,a.z-z)<.71))continue;
         const packed=nearTown&&nearest(x,z)<.7;
         const count=packed?3+Math.floor(rand()*6):1+Math.floor(rand()*4);
         for(let j=0;j<count;j++){

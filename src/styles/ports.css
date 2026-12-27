@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-.port-pin{
+.site-pin{
   position:absolute;transform:translate(-50%,-50%);z-index:2;display:inline-flex;align-items:center;
   font:700 14px var(--serif);letter-spacing:.035em;line-height:1;white-space:nowrap;gap:4px;
   padding:5px 7px;background:linear-gradient(#254540ee,#102729f2);color:#f6e8c2;
   border:1px solid #cdb380be;box-shadow:0 3px 8px #0007;text-shadow:0 1px 1px #0009
 }
-.port-pin:after{
+.site-pin:after{
   content:"";position:absolute;bottom:-5px;left:calc(50% - 4px);width:7px;height:7px;
   transform:rotate(45deg);background:#173233;border:solid #cdb380;border-width:0 1px 1px 0
 }
-.port-pin .ico{height:16px;width:16px;color:#e8c685}
-.port-pin:hover,.port-pin:focus-visible{box-shadow:0 0 0 1px #ffe2ab,0 2px 9px #0009;color:#fff5de}
-.scenic .port-pin,.no-volume .port-pin,.no-volume #layers [data-live="ports"],#atlas[data-mode="build"] .port-pin{display:none}
+.site-pin .ico{height:16px;width:16px;color:#e8c685}
+.site-pin:hover,.site-pin:focus-visible{box-shadow:0 0 0 1px #ffe2ab,0 2px 9px #0009;color:#fff5de}
+.scenic .site-pin,.no-volume .site-pin,.no-volume #layers [data-live="ports"],#atlas[data-mode="build"] .site-pin{display:none}
 .port-book .dlg-body{padding-top:0}
 .port-book .port-filters{
   position:sticky;top:0;z-index:1;display:flex;gap:5px;padding:9px 0;background:#12211f;

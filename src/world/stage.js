@@ -76,9 +76,15 @@
       const p=ctx.ports?.nearby(view.x,view.z);
       return p?1-smooth(.179,.24,Math.hypot(p.x-view.x,p.z-view.z)):0;
     }
-    function bounds(){return HanFraming.constrain(view,aspect,geo.outer,ctx.game.follow,harborFocus())}
+    function historicFocus(){
+      if(!ctx.scenic||view.width>.26)return 0;
+      const a=ctx.history?.nearest(view.x,view.z,.08);
+      return a?.study?1-smooth(a.radius,a.radius+.08,Math.hypot(view.x-a.x,view.z-a.z)):0;
+    }
+    function closeFocus(){return Math.max(harborFocus(),.87*historicFocus())}
+    function bounds(){return HanFraming.constrain(view,aspect,geo.outer,ctx.game.follow,closeFocus())}
     function zoomWidth(width){
-      const {min,max}=HanFraming.limits(view,aspect,ctx.game.follow,harborFocus());
+      const {min,max}=HanFraming.limits(view,aspect,ctx.game.follow,closeFocus());
       return clamp(width,min,max);
     }
     function compose(){
@@ -96,8 +102,8 @@
       cam.far=depth+Math.max(24,width*14,hh*12);
       ctx.distance=depth;
       const sample=geo.surface;
-      const bank=ctx.passes?.clearance(x,z,width);
-      const extra=.0068*(1-smooth(1.6,9,width));
+      const bank=ctx.passes?.clearance(x,z,width)||ctx.history?.clearance(x,z,width);
+      const extra=.0068*(1-smooth(1.6,9,width))-.0045*historicFocus()*(1-smooth(.045,.09,width));
       const floor=sample(x,z);
       aimY=(bank?bank(x,z,floor,true):floor)+extra;
       if(width<.136&&ctx.scenic){
@@ -233,7 +239,7 @@
     function* objects(t){
       ctx.ports.update(t);
       yield* ctx.cities.update(t);
-      ctx.passes.update(t);ctx.atmosphere.update(t);ctx.grass.tick();
+      ctx.history.update(t);ctx.passes.update(t);ctx.atmosphere.update(t);ctx.grass.tick();
     }
     function render(t=0){
       if(context.isContextLost())return;
@@ -285,6 +291,7 @@
     ctx.ports=HanHarbors.install(ctx);
     ctx.cities=HanCities.install(ctx);ctx.atmosphere=HanAtmosphere.install(ctx);ctx.grass=HanGrasses.install(ctx);
     ctx.passes=HanPasses.install(ctx);
+    ctx.history=HanHistoricScene.install(ctx);
     launch.put('world');
     return ctx;
   }

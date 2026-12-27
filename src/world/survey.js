@@ -223,8 +223,10 @@
     const ratio=view.width/ctx.size().w;
     const river=geo.river(p.x,p.z),road=geo.road(p.x,p.z);
     let title='',extra='';
+    const site=view.width<95&&ctx.history?.nearest(p.x,p.z,ratio*5);
+    if(site)return {...p,title:ctx.history.name(site)+' · '+site.tag,detail};
     const gatepost=geo.vistas.find(o=>o.heading!=null&&Math.hypot(p.x-o.x,p.z-o.z)<Math.max(.108,ratio*5));
-    if(gatepost&&view.width<61)return {...p,title:gatepost.name+' · '+(gatepost.i===35?'栈道':'关楼'),detail};
+    if(gatepost&&view.width<61)return {...p,title:gatepost.name+' · '+(gatepost.i===35?'栈道':gatepost.i===16?'故关':'关道'),detail};
     if(d<Math.max(.083,ratio*6)&&t){
       const u=(p.x-t.x)*t.co-(p.z-t.z)*t.si,v=(p.z-t.z)*t.co+(p.x-t.x)*t.si;
       const plan=ctx.cities.plans[t.id];
@@ -251,7 +253,9 @@
       const crossing=geo.crossings.find(o=>o.riverId===river.line.id&&Math.hypot(o.x-p.x,o.z-p.z)<Math.max(.051,ratio*3.5));
       title=river.line.name+(crossing?' · '+(crossing.ferry?'渡口':'木桥'):'');
     }else if(road&&road.distance<.008+ratio*4&&view.width<420){
-      title=geo.towns[road.line.a].name+' — '+geo.towns[road.line.b].name+' 驿道';
+      const route=ctx.history?.routes.get(road.line);
+      const name=route&&road.s>=route.start&&road.s<=route.end&&route.name;
+      title=(name?name+' · ':'')+geo.towns[road.line.a].name+' — '+geo.towns[road.line.b].name+(name?'':' 驿道');
       extra='推演路程约 '+Math.round(road.line.total)+' 公里';
     }else{
       const area=geo.lake(p.x,p.z)||ranges.find(a=>Math.hypot(p.x-a.x,p.z-a.z)<a.r);

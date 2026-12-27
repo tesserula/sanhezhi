@@ -115,6 +115,7 @@ const lookoutNames={city:'城郭',gate:'城门',hall:'宫署',street:'街市',ri
 const landmarkOrder=HanSurvey.groups.flatMap(a=>a[1]);
 function atlasTitle(){
   if(!sightseeing)return city().name;
+  if(sightseeing.spot?.historic)return terrain.ctx.history.name(sightseeing.spot);
   if(sightseeing.spot?.berths||HanSurvey.waters.includes(sightseeing.spot))return sightseeing.spot.name;
   return sightseeing.spot==null?G.atlas.places[sightseeing.index].name:terrain.ctx.geo.vistas[sightseeing.spot].name;
 }
@@ -124,8 +125,9 @@ function viewBar(){
   const t=G.atlas.places[index],outdoors=spot!=null;
   const water=HanSurvey.waters.includes(spot);
   const port=spot?.berths?spot:null;
-  const sites=port?'座港口':water?'处水景':outdoors?'处山川':'座城市';
-  const pass=outdoors&&!water&&!port&&terrain.ctx.geo.vistas[spot].heading!=null;
+  const historic=spot?.historic;
+  const sites=historic?'处遗迹':port?'座港口':water?'处水景':outdoors?'处山川':'座城市';
+  const pass=outdoors&&!water&&!port&&!historic&&terrain.ctx.geo.vistas[spot].heading!=null;
   const focus=!outdoors&&kind.includes('/')?HanSurvey.detailPose(terrain.ctx,index,kind).label:'';
   const plan=cities.plans[index];
   const label=(k,n)=>{
@@ -141,7 +143,10 @@ function viewBar(){
     if(k==='street')return HanSurvey.market(plan)?.title||'里坊';
     return n;
   };
-  const lookouts=port?portBar(port):Object.entries(lookoutNames)
+  const lookouts=historic?(spot.study?btn('relicStudy',sightseeing.study?'全景':spot.study[0]):'')+
+    btn('passView',sightseeing.overview?'近看细节':'远观地势')+
+    btn('historicNotes',icon('book')+'史料')+btn('view:city',spot.city)+btn('landmarks','山川')+
+    (spot.id==='beacon'?btn('beacons','沿塞寻燧'):''):port?portBar(port):Object.entries(lookoutNames)
     .map(([k,n])=>btn('view:'+k,label(k,n),k===kind&&!outdoors?'active':'')).join('')+
     btn('gazetteer','城图',focus?'active':'','查看城图与分区 · C')+
     btn('landmarks','山川',outdoors?'active':'','浏览名山大川')+btn('ports','港口','','港津名录 · K');
@@ -153,13 +158,22 @@ function viewBar(){
     btn('light',lighting.states[lighting.light].title,'change-light','切换白昼、晨曦、夕照、月夜')+
     btn('weather',HanWeather.kinds[weather.preview]||'天气','change-weather','预览天气，当前'+(HanWeather.kinds[weather.preview]||'跟随当地'))+
     btn('photo',icon('photo'),'save-photo','保存无界面实景 · P')+
-    `<div class="lookouts framed${port?' port-strip':''}">${lookouts}</div>`+
-    (pass?btn('passView',sightseeing.overview?(spot===35?'近看栈道':'近看关楼'):'远观地势','at-spot framed'):
+    `<div class="lookouts framed${port?' port-strip':historic?' historic-strip':''}">${lookouts}</div>`+
+    (spot===26?btn('relic:1','近看湔堋','at-spot framed'):pass?btn('passView',sightseeing.overview?(spot===35?'近看栈道':spot===16?'近看遗迹':'近看关道'):'远观地势','at-spot framed'):
       focus?btn('gazetteer',atlasTitle()+' · '+focus,'at-spot framed','打开城图 · C'):'');
 }
 function tour(dir,instant=false){
   const water=HanSurvey.waters.indexOf(sightseeing.spot);
-  if(sightseeing.spot?.berths){
+  if(sightseeing.spot?.historic){
+    const ctx=terrain.ctx,{sites}=ctx.history;
+    if(dir){
+      sightseeing.spot=sites[(sightseeing.spot.i+dir+sites.length)%sites.length];
+      sightseeing.overview=sightseeing.study=false;
+    }
+    const spot=sightseeing.spot;
+    sightseeing.index=ctx.geo.towns.find(t=>t.name===spot.city).id;
+    terrain.glide(HanAntiquities.pose(spot,sightseeing.overview,ctx.size().aspect,sightseeing.study),instant?0:930);
+  }else if(sightseeing.spot?.berths){
     const c=terrain.ctx,list=c.ports.sites;
     const port=sightseeing.spot=list[(sightseeing.spot.id+dir+list.length)%list.length];
     sightseeing.index=port.town;
@@ -231,6 +245,32 @@ function portDirectory(){
   dlg.querySelector('.vista.selected')?.scrollIntoView({block:'center'});
 }
 
+function relicCards(){
+  const {sites,name}=terrain.ctx.history;
+  return '<h3>城外遗迹<small>　'+sites.length+' 处 · 可查史料</small></h3><div class="vista-row">'+sites.map(a=>{
+    const frame=a.id==='farm'&&s.year<196?8:a.i;
+    const pos=25*(frame%5)+'% '+100*Math.floor(frame/5)+'%';
+    return btn('relic:'+a.i,'<i aria-hidden="true" style="background-position:'+pos+'"></i><span>'+
+      name(a)+'<small>'+a.tag+'</small></span>','vista relic-view'+
+      (sightseeing?.spot?.historic&&sightseeing.spot.i===a.i?' selected':''));
+  }).join('')+'</div>';
+}
+function historicNotes(){
+  const site=HanAntiquities.describe(sightseeing.spot,s.year);
+  const [source,url]=site.source;
+  modal(site.name+' · '+site.tag,
+    '<div class="historic-text"><small>观景位置　'+HanSurvey.coordinateLabel(site.x,site.z,3)+'</small>'+
+    '<p>'+site.note+'</p><h3>复原范围</h3><p>'+site.inference+'</p>'+
+    '<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+source+' ↗</a></div>',
+    (site.id==='beacon'?btn('beacons','沿塞寻燧','plain'):'')+btn('landmarks','山川巡游','plain')+
+    confirmBtn('close','继续观景'),'gazette');
+}
+function beacons(){
+  const {chain}=terrain.ctx.history;
+  modal('玉门汉塞 · '+chain.length+' 处','<p>由西向东，依调查点排列。墩名沿用遗址名称，图上仅复原各处邻近的墙段。</p>'+
+    '<div class="beacon-list">'+chain.map(a=>btn('beacon:'+a.j,a.name,'mini'+(a===sightseeing?.spot?' here':''))).join('')+
+    '</div>',btn('landmarks','山川巡游','plain')+btn('close','返回','plain'),'gazette');
+}
 function landmarks(){
   if(!terrain?.projected)return;
   const {geo}=terrain.ctx;
@@ -246,16 +286,17 @@ function landmarks(){
   const rows=HanSurvey.groups.map(([name,items])=>{
     const cards=items.map(i=>{
       const a=geo.vistas[i],pos=HanWorld.coordinates(a.x,a.z);
-      const x=20*(i%6),y=20*Math.floor(i/6);
+      const early=a.name==='潼关'&&s.year<196;
+      const x=early?100:20*(i%6),y=early?100:20*Math.floor(i/6);
       const width=HanSurvey.landmark(terrain.ctx,i).width;
       const span=width<1?Math.round(width*1000)+' 米':Math.round(width)+' 公里';
       return btn('vista:'+i,
         `<i aria-hidden="true" style="background-position:${x}% ${y}%"></i><span>${a.name}<small>${span}</small></span>`,
-        'vista'+(sightseeing?.spot===i?' selected':''),`${pos.lon.toFixed(3)}°E　${pos.lat.toFixed(3)}°N`);
+        (early?'vista early-pass':'vista')+(sightseeing?.spot===i?' selected':''),`${pos.lon.toFixed(3)}°E　${pos.lat.toFixed(3)}°N`);
     }).join('');
     return `<h3>${name}<small>　${items.length} 处</small></h3><div class="vista-row">${cards}</div>`;
   }).join('');
-  modal('山川巡游',waters+rows,btn('ports',icon('ship')+'港津名录','plain')+btn('sightCities','城池名录','plain')+btn('close','返回','plain'),'itinerary');
+  modal('山川巡游',relicCards()+waters+rows,btn('ports',icon('ship')+'港津名录','plain')+btn('sightCities','城池名录','plain')+btn('close','返回','plain'),'itinerary');
   const current=dlg.querySelector('.vista.selected');
   current?.scrollIntoView({block:'nearest'});
 }
@@ -411,6 +452,8 @@ function gazetteer(){
     ${volume?`<div class="inspect-sites"><h3>入城观景 <small>点图中院落、城门或下方地名</small></h3>
     <div class="ports">${quarters}${sites}${waterways}</div><div class="ports gate-list">${gates}</div></div>`:''}
     ${ports?'<h3>沿岸港津</h3><div class="ports">'+ports+'</div>':''}
+    ${volume&&terrain.ctx.history.sites.some(a=>a.city===t.name)?'<h3>城外遗迹</h3><div class="ports">'+
+      terrain.ctx.history.sites.filter(a=>a.city===t.name).map(a=>btn('relic:'+a.i,terrain.ctx.history.name(a),'mini')).join('')+'</div>':''}
     <h3>相邻城池</h3><div class="ports">${links}</div>
     <p class="muted">以今测地形为底。古河道、城垣、街市和建筑按遗址资料与地形推演。港名、泊位与船型为游戏设计。</p>`;
   const actions=sightseeing?btn('inspect:city','城郭','plain')+confirmBtn('close','继续观景'):
@@ -423,7 +466,7 @@ function sources(){
   modal('地理与城制依据',`<h3>地形与水系</h3><p>地图核心区约 3,840 × 3,456 公里，采用 WGS 84 经纬度和兰伯特等角圆锥投影。远景适度夸大高程，城郭视距恢复近自然比例。核心区采用 1 公里网格，外围采用 4 公里网格。城市周边细化至 250 米和 62.5 米，72 处山地及观景区域进一步细化至 31.25 米。采样间距与实测精度有别。海岸依据现代岸线，部分古河段按历史资料重绘。</p>
     <p>${ref('https://registry.opendata.aws/terrain-tiles/','Mapzen Terrain Tiles')} · ${ref('https://github.com/tilezen/joerd/blob/master/docs/attribution.md','DEM 来源')} · ${ref('https://www.naturalearthdata.com/downloads/10m-physical-vectors/','Natural Earth')} · ${ref('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/','NASA Blue Marble')}</p>
     <small>SRTM data courtesy of the U.S. Geological Survey. NASA, NGA, GMTED2010, NOAA ETOPO1. Land cover estimates from NASA Earth Observatory, May 2004.</small>
-    <h3>关隘与古道</h3><p>按 J 可选 36 处山川。剑门、武关、虎牢关、阳平关、潼关、秦汉两处函谷关及褒斜栈道另有近景。点「远观地势」查看山谷。各处取古道附近地望，建筑年代、规模和细部均有推演，部分遗迹跨越多个时代。</p>
+    <h3>关隘与古道</h3><p>按 J 可选 36 处山川和 8 处城外遗迹。城外观景时点「史料」可查复原依据。剑门、武关、虎牢关、阳平关、潼关、秦汉两处函谷关及褒斜栈道另有近景。函谷关东迁新安后，灵宝旧关按故垒表现。剑门以木栅和栈道示意，潼关在 196 年前按简易木障推演。点「远观地势」查看山谷。天下图上的金色道名标示古道大致通行方向，线形沿用战役道路。各处取古道附近地望，建筑年代、规模和细部均有推演，部分遗迹跨越多个时代。</p>
     <p>${ref('https://iidos.cn/uploadfiles/2022/11/20221124155246422.pdf#page=9','汉函谷关坐标')} · ${ref('https://www.lingbao.gov.cn/16031/616500000/1265843.html','秦函谷关')} · ${ref('https://www.cssn.cn/skgz/bwyc/202211/t20221111_5563218.shtml','武关道')} · ${ref('https://lishiwenhua.snnu.edu.cn/info/2003/13841.htm','古阳平关')} · ${ref('https://www.htq.gov.cn/hzshtqzf/zjht/lswh/202104/ad1c853e723f40e68b72aa961214665e.shtml','褒斜栈道')}</p>
     <h3>历史城市</h3><p>城邑、聚落和关隘共 ${G.atlas.places.length} 处。73 处有专门城图，其他各城的院区也分别安排。部分城市能从考古资料确认主要格局，院落与建筑结合当地同时期遗存推演。未央宫沧池岸长参考考古勘探记录，渐台和其他池苑为推演。地图兼用古称和便于辨认的常用名。各剧本的势力、武将任地、道路、驻军、桥渡和建筑细节均为游戏设定。</p>
     <p>${ref('https://www.lsdlyj.com.cn/EN/abstract/article/2096-6822/70654','成都')} · ${ref('https://www.cass.cn/xueshuchengguo/xscg_lsyjy/202109/t20210927_5363422.shtml','汉长安城')} · ${ref('https://www.zywhyj.cn/Uploads/PdfFile/2023-04-11/643503e53f1c0.pdf#page=2','洛阳十二门')} · ${ref('https://www.xinhuanet.com/politics/2016-03/24/c_128827877.htm','两宫复道')} · ${ref('https://www.cssn.cn/lsx/lsx_kgx/202210/t20221024_5552623.shtml','三台与戚里')} · ${ref('https://www.hbswwkg.com/2021-12/26/content_8697074.html','邺北城')} · ${ref('https://www.jianan.gov.cn/jagk/002003/20180711/21d701f7-882c-4a7a-9f56-a59b579a75dc.html','许都')} · ${ref('https://nbxc.nanjing.gov.cn/xcdt/202605/t20260528_5848078.html','建业')} · ${ref('https://dfzb.suzhou.gov.cn/dfzb/szdq/202509/594654cf1bd54131abe74ddbbd1eb684.shtml','吴城水陆门')} · ${ref('https://m.bjnews.com.cn/detail/1785282367019095.html','未央宫沧池')} · ${ref('https://www.lsdlyj.com.cn/CN/Y2020/V40/I2/52','江陵城址')}</p>
@@ -458,11 +501,28 @@ document.addEventListener('click',e=>{
  case 'berth':
    if(sightseeing?.spot?.berths){sightseeing.shot=arg;tour(0)}
    break;
- case 'passView':
-   if(sightseeing?.spot!=null){
-     sightseeing.overview=!sightseeing.overview;tour(0);
+ case 'relicStudy':
+   if(sightseeing?.spot?.study){
+     sightseeing.study=!sightseeing.study;sightseeing.overview=false;tour(0);
    }
    break;
+ case 'passView':
+   if(sightseeing?.spot!=null){
+     sightseeing.study=false;sightseeing.overview=!sightseeing.overview;tour(0);
+   }
+   break;
+ case 'beacons':beacons();break;
+ case 'historicNotes':historicNotes();break;
+ case 'beacon':
+ case 'relic':{
+   const h=terrain?.ctx.history;
+   const a=(act==='relic'?h?.sites:h?.chain)?.[v];
+   if(!a)break;
+   dlg.close();
+   if(!sightseeing)sight(a);
+   else {sightseeing.spot=a;sightseeing.study=sightseeing.overview=false;tour(0)}
+   break;
+ }
  case 'water':
    if(!terrain?.projected||!HanSurvey.waters[v])break;
    dlg.close();
@@ -552,11 +612,18 @@ function visitBookmark(command){
   const place=c.geo.towns.find(o=>o.name===name);
   const water=HanSurvey.waters.find(o=>o.name===name);
   const port=c.ports.sites.find(o=>o.name===(name==='港口'?detail:name));
-  if(!spot&&!place&&!water&&!port)return;
+  const relic=name==='都江堰'&&!parts.includes('地势')?c.history.sites.find(a=>a.id==='water'):
+    c.history.all.find(a=>a.name===name||c.history.name(a)===name);
+  if(!spot&&!place&&!water&&!port&&!relic)return;
   if(!sightseeing)command('scenery');
   const day=c.lighting.states.findIndex(o=>parts.includes(o.title));
   const season=parts.find(a=>['春','夏','秋','冬'].includes(a));
   terrain.light(season||s.season,day<0?(water?.light??0):day);
+  if(relic){
+    sightseeing.spot=relic;sightseeing.overview=parts.includes('地势');
+    sightseeing.study=!!relic.study&&!sightseeing.overview&&parts.includes(relic.study[0]);
+    tour(0,true);return;
+  }
   if(port){
     const k=port.berths.findIndex(o=>parts.includes(HanShips.types[o.type].name));
     sightseeing.spot=port;

@@ -39,8 +39,80 @@
     }
     return {lon,lat:phi/rad};
   }
+  // The last reach in tools/streams.tsv is a single coarse chord. It puts
+  // Hecang and the eastern beacon line on the wrong bank. The inventory
+  // places them south of the river (see the Yumen Pass heritage record).
+  // https://www.silkroads.org.cn/portal.php?aid=1273&mod=topic&topicid=26
+  // Follow the trough in the Mapzen relief between the existing endpoints.
+  // [Lambert x, z (km), water level (m)]. The channel and stages are a
+  // reconstruction, not surveyed Han banks. No road or ferry is moved.
+  const lowerShule=[
+    [540.726,588.215,1045],[540,588.017,1043],[539.21,586.84,1038],[538.64,585.723,1034],
+    [537.57,585.323,1030],[536.61,585.08,1029],[535.49,585.136,1028],[534.61,584.984,1027],
+    [533.13,585.289,1026],[532.16,585.263,1026],[531.01,584.955,1026],[529.612,584.863,1026],
+    [528.3,584.584,1026],[527.59,584.85,1026],[526.71,584.5,1025],[525.721,584.51,1025],
+    [524.973,585.085,1024],[524.25,584.763,1023],[523.61,584.809,1023],[523.02,584.954,1022],
+    [522.27,584.688,1022],[521.916,584.339,1022],[521.33,584.093,1021],[520.6,583.48,1020],
+    [519.96,583.39,1020],[519.4,583.464,1019],[518.82,583.396,1018],[518.12,583.72,1018],
+    [517.47,583.572,1017],[516.78,583.66,1016],[515.83,583.61,1015],[515.01,583.535,1014],
+    [514.18,583.634,1012],[513.37,583.59,1011],[512.65,583.81,1010],[511.84,583.744,1009],
+    [511.15,583.697,1008],[510.412,583.815,1008],[509.788,583.622,1008],[508.95,583.508,1007],
+    [508.164,584.016,1007],[507.2,583.905,1007],[506.88,584.42,1007],[505.41,585.29,1007],
+    [504.968,585.282,1007],[504.15,586.107,1006],[503.477,586.919,1004],[502.421,587.176,1000],
+    [501.21,587.253,994],[500.477,587.14,992],[499.866,587.386,990]
+  ];
+  function refineShule(network,earth,fine){
+    const river=network.rivers.find(([name])=>name==='疏勒水');
+    const town=records.places.find(t=>t.name==='玉门');
+    if(!river||!town)return;
+    const points=river[2],reach=lowerShule;
+    const start=points.findIndex((x,i)=>!(i%2)&&x===540726&&points[i+1]===588215);
+    // Only amend the bundled coarse reach. A future regenerated river
+    // survey should not be overwritten by this in-memory correction.
+    if(start<0||points.length-start!==20||points.at(-2)!==499866||points.at(-1)!==587386)return;
+    const bed=[];
+    for(let i=0;i<reach.length-1;i++){
+      const a=reach[i],b=reach[i+1],l=reach[i-1]||a,r=reach[i+2]||b;
+      // Smooth the banks, but interpolate the downstream fall linearly
+      // so there is no overshoot between level pools.
+      const slopeA=(b[1]-l[1])/(b[0]-l[0]),slopeB=(r[1]-a[1])/(r[0]-a[0]);
+      for(let j=0;j<6;j++){
+        const t=j/6,x=mix(a[0],b[0],t);
+        const z=mix(a[1],b[1],smooth(0,1,t))+slopeA*(x-a[0])*(1-t)**2+slopeB*(x-b[0])*t*t;
+        bed.push([x,z,mix(a[2],b[2],t)]);
+      }
+    }
+    bed.push(reach.at(-1));
+    river[2]=points.slice(0,start).concat(bed.flatMap(([x,z])=>[Math.round(x*1000),Math.round(z*1000)]));
+
+    // The terrain mesh, boat crews and reflections all sample the same
+    // three integer grids. Keep a level strip under both banks and feather
+    // it into the relief. Only visit columns that intersect the new reach.
+    function grade(values,size,x0,z0,step,offset=0){
+      let k=0;
+      const margin=.053+step*1.09,fade=.14+step*.51;
+      for(let i=Math.min(size-1,Math.floor((bed[0][0]-x0)/step));i>=0;i--){
+        const x=x0+step*i;
+        if(x<bed.at(-1)[0])break;
+        while(bed[k+1][0]>x)k++;
+        const [u,v,h]=bed[k],[nextX,nextZ,nextLevel]=bed[k+1],t=(x-u)/(nextX-u);
+        const z=mix(v,nextZ,t),y=mix(h,nextLevel,t),radius=margin+fade;
+        const last=Math.min(size-1,Math.floor((z+radius-z0)/step));
+        for(let j=Math.max(0,Math.ceil((z-radius-z0)/step));j<=last;j++){
+          const p=offset+j*size+i,d=Math.abs(z0+j*step-z);
+          values[p]=Math.round(mix(y,values[p],smooth(margin,radius,d)));
+        }
+      }
+    }
+    grade(earth,W+1,0,0,1);
+    grade(fine,R,Math.round(town.x*4)/4-16,Math.round(town.z*4)/4-16,.25,town.id*R*R);
+    return (site,values)=>{
+      if(site.name===town.name)grade(values,site.size,site.x-11,site.z-11,1/site.step);
+    };
+  }
+
   let data;
-  function decodeSurvey(packet){
+  function decodeSurvey(packet,adjust){
     const bytes=new DataView(packet.buffer,packet.byteOffset,4).getUint32(0,true);
     const info=JSON.parse(new TextDecoder().decode(packet.subarray(4,bytes+4)));
     const {step,size,starts,vistas}=info;
@@ -81,6 +153,7 @@
         }
       }
       if(low!==wide||large!==end)throw Error(site.name+' 地形解码异常');
+      adjust?.(site,values);
       if(cache.size>=3)cache.delete(cache.keys().next().value);
       cache.set(id,values);
       return values;
@@ -135,7 +208,8 @@
     const fine=heights(R,R*records.places.length);
     const network=JSON.parse(new TextDecoder().decode(raw.subarray(offset)));
     if(network.roads.length!==records.roads.length)throw Error('舆图和道路数据版本不一致');
-    return data={earth,coast,fine,network,survey:decodeSurvey(survey),outer,mapModule,noiseTable:values};
+    const adjust=refineShule(network,earth,fine);
+    return data={earth,coast,fine,network,survey:decodeSurvey(survey,adjust),outer,mapModule,noiseTable:values};
   }
   async function load(launch){
     if(data)return data;

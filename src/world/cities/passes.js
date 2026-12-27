@@ -10,9 +10,7 @@
   // [rank, opening block width, reaches on either side, wall thickness,
   // setback to the secondary courts, stone base, roof and earth palette]
   const sites={
-    剑门:[3,23,123,107,7.8,0,true,0],
     虎牢关:[4,29,213,268,10.73,58,false,1],
-    秦函谷关:[2,24,142,186,11.31,0,false,1],
     潼关:[4,32,289,384,12.85,78,true,1],
     阳平关:[3,26,192,287,9.4,48,false,0],
     汉函谷关:[4,29,278,334,21.9,94,false,1],
@@ -73,7 +71,9 @@
       for(let q=-n;q<=n;q++){
         const z=q*1.247;
         const lift=HanWorld.noise(z*.024,phase)*17.3+HanWorld.noise(z*.119,phase+3)*5.73;
-        const x=sign*((blade?48:66)+Math.max(z*.68,-z*.29)+.46*lift+7.1*Math.sin(z*.038+phase));
+        const gap=blade?20+Math.max(z*.53,-z*.22)+.21*lift+3.2*Math.sin(z*.038+phase):
+          66+Math.max(z*.68,-z*.29)+.46*lift+7.1*Math.sin(z*.038+phase);
+        const x=sign*gap;
         const y=ground(x,z),rise=(blade?65:32)+6.47*Math.sin(z*.046)+lift;
         const weight=(1-smooth(.31,1,Math.abs(q/n)))*(blade?1:.82);
         path.push({x,z,base:y-2,reach:23,span:(blade?24:18)*weight+7,rise:Math.max(1,rise)*weight});
@@ -82,14 +82,260 @@
       sections.push({path,side:-sign});
     }
   }
+  // A simple obstruction across the road should leave the surveyed cart
+  // track open. The timber uprights follow the slope between each brace.
+  function palisade(b,ground,rand,side,start,end,z,h){
+    const bays=Math.ceil((end-start)/3.45),step=(end-start)/bays;
+    for(let k=0;k<bays;k++){
+      const x=side*(start+k*step),u=x+side*step;
+      for(let i=0;i<9;i++){
+        const a=mix(x,u,(i+.5)/9),v=z+rand()*.08,y=ground(a,v),r=step/18;
+        const top=y+h+rand()*.29;
+        b.post(a,y-.36,v,r+.02,top-y+.36,tone(cedar,.8+rand()*.38),5,r,3);
+        b.post(a,top,v,r,.32+rand()*.24,0x9e764c,5,0,3);
+      }
+      for(const level of [.63,h-.43]){
+        const line=z+.19;
+        b.beam([x,ground(x,z)+level,line],[u,ground(u,z)+level,line],.117,dark,3);
+      }
+      b.beam([x,ground(x,z)-.4,z+1.9],[x,ground(x,z)+h-.5,z+.25],.151,cedar,3);
+    }
+  }
+
+  // Eroded tamped earth. Each section includes fallen material at its
+  // foot, a steep face cut by gullies, and a narrower weathered crest.
+  function earthwork(b,ground,rand,x,z,X,Z,width,height,trees){
+    const length=Math.hypot(X-x,Z-z),n=Math.ceil(length/.86);
+    const nx=(z-Z)/length,nz=(X-x)/length;
+    const profile=trees?[[1,-.18],[.75,.17],[.54,.3],[.37,.77],[.19,.88],[.02,1],
+      [-.28,.84],[-.37,.66],[-.5,.34],[-.71,.14],[-1,-.18]]:
+      [[1.32,-.15],[.81,.09],[.48,.23],[.4,.71],[.25,.94],[.02,1],
+        [-.28,.98],[-.39,.77],[-.49,.19],[-.76,.1],[-1.33,-.17]];
+    const seed=rand()*100;
+    let prev;
+    for(let i=0;i<=n;i++){
+      const t=i/n,d=t*length,coarse=HanWorld.noise(d*.115,seed),fine=HanWorld.noise(d*.39,seed);
+      const broad=HanWorld.noise(d*.032,seed+.15);
+      const top=height*(.82+.18*coarse+.095*fine+(trees ? .46*broad : .1*rand()));
+      const fade=smooth(0,1,Math.min(d,length-d)/Math.min(length*.42,(trees?4:.74)*height));
+      const row=[];
+      for(let j=0;j<profile.length;j++){
+        const [u,v]=profile[j];
+        const fracture=HanWorld.noise(u*3.1+seed,d*.19);
+        const a=width*(u+.11*coarse+.05*fracture+.022*(rand()-.5)+(trees ? .22*broad : 0));
+        const stagger=HanWorld.noise(u*4.7+seed,d*.056)*Math.min(3,width*.19)*fade;
+        const px=mix(x,X,t)+nx*a+nz*stagger,pz=mix(z,Z,t)+nz*a-nx*stagger;
+        const y=ground(px,pz)+mix(-.48,top*(v+.056*rand()+.088*fracture),fade);
+        const p=[px,y,pz];row.push(p);
+        if(!prev||!j)continue;
+        const light=.94+.046*coarse+rand()*.15;
+        if(trees){
+          // Blend the turf into exposed loess at an uneven height. A
+          // hard material boundary here would give each hill a stripe.
+          const soil=h=>HanArt.gradient(0x97755a,0x687048,smooth(.57,.97,h+.23*fracture)
+            +.75*(1-smooth(.01,.4,h-.14*coarse)));
+          b.quad(prev[j-1],row[j-1],p,prev[j],soil(profile[j-1][1]),10,0,0,0,soil(v));
+        }else{
+          const cap=j===5||j===6||j===1||j===10;
+          b.quad(prev[j-1],row[j-1],p,prev[j],cap?0x8d785a:tone(0xb58e5e,light),cap?10:9,length/n,0,d-length/n);
+        }
+        if(trees&&v>.09&&fade>.14&&rand()<.039){
+          const h=1.8+rand()**2*8;
+          trees.push({x:px,z:pz,y:y-.72,h,understory:h<4});
+        }
+      }
+      prev=row;
+    }
+  }
+  // A small open-sided shelter, with panniers and a rack for the travellers.
+  function shelter(b,x,z,y,heading,rand){
+    b.place(x,y,z,heading);
+    b.box(0,-.56,0,9.8,.84,5.4,0x8c7659,9,.95);
+    for(const side of [-1,1]){
+      for(const dx of [-4,0,4]){
+        b.post(dx,.25,side*2,.169,3.07,cedar,7,.147,3);
+        b.beam([dx,2.13,side*2],[dx,3.29,side*.9],.097,cedar,3);
+      }
+      b.box(0,3.12,side*2,9.31,.31,.24,dark,3);
+      b.box(side*3.89,.32,0,.14,1.77,4.21,0x987550,4);
+      b.box(side*3.89,2.08,0,.23,.15,4.31,dark,3);
+    }
+    b.box(0,.29,-2.02,7.85,2.8,.19,0x926c46,4);
+    HanCities.roof(b,0,3.36,0,10.48,6.13,1.89,0x534d40,1,cedar);
+    b.box(0,-.28,2.94,6.21,.43,.66,0x978463,1);
+    for(let j=0;j<8;j++)b.post(-3+j*.82,.29,-.86,.29,.66+rand()*.66,0xb49868,8,.381,4);
+    for(const a of [-2.85,-.68])b.box(a,.28,1.27,.24,.43,.54,dark,3);
+    b.box(-1.77,.71,1.27,2.81,.12,.56,cedar,3);
+    b.place(0,0,0);
+  }
+  // The old Qin pass by Hongnong ceased to be the main barrier when
+  // Emperor Wu moved it to Xin'an. Keep the road and the cut in the loess.
+  function oldHangu(b,ground,rand,trees){
+    for(const side of [-1,1]){
+      const reach=side===1?6.4:8.7;
+      earthwork(b,ground,rand,side*7,0,side*26,0,14,reach);
+      earthwork(b,ground,rand,side*21,0,side*53,1.4,7,3.61);
+      earthwork(b,ground,rand,side*59,2,side*101,5,9,4.5);
+      earthwork(b,ground,rand,side*11,-4,side*13,-17,5,.92);
+      // Low broken runs on the shoulders, receding into the flanking bluffs.
+      earthwork(b,ground,rand,side*57,71+side*16,side*66,-144,31,9+rand()*5,trees);
+      earthwork(b,ground,rand,side*34,-21+side*14,side*24,-139,15,7,trees);
+      // Two exposed foundation courses at the old opening. Leave gaps
+      // between the blocks, including those that slipped down the side.
+      for(let row=0;row<2;row++)for(let j=-4;j<=4;j++){
+        if(rand()<.27*row)continue;
+        const u=side*(7.39+row*.41+rand()*.34),v=j*1.38;
+        b.place(u,ground(u,v)-.21+row*.56,v,.28*(rand()-.5));
+        b.box(0,0,0,1.81,.74+rand()*.19,1.39,tone(brick,.83+.24*rand()),15,.91);
+      }
+      b.place(0,0,0);
+      for(let j=0;j<8;j++){
+        const x=side*(9.3+rand()*16.2),z=(rand()>.5?1:-1)*(10.4+rand()*4);
+        trees.push({x,z,y:ground(x,z)-.37,h:1.8+rand()**2*3.7,understory:true});
+      }
+      for(let j=0;j<164;j++){
+        const x=side*(6.4+rand()*39),z=(rand()<.54?1:-1)*((x*side<26?7:4)+rand()**2*6);
+        const r=.09+rand()**3*.69;
+        b.post(x,ground(x,z)-r*.38,z,r,r*(.62+rand()),tone(0xa38b69,.79+rand()*.38),5,r*.39,15);
+      }
+      for(let j=0;j<22;j++){
+        const a=side*(26+rand()*14),v=rand()*119-74;
+        if(Math.abs(v)>11)trees.push({x:a,z:v,y:ground(a,v)-.4,h:3.4+rand()*10});
+      }
+    }
+    // Travellers still pass between the old abutments on the county road.
+    shelter(b,-17,23,ground(-17,23),pi*.49,rand);
+    HanQuarter.cart(b,-9.41,19,.21,rand,ground(-9.41,19));
+    HanQuarter.cart(b,11,-22,-.123,rand,ground(11,-22));
+    b.place(17,ground(17,24)-.15,24);
+    HanQuarter.well(b,0,0,HanCities.styles[1],HanCities.roof);
+    b.place(0,0,0);
+  }
+
+  // A beam gallery on the shoulder of the cleft. The innermost ends of
+  // the trestles are socketed into the same rock section used by the camera.
+  function gallery(b,ground,rand,section){
+    const {path,side}=section;
+    const center=(path.length-1)/2;
+    const end=path[center-54],landing=ground(end.x+side*7,end.z)+.11;
+    let last;
+    for(let i=0;i<=18;i++){
+      const p=path[center-3*i];
+      const z=p.z,x=p.x+side*5.4,y=Math.max(ground(x-2*side,z)+.16,mix(6.8,landing,smooth(1,18,i)));
+      b.beam([x-11*side,y-.51,z],[x+side*.48,y-.51,z],.234,dark,3);
+      b.beam([p.x-2*side,y-6.6,z],[x,y-.54,z],.19,cedar,3);
+      b.post(x,y-.47,z,.101,1.71,cedar,6,.107,3);
+      if(i%3===0)b.beam([x,ground(x,z)-1,z],[x,y-.66,z],.146,cedar,3);
+      if(last){
+        for(const h of [.55,1.13])
+          b.beam([last.x,last.y+h,last.z],[x,y+h,z],.073,cedar,3);
+        for(const offset of [.13,1.83,3.36])
+          b.beam([last.x-side*offset,last.y-.29,last.z],[x-side*offset,y-.29,z],.149,dark,3);
+        for(let k=0;k<10;k++){
+          const t=(k+.5)/10;
+          const u=mix(last.x,x,t),v=mix(last.z,z,t),h=mix(last.y,y,t);
+          b.box(u-1.7*side,h-.197,v,4.02,.19,.36,tone(0x92663d,.86+.31*rand()),3,1,true);
+        }
+      }
+      last={x,y,z};
+    }
+  }
+  function stoneGate(b,ground,rand,sections){
+    // The historical account is of a gate and galleries, not a high
+    // multi-storey tower. A timber walk ties the two stone flanks together.
+    const deck=6.8;
+    for(const s of [-1,1]){
+      const rocks=sections.find(q=>q.side===-s),reach=Math.abs(rocks.path[(rocks.path.length-1)/2].x);
+      gallery(b,ground,rand,rocks);
+      for(let i=0;i<10;i++){
+        const h=i*.49,w=reach-1.83-h*.15;
+        b.box(s*(reach+3.8-w*.5),h-.21,0,w,.72,7.8-h*.42,tone(0x8a8071,.9+rand()*.19),15);
+      }
+      for(let i=0;i<Math.ceil((reach+1)/.61);i++){
+        const x=s*(3.1+i*.61);
+        b.post(x,4.39,2.87,.27,2.06+rand()*.18,tone(cedar,.76+.39*rand()),6,.22,3);
+      }
+      b.box(s*(3.1+reach*.5),5.7,3.03,reach,.21,.33,dark,3);
+      for(const z of [-2,2]){
+        b.box(s*3.61,-.4,z,1.47,1.35,1.45,brick,15,.83);
+        b.post(s*3.61,.95,z,.447,5.32,cedar,9,.398,3);
+        for(const y of [1.07,4.84,5.21])b.post(s*3.61,y,z,.461,.155,dark,9,.46,3);
+        b.beam([s*3.6,3.72,z],[s*1.44,5.96,z],.2,cedar,3);
+      }
+      // Open paired doors set back behind the main posts.
+      for(let i=0;i<9;i++)b.box(s*3.29,.07,1.45-i*.38,.28,4.31,.37,tone(0x794329,.83+.31*rand()),3);
+      for(const h of [.48,2.1,3.96])b.box(s*3.23,h,0,.4,.26,3.59,dark,3);
+      for(let x=4;x<reach+3;x+=3.1){
+        b.box(s*x,4.57,-2.15,.48,1.94,.48,dark,3);
+        b.box(s*x,5.93,0,.41,.32,5.31,cedar,3);
+      }
+      b.box(s*3.72,5.21,0,.76,.62,6.46,cedar,3);
+      b.box(s*3.72,5.79,0,1.71,.31,6.13,dark,3);
+      b.box(s*3.72,6.12,0,2.38,.2,5.89,cedar,3);
+      HanCities.lantern(b,s*3.72,4.74,3.09,.31);
+      for(const sign of [-1,1]){
+        b.box(s*reach*.5,5.88,sign*2,reach+.4,.71,.51,dark,3,1,true);
+        const rail=sign<0?reach-5.4:reach;
+        for(const h of [.57,1.11])b.box(s*rail*.5,deck+h,sign*2.19,rail+.14,.156,.151,cedar,3);
+        for(let x=.61;x<rail;x+=1.86)b.box(s*x,deck-.38,sign*2.19,.16,1.74,.16,cedar,3);
+      }
+      for(let x=.24;x<reach;x+=.48)b.box(s*x,deck-.26,0,.47,.26,4.94,tone(0x966135,.81+rand()*.29),3,1,true);
+    }
+  }
+
+  function oldRoad(ctx,o,group,sections){
+    const {geo}=ctx,town=geo.nearest(o.x,o.z),b=new Batch(),trees=[];
+    const rand=random(39751+o.i*5141),ground=localGround(geo,o),walks=[],flags=[];
+    if(o.name==='秦函谷关'){
+      oldHangu(b,ground,rand,trees);
+    }else{
+      if(o.name==='剑门'){
+        cleft(b,o,ground,trees,rand,sections);
+        stoneGate(b,ground,rand,sections);
+        walks.push({x:0,z:.3,length:23,angle:pi/2,floor:6.82});
+      }else{
+        for(const s of [-1,1]){
+          palisade(b,ground,rand,s,4.5,54,0,3.21);
+          palisade(b,ground,rand,s,8.7,26,21,1.94);
+          earthwork(b,ground,rand,s*32,-2,s*105,1.9,16,6.51,trees);
+          earthwork(b,ground,rand,s*71,-5,s*127,-13,23,11,trees);
+          b.post(s*4.1,-.6,0,.41,6.45,cedar,7,.33,3);
+          b.beam([s*4.1,3.62,0],[s*2.7,5.35,0],.16,cedar,3);
+        }
+        b.box(0,5.28,0,11.34,.48,.58,dark,3,1,true);
+        b.box(0,5.79,0,10.78,.18,.79,cedar,3,1,true);
+      }
+      for(const s of [-1,1]){
+        const blade=o.name==='剑门',x=s*(blade?7.3:5.98),y=blade?6.8:0,z=blade?2.24:.39;
+        b.post(x,y-.34,z,.128,5.97,cedar,6,.081,3);
+        flags.push({x,y:y+5.24,z,w:2.55,h:1.85,id:town.id});
+      }
+      shelter(b,-14,13,ground(-14,13),pi*.53,rand);
+      HanQuarter.cart(b,11,10,-.37,rand,ground(11,10));
+      HanQuarter.cart(b,-7.3,-14,.07,rand,ground(-7.3,-14));
+      for(let i=0;i<36;i++){
+        const side=i%2?1:-1;
+        const x=side*(rand()*15+(o.name==='潼关'&&side>0?32:16)),z=24+rand()*25;
+        trees.push({x,z,y:ground(x,z)-.41,h:3.48+rand()*8,pine:o.name==='剑门'&&rand()<.66});
+      }
+    }
+    b.mesh(group,ctx.mat).name=o.name==='秦函谷关'?'函谷故关':o.name==='剑门'?'剑阁栈廊':'潼水木障';
+    ctx.foliage.plant(group,trees,o.i+4522);
+    const streets=[{x:0,z:12,yaw:0,length:141,width:9.2}];
+    const plan={streets,gates:[],districts:[],stalls:[],spans:[],ponds:[],canals:[],ground:(x,z)=>ground(x,z)+.09};
+    return flags.length?HanTraffic.urban(ctx,town,plan,group,flags,[],walks):HanTraffic.crowd(ctx,town,plan,group);
+  }
+  function localGround(geo,o){
+    const co=Math.cos(o.heading),si=Math.sin(o.heading),base=geo.elevation(o.x,o.z);
+    return (x,z)=>1.18*(geo.elevation(o.x+.001*(x*co+z*si),o.z+.001*(z*co-x*si))-base);
+  }
   function buildGate(ctx,o,group,sections){
     const {geo}=ctx,{gatehouse,pavilion,styles,lantern,roof}=HanCities;
     const [rank,size,west,east,thick,inner,stone,palette]=sites[o.name];
     const style=styles[palette],color=style.wall,rand=random(39751+o.i*5141);
     const town=geo.nearest(o.x,o.z),seat={id:town.id,rank,name:o.name};
     const b=new Batch(),trees=[],flags=[],streets=[],h=6.35+rank*1.14;
-    const co=Math.cos(o.heading),si=Math.sin(o.heading),base=geo.elevation(o.x,o.z);
-    const ground=(x,z)=>1.18*(geo.elevation(o.x+.001*(x*co+z*si),o.z+.001*(z*co-x*si))-base);
+    const ground=localGround(geo,o);
     const tall=(x,z,height,pine=false)=>{
       trees.push({x,z,y:ground(x,z)-.62,h:height,pine});
     };
@@ -233,7 +479,7 @@
     HanQuarter.cart(b,-11.123,-23.2,.114,rand);
     set();
     if(rank>2)HanQuarter.well(b,-13.02,15.36,style,roof);
-    if(o.name==='剑门'||o.name==='武关')cleft(b,o,ground,trees,rand,sections);
+    if(o.name==='武关')cleft(b,o,ground,trees,rand,sections);
     b.mesh(group,ctx.mat);
     ctx.foliage.plant(group,trees,o.i+4522);
     streets.push({x:0,z:52,yaw:0,length:55,width:9.2});
@@ -323,6 +569,7 @@
   }
   function install(ctx){
     const posts=ctx.geo.vistas.filter(a=>a.heading!=null),cache=new Map();
+    const earlyGate=o=>o.name==='潼关'&&ctx.game.year>0&&ctx.game.year<196;
     function ensure(o){
       if(cache.has(o))return cache.get(o);
       const group=new T.Group(),sections=[];
@@ -330,9 +577,10 @@
       group.rotation.y=o.name==='褒斜道'?0:o.heading;
       group.position.set(o.x,ctx.geo.surface(o.x,o.z),o.z);
       group.scale.setScalar(.001);
-      const tick=(o.name==='褒斜道'?plankRoad:buildGate)(ctx,o,group,sections);
+      const early=earlyGate(o),simple=early||o.name==='剑门'||o.name==='秦函谷关';
+      const tick=(o.name==='褒斜道'?plankRoad:simple?oldRoad:buildGate)(ctx,o,group,sections);
       ctx.scene.add(group);ctx.renderer.shadowMap.needsUpdate=true;
-      const entry={group,tick,sections};
+      const entry={group,tick,sections,early};
       cache.set(o,entry);
       return entry;
     }
@@ -378,6 +626,9 @@
           }
           if(entry&&(gap>17||width>36)){HanCities.clearGroup(entry.group);cache.delete(o)}
           continue;
+        }
+        if(entry&&entry.early!==earlyGate(o)){
+          HanCities.clearGroup(entry.group);cache.delete(o);entry=null;
         }
         if(!entry)entry=ensure(o);
         const {group,tick}=entry;

@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+.site-pin.relic-pin{background:linear-gradient(#664a2ce8,#392715f5);border-color:#d0ae6b;color:#ffedc6}
+.relic-pin:after{background:#392715}
+.relic-pin.below-site:after{bottom:auto;top:-5px;transform:rotate(225deg)}
+.relic-pin .ico{color:#f4c877}
+.vista.early-pass i,.vista.relic-view i{background-image:url("../../assets/antiquities.webp");background-size:500% 200%}
+.historic-text a{color:#f3ce8e;border-bottom:1px solid #ad864d}
+.historic-text p{line-height:1.85}
+.beacon-list{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.beacon-list button{padding:8px 2px}
+.beacon-list .here{color:#ffe79d;border-color:#dbad63}
+#sight .historic-strip{width:max-content}
+.historic-strip .ico{color:#c8a260}
+@media(max-width:900px){
+  .live #layers [data-live="vistas"] .ico{display:none}
+}
+@media(max-width:600px){
+  .beacon-list{grid-template-columns:repeat(2,1fr)}
+  #sight .historic-strip .ico{display:none}
+  #sight:has(.historic-strip) button.current{font-size:15px;max-width:6em}
+}
+@media(max-width:475px){
+  .live #atlas #layers:has([data-live="vistas"]) button{padding-inline:4px}
+  #sight:has(.historic-strip) button:not(.current){padding-inline:4px;font-size:12px}
+  #sight:has(.historic-strip) .almanac{display:none}
+}

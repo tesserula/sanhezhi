@@ -167,6 +167,38 @@
         g.lineWidth=2.8;g.strokeStyle='#254c56';g.stroke();
         g.setLineDash([3.5,5]);g.lineWidth=1.42;g.strokeStyle='#b3efeb';g.stroke();g.restore();
       }
+      // The road and its inscription use the same projected polyline.
+      // Sample either side of the anchor to keep the text steady on bends.
+      const roadLabels=[];
+      if(width>18&&width<1440){
+        const strength=Math.min(1,(width-18)/36,(1440-width)/510);
+        g.save();g.beginPath();
+        for(const [line,{name,start,end}] of ctx.history.routes){
+          if(!line.contains(view.x,view.z,reach))continue;
+          let prev=null,anchor,dist=Infinity;
+          const margin=Math.min(14,(end-start)*.19);
+          for(const v of line.pts){
+            if(v.s<start||v.s>end||!inSight(v,reach)){prev=null;continue}
+            const p=project(v);
+            if(p.distance<ctx.cam.near||p.distance>ctx.distance+reach){prev=null;continue}
+            if(!prev){g.moveTo(p.x,p.y);prev=p}
+            else if(Math.abs(prev.x-p.x)+Math.abs(prev.y-p.y)>1.7){g.lineTo(p.x,p.y);prev=p}
+            if(v.s<start+margin||v.s>end-margin||!visible(p))continue;
+            const d=Math.hypot((p.x-w*.5)/w,(p.y-h*.5)/h);
+            if(d<dist){anchor={...p,s:v.s};dist=d}
+          }
+          if(anchor&&strength>.34&&(end-start)*scale>78){
+            const pad=23/scale,s=anchor.s;
+            const a=project(line.sample(s-pad)),b=project(line.sample(s+pad));
+            let angle=Math.atan2(b.y-a.y,b.x-a.x);
+            if(Math.abs(angle)>Math.PI/2)angle-=Math.sign(angle)*Math.PI;
+            roadLabels.push({name,anchor,angle:clamp(angle,-.62,.62),dist});
+          }
+        }
+        g.globalAlpha=.49*strength;g.lineWidth=2.75;g.strokeStyle='#3c2917';g.stroke();
+        g.globalAlpha=.87*strength;g.lineWidth=1.22;g.setLineDash([6,3.5]);g.strokeStyle='#f4c077';g.stroke();
+        g.restore();
+      }
       if(width>14&&width<1390){
         const brightness=Math.min(1,(width-14)/47,(1390-width)/570);
         g.beginPath();
@@ -219,7 +251,7 @@
         g.font='600 '+size+'px '+font;
         g.lineWidth=kind===1?3.05:3.35;
         g.strokeStyle=kind===1?'rgba(29,55,65,.82)':'rgba(37,32,19,.66)';
-        g.fillStyle=kind===1?'#c8e7e8':kind===3?'#f4deb5':'#f0dfba';
+        g.fillStyle=kind===1?'#c8e7e8':kind===3?'#ffdc93':'#f0dfba';
         g.shadowColor='rgba(10,16,12,.58)';g.shadowBlur=3.2;g.shadowOffsetY=1;
         for(let i=0;i<name.length;i++){
           const x=(size+spread)*(i-.5*(name.length-1));
@@ -227,7 +259,13 @@
         }
         g.restore();return true;
       }
-       const max=Math.floor(clamp((w*h)/98400,3,11));
+      for(const {name,anchor,angle} of roadLabels.sort((a,b)=>a.dist-b.dist)){
+        for(const sign of [-1,1]){
+          const p={...anchor,x:anchor.x-sign*Math.sin(angle)*16,y:anchor.y+sign*Math.cos(angle)*16};
+          if(caption(name,p,3,angle,w<620?12:14,3))break;
+        }
+      }
+      const max=Math.floor(clamp((w*h)/98400,3,11));
        const features=width>132?marks:marks.concat(pins);
       let count=0;
       for(const a of features){
@@ -276,25 +314,43 @@
     const {geo,view}=ctx,thumbnails=new Map();
     const ink=mapInk(ctx,container);
     const pins=new Map();
-    function ports(w,h,kept,overlap){
-      const show=view.width>.25&&view.width<Math.min(186,w*.116);
-      if(!show&&!pins.size)return;
+    function landmarks(w,h,kept,overlap){
+      const range=Math.min(545,w*.389);
+      const sites=view.width>.28&&view.width<range;
+      const ports=view.width>.25&&view.width<Math.min(186,w*.116);
+      if(!sites&&!ports&&!pins.size)return;
       const seen=new Set();
-      if(show)for(const site of ctx.ports.sites){
-        if(Math.hypot(site.x-view.x,site.z-view.z)>view.width*Math.max(2,h/w*3))continue;
-        const p=ctx.project(site.x,HanPorts.level(geo,site),site.z),half=21+site.name.length*7;
-        const x=p.x,y=p.y-19;
-        if(p.distance<ctx.cam.near||x<half+4||x>w-half-4||y<16||y>h-26||overlap(x,y,half,17))continue;
-        kept.push([x-half,y-15,x+half,y+21]);seen.add(site.id);
-        let pin=pins.get(site.id);
+      function mark(site,kind,label,action){
+        if(Math.hypot(site.x-view.x,site.z-view.z)>view.width*Math.max(2,h/w*3))return;
+        const level=kind==='ship'?HanPorts.level(geo,site):geo.surface(site.x,site.z);
+        const p=ctx.project(site.x,level,site.z),half=20+label.length*7;
+        const x=p.x;
+        if(p.distance<ctx.cam.near||p.distance>ctx.distance+view.width*Math.max(1.5,h/w*2)||x<half+4||x>w-half-4)return;
+        const fits=y=>y>=16&&y<=h-26&&!overlap(x,y,half,17);
+        const lower=kind!=='ship'&&!fits(p.y-19);
+        const y=p.y+(lower?21:-19);
+        if(!fits(y))return;
+        kept.push([x-half,y-15,x+half,y+21]);seen.add(action);
+        let pin=pins.get(action);
         if(!pin){
-          pin=document.createElement('button');pin.className='port-pin';
-          pin.dataset.act='port:'+site.id;
-          pin.title=site.water+' · 观赏'+site.name;
-          pin.innerHTML='<svg class="ico" aria-hidden="true"><use href="#ship"/></svg>'+site.name;
-          pins.set(site.id,pin);container.append(pin);
+          pin=document.createElement('button');
+          pin.className=kind==='ship'?'site-pin port-pin':'site-pin relic-pin';
+          pin.dataset.act=action;
+          pin.innerHTML='<svg class="ico" aria-hidden="true"><use href="#'+kind+'"/></svg><span></span>';
+          pins.set(action,pin);container.append(pin);
         }
+        if(pin.lastElementChild.textContent!==label){
+          pin.lastElementChild.textContent=label;
+          pin.title=(site.water||site.tag)+' · 观赏'+label;
+        }
+        pin.classList.toggle('below-site',lower);
         pin.style.left=x.toFixed(1)+'px';pin.style.top=y.toFixed(1)+'px';
+      }
+      if(ports)for(const a of ctx.ports.sites)mark(a,'ship',a.name,'port:'+a.id);
+      if(sites)for(const a of ctx.history.all){
+        if(a.id==='beacon'&&a.name!=='马圈湾'&&view.width>40)continue;
+        const action=a.id==='beacon'?'beacon:'+a.j:'relic:'+a.i;
+        mark(a,'book',ctx.history.name(a),action);
       }
       for(const [id,pin] of pins)if(!seen.has(id)){pin.remove();pins.delete(id)}
     }
@@ -415,7 +471,7 @@
         el.classList.toggle('principal',priority>=4);
         el.tabIndex=dot?-1:0;
       }
-      ports(w,h,kept,overlap);
+      landmarks(w,h,kept,overlap);
       ink(selection,kept,overlap);
       navigator();measure(ctx,host);
     }

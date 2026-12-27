@@ -69,7 +69,8 @@ async function startCampaign(){
     fill(layers,'<button class="r-switch" data-live="roster" aria-label="城邑簿 · 当前经营'+town.name+'" title="切换城邑（G）">'+
       emblem(s.cities[town.id].f)+'<b>'+town.name+'</b>'+icon('down')+'</button>'+
       scope('local',suburb)+scope('overview','城郭')+scope('map',icon('map')+'天下')+
-      (ctx&&area==='map'?'<button data-live="ports" title="港津名录（K）">'+icon('ship')+'港口</button>':''));
+      (ctx&&area==='map'?'<button data-live="vistas" title="山川与城外遗迹（J）">'+icon('mountains')+'山川</button>'+
+        '<button data-live="ports" title="港津名录（K）">'+icon('ship')+'港口</button>':''));
   }
   function scoreScene(){
     HanAudio.campaign(sightseeing?'scenic':area==='map'?'realm':'city');
@@ -1063,6 +1064,7 @@ async function startCampaign(){
       '<h3>织锦与政务</h3><p>桑园产丝，锦坊织锦，商贩每旬售锦。建市亭和邸店可增销路。建县署后可在「政务」中调整赋税，建招贤馆后可选任一名本地人才。「经营簿」可查各项收支与缺员情况。</p>'+
       '<h3>以民养兵</h3><p>每旬十日。兵役可选休兵、守备、募勇。选择军输，每旬先留足两旬民粮，再给军仓转粮。常住 1,200 人，具备乡亭、足额住房和存粮，坚持 30 日立村。</p>'+
       '<h3>近看街坊，远看天下</h3><p>左键拖动平移，右键旋转，滚轮缩放。军务可调兵、出征。远景关闭街坊人车模拟，沿用同一套粮账。</p>'+
+      '<h3>城外遗迹</h3><p>在天下舆图点「山川」或按 J 选择城外遗迹，点「史料」可查复原依据。拉近地图也可点棕色地名直接前往。</p>'+
       '<h3>港口观景</h3><p>在天下舆图点「港口」或按 K，选择商港、水寨、漕港、渔埠、渡港或海港。点船名近看各个泊位，按 P 留影、Esc 返回。观景不改变战役进度。</p>');
   }
   // A touch can open an inspection or confirmation on pointerup. The browser
@@ -1151,7 +1153,7 @@ async function startCampaign(){
     revision++;caption();draw();
   }
   world.addEventListener('pointerdown',e=>{
-    if(e.target.closest('.march-pin,.port-pin'))return;
+    if(e.target.closest('.march-pin,.site-pin'))return;
     if(e.button===2&&(stake||press)){
       e.stopPropagation();e.preventDefault();undoPoint();return;
     }
@@ -1371,6 +1373,8 @@ async function startCampaign(){
     if(data.battle)battleUI.update(data.battle);
     else if(battleUI.active){delete state.battle;battleUI.update(null);HanAudio.play('gong')}
     s.player=state.player;s.difficulty=state.difficulty;
+    const yearChanged=s.year!==state.calendar.year;
+    s.year=state.calendar.year;
     s.hour=state.hour;s.speed=state.speed;s.fraction=state.fraction;s.epoch=state.epoch;s.pulseAt=performance.now();
     if(s.scenarioId!==state.scenarioId){
       s.scenarioId=state.scenarioId;
@@ -1382,7 +1386,7 @@ async function startCampaign(){
     const arrived=priorColumn&&!s.routes.some(m=>m.mid===s.tracked);
     const watched=arrived&&s.follow;
     if(s.tracked)marchInfo();
-    let changed=!workerReady||fresh;
+    let changed=!workerReady||fresh||yearChanged;
     state.cities.forEach(([troops,stock,f,morale,tax,wall,hero,appointed],i)=>{
       const c=s.cities[i];
       if(c.f!==f||c.troops!==troops)changed=true;
