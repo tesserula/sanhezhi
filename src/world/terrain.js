@@ -52,6 +52,15 @@ function createTerrain(container,initial){
   }
   function reset(all=true){
     if(!all)return go(selection);
+    const t=geo.towns[selection];
+    if(t.x<330){
+      const area=({大秦:'中东',安息:'中东',天竺:'印度',犍陀罗:'印度'})[t.region]||t.region;
+      const r=HanSurvey.regions.find(p=>p.name===area);
+      if(r){
+        const {width,yaw,elevation}=r;
+        return glide({x:t.x,z:t.z,width,yaw,elevation},860);
+      }
+    }
     const before={...view};ctx.reset(selection,true);const after={...view};Object.assign(view,before);ctx.compose();
     glide(after,860);
   }
@@ -142,13 +151,14 @@ function createTerrain(container,initial){
     // scenic camera. Keep slower distant views and reduced motion intact.
     const closeWater=view.width<12&&(uniforms.mirrorAmount.value>0||
       ctx.water.boatCount||ctx.landscape.coastDistance(view.x,view.z)<.12);
-    const delay=document.querySelector('dialog[open]')?250:view.width>730?140:closeWater?0:ctx.scenic?48:15;
+    const distant=ctx.weather.transitioning?76:140;
+    const delay=document.querySelector('dialog[open]')?250:view.width>=280?distant:closeWater?0:ctx.scenic?48:15;
     if(dirty||now-lastFrame>=delay){
       const t=reduced.matches?0:now*.001;
 
       ctx.columns.update();ctx.render(t);dirty=false;lastFrame=now;
     }
-    if(!raf&&((!reduced.matches&&view.width<280)||motion||moves.size))raf=requestAnimationFrame(frame);
+    if(!raf&&((!reduced.matches&&(view.width<280||ctx.weather.transitioning))||motion||moves.size))raf=requestAnimationFrame(frame);
   }
   function resize(){
     if(!active)return;

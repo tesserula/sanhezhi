@@ -976,6 +976,7 @@ async function startCampaign(){
     if(cmd==='resume')dlg.close();
     if(cmd==='help')modal('天下战役 · 经营指南',
       '<h3>调度天下</h3><p>点左上角城名或按 G 打开城邑簿。用 [ 和 ] 轮换己方城邑。按 M 俯瞰天下，点城名查看军情，再点己方城名进入经营。攻下敌城后可接管其产业。可从菜单新开战役或手动存读档。</p>'+
+      '<h3>各地天气</h3><p>天下图上，城名旁的图标表示当地天气。选中城池，点左上角天气牌看风向、风速和未来一天的预报，也可收起云层与天气图标。按 H 观景后，点「天气」试看雨雪和风沙，退出即恢复。</p>'+
       '<h3>随军行进</h3><p>出兵后镜头会展开路线。点军旗或「随军」跟着队伍走，点「全程」看沿途进度。在「天下」点行军可追踪任意队伍。暂停时可点「继续行军」恢复时间。</p>'+
       '<h3>开局与时令</h3><p>从菜单进入「新开战役」，先选年代，再选独立势力。各军自行出兵，可分别议和。</p><p>常速每 2 秒推进 1 小时，零点结算每日收支。点日期查看剧本、收税、募兵和换季时间。点府库、民粮、人口或驻军可查明细，时间继续推进。按空格暂停或继续，点倍速切换流速。</p>'+
       '<h3>正常模式与建造模式</h3><p>默认进入正常模式，点里坊查看户籍。点击「建造模式」或按 B，显示道路、分区和工具。按 Esc 返回正常模式，已开工的项目继续建设。</p>'+
@@ -1026,7 +1027,7 @@ async function startCampaign(){
     if(e.key==='Escape'&&s.tracked){command('closeColumn');e.preventDefault();return}
     if(e.key==='Escape'&&hud.hide(true)){e.preventDefault();return}
     if(isRoad(tool)&&building&&e.code==='Backspace'){e.preventDefault();undoPoint();return}
-    if(e.code==='Space'&&(townUI.contains(e.target)||e.target===fold||e.target.closest('#hud button:focus-visible')))return;
+    if(e.code==='Space'&&(townUI.contains(e.target)||e.target===fold||e.target.closest('#hud button:focus-visible,#weather button:focus-visible')))return;
     if(e.code==='Space'){e.preventDefault();command(state.speed?'speed:0':'advanceColumn')}
     if(building&&!e.isComposing&&!e.shiftKey&&/^[1-5]$/.test(e.key)){
       const k=groups[buildGroup].tools[Number(e.key)-1];
@@ -1253,6 +1254,7 @@ async function startCampaign(){
       if(s.tracked)marchInfo();
       autoOK=write(key,data.save);
       hud.update(state);
+      syncWeather();
       if(ctx&&!ctx.scenic){
         ctx.lighting.cycle(s.season,s.hour,s.speed);
         if(s.routes.length&&area==='map')terrain.labels();
@@ -1319,8 +1321,11 @@ async function startCampaign(){
     if(s.season!==season){s.season=season;changed=true}
     if(ctx&&!ctx.scenic)ctx.lighting.cycle(s.season,s.hour,s.speed);
     if(changed)updateMarkers();
-    else if(movement&&area==='map'){
-      if(ctx){terrain.labels();terrain.request()}else flatRoutes();
+    else{
+      const skyChanged=syncWeather();
+      if(movement&&area==='map'){
+        if(ctx){terrain.labels();terrain.request()}else flatRoutes();
+      }else if(skyChanged&&ctx)terrain.request();
     }
     refresh();draw();
     if(data.deployed&&!pending)showRoute(state.armies.findIndex(m=>m.mid===data.deployed));
@@ -1349,6 +1354,8 @@ async function startCampaign(){
     }
   };
   const marks=$('#towns');
+  const weather=HanWeatherUI.install(atlas,world,marks,s);
+  function syncWeather(){return weather.update(ctx,ctx?.geo||(fallbackGeo??=HanWorld.create()))}
   function flatRoutes(){
     const roads=$('#roads');
     if(!roads.querySelector('#r-paths')||flatRoutes.selected!==s.selected){
@@ -1356,13 +1363,13 @@ async function startCampaign(){
       roads.innerHTML=links+'<g id="r-paths"></g>';
       flatRoutes.selected=s.selected;
     }
-    const {W,H}=fallbackGeo,paths=$('#r-paths'),armies=s.routes||[];
+    const {x,z,w:W,h:H}=HanAtlas.atlas,paths=$('#r-paths'),armies=s.routes||[];
     // Cache the polyline and pennant, then move only the formation on clock pulses.
     if(paths.armies!==armies){
       paths.armies=armies;
       paths.innerHTML=armies.map(m=>{
         const line=fallbackGeo.track(m.from,m.to);
-        const path=line.pts.map(a=>1000*a.x/W+','+650*a.z/H).join(' ');
+        const path=line.pts.map(a=>1000*(a.x-x)/W+','+650*(a.z-z)/H).join(' ');
         const color=F[m.f].color;
         return '<g><polyline fill="none" points="'+path+'" stroke="#ffe6a2" stroke-width="1.5" stroke-dasharray="3 2"/>'+
           '<g><g fill="'+color+'" stroke="#ffe6a2" stroke-width=".6">'+
@@ -1374,7 +1381,7 @@ async function startCampaign(){
     armies.forEach((m,i)=>{
       const line=fallbackGeo.track(m.from,m.to),p=HanColumns.position(fallbackGeo,s,m);
       const marker=paths.children[i].lastElementChild;
-      marker.setAttribute('transform','translate('+1000*p.x/W+' '+650*p.z/H+') scale('+1/Math.sqrt(zoom)+')');
+      marker.setAttribute('transform','translate('+1000*(p.x-x)/W+' '+650*(p.z-z)/H+') scale('+1/Math.sqrt(zoom)+')');
       marker.firstElementChild.setAttribute('transform','rotate('+((line.a===m.from?0:180)-p.angle*180/Math.PI)+')');
     });
   }
@@ -1382,7 +1389,7 @@ async function startCampaign(){
     if(!marks.children.length){
       marks.innerHTML=s.cities.map(c=>'<button class="town" style="left:'+c.x+'%;top:'+c.y+'%" data-live="select:'+c.id+
         '"><span class="town-art"><i class="fort"></i></span><span class="plaque"><i class="plaque-flag"></i><strong>'+
-        c.name+'</strong><span></span></span></button>').join('');
+        c.name+'</strong>'+HanWeatherUI.icon('clear',8)+'<span></span></span></button>').join('');
     }
     for(const c of s.cities){
       const el=marks.children[c.id],active=c.id===s.selected,capital=F[c.f].home===c.id,near=G.neighbors[s.selected].includes(c.id);
@@ -1401,9 +1408,11 @@ async function startCampaign(){
         el.classList.remove('silent');
         el.classList.toggle('r-pin',!capital&&!active&&!near);
         el.tabIndex=capital||active||near?0:-1;
-        el.style.left=c.x+'%';el.style.top=c.y+'%';
+        const rect=HanAtlas.atlas,t=G.atlas.places[c.id];
+        el.style.left=(t.x-rect.x)*100/rect.w+'%';el.style.top=(t.z-rect.z)*100/rect.h+'%';
       }
     }
+    syncWeather();
     if(ctx)terrain.sync(s,area==='map'&&!s.follow?'political':'terrain');
     else if(area==='map')flatRoutes();
   }

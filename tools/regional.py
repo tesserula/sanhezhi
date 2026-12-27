@@ -59,8 +59,10 @@ def sample(place,P,S):
         with rasterio.open(fetch.path((l,i,j))) as ds:
             if i==x: left=ds.bounds.left
             if j==z: top=ds.bounds.top
-            step=ds.transform.a
-            mosaic[(j-z)*512:(j-z+1)*512,(i-x)*512:(i-x+1)*512]=ds.read(1)
+            # The archive mixes 256 and 512 pixel tiles at the same zoom.
+            step=(ds.bounds.right-ds.bounds.left)/512
+            mosaic[(j-z)*512:(j-z+1)*512,(i-x)*512:(i-x+1)*512]=ds.read(
+                1,out_shape=(512,512),resampling=Resampling.bilinear)
     stamp=from_origin(left,top,step,step)
     dest=from_origin((place[1]-W/2-half)*1000-500/P,(H/2-place[2]+half)*1000+500/P,1000/P,1000/P)
     target=np.empty((S,S),np.float32)

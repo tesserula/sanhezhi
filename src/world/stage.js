@@ -28,6 +28,7 @@
      const uniforms={clock:{value:0},winter:{value:0},summer:{value:0},autumn:{value:0},political:{value:0},lamps:{value:0},night:{value:0}};
      const geo=HanWorld.create(),view={x:140,z:435,width:3,yaw:.36,elevation:.456};
      const ctx={scene,cam,renderer,canvas,container,tex,mat:null,uniforms,geo,view,game,ready,sky,sun};
+     const weather=ctx.weather=HanWeatherRender.install(ctx);
      const water=ctx.water=HanWater.install(ctx);
      ctx.mat=HanArt.crafts(tex,uniforms);
     const landscape=ctx.landscape=HanLandscape.install(ctx);
@@ -46,9 +47,9 @@
       renderer.setSize(w,h,false);projectionDirty=true;mirror.invalidate(true);
       return true;
     }
-    function bounds(){return HanFraming.constrain(view,aspect,geo.outer)}
+    function bounds(){return HanFraming.constrain(view,aspect,geo.outer,ctx.game.follow)}
     function zoomWidth(width){
-      const {min,max}=HanFraming.limits(view,aspect);
+      const {min,max}=HanFraming.limits(view,aspect,ctx.game.follow);
       return clamp(width,min,max);
     }
     function compose(){
@@ -95,6 +96,7 @@
       scene.fog.far=depth+horizon*(2.75+open*1.54+cityAir*3.55+smooth(900,3300,width)*.72);
       if(lighting.light===1)scene.fog.far=depth+horizon*(2.16+open*.96+cityAir*1.55);
       if(bank)scene.fog.far+=.91*(1-smooth(.32,1.4,width))*(lighting.light===1?.7:1);
+      weather.setRange(scene.fog.near,scene.fog.far);
       landscape.compose();
       projectionDirty=false;
     }
@@ -182,6 +184,7 @@
       if(projectionDirty)compose();
       uniforms.clock.value=t;
       lighting.update();
+      weather.update();
       water.begin();
       water.update(t);
       landscape.update();

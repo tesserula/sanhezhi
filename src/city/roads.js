@@ -20,6 +20,15 @@ function liveRoadSurvey(geo,plans){
   // widths after the renderer's local terrain corrections.
   const {coast}=geo.raw,sea=new Uint8Array(Math.ceil(coast.length/8));
   for(let i=0;i<coast.length;i++)if(coast[i]>1||coast[i]===1&&geo.lakes.length<2)sea[i>>3]|=1<<(i&7);
+  // Retain fractional coverage around the western survey. Clipping the
+  // outer grid to the playable area avoids cloning the full raster per Worker.
+  const {west,north,cols,step,pixels}=geo.outer;
+  const left=Math.floor((Math.min(...geo.towns.map(t=>t.x))-400-west)/step);
+  const top=Math.floor((Math.min(...geo.towns.map(t=>t.z))-400-north)/step);
+  const width=Math.ceil((geo.W-west)/step)-left+1,height=Math.ceil((geo.H-north)/step)-top+1;
+  const mask=new Uint8Array(width*height);
+  for(let j=0,k=0;j<height;j++)for(let i=0;i<width;i++)mask[k++]=pixels[4*((j+top)*cols+i+left)+2];
+  const outer={x:west+left*step,z:north+top*step,step,width,mask};
   const lakes=geo.lakes.map(({w,n,e,s,rings})=>({w,n,e,s,rings}));
   const streams=geo.rivers.map(({pts})=>{
     const values=new Float64Array(3*pts.length);
@@ -27,7 +36,7 @@ function liveRoadSurvey(geo,plans){
     return values;
   });
   return {seats,tracks:geo.raw.network.roads,ends:geo.tracks.map(t=>[t.a,t.b]),w:geo.W*1000,h:geo.H*1000,
-    ferries:geo.tracks.map(t=>t.sea),water:{sea,lakes,streams}};
+    ferries:geo.tracks.map(t=>t.sea),water:{sea,lakes,streams,outer}};
 }
 
 // Shared, deterministic geometry for the pointer preview and the Worker.
@@ -114,10 +123,10 @@ function liveRoads(atlas,shore){
   }
   // A sparse lookup avoids scanning all the inter-city routes on a pointer
   // move. This index is shared across all districts in a simulation.
-  const stride=8192,bins=new Map();
+  const stride=8192,bins=new Map(),tileId=(i,j)=>j*2048+i;
   function tiles(x,z,u,v,fn){
     for(let i=Math.floor(Math.min(x,u)/stride);i<=Math.floor(Math.max(x,u)/stride);i++)
-      for(let j=Math.floor(Math.min(z,v)/stride);j<=Math.floor(Math.max(z,v)/stride);j++)fn(j*1024+i);
+      for(let j=Math.floor(Math.min(z,v)/stride);j<=Math.floor(Math.max(z,v)/stride);j++)fn(tileId(i,j));
   }
   // The UI can query the existing terrain directly. The Worker checks the
   // same shorelines independently, including in saved and offline games.
@@ -126,7 +135,14 @@ function liveRoads(atlas,shore){
     const x=q.x*.001,z=q.z*.001;
     if(shore)return shore(x,z)<.001;
     if(!atlas.water)return false;
-    const {sea,lakes,streams}=atlas.water;
+    const {sea,lakes,streams,outer}=atlas.water;
+    if(x<0||z<0){
+      if(!outer||x<outer.x||z<outer.z)return true;
+      const {mask,width,step}=outer;
+      const u=(x-outer.x)/step,v=(z-outer.z)/step,i=Math.floor(u),j=Math.floor(v),k=j*width+i;
+      const row=n=>mask[n]*(1-u+i)+mask[n+1]*(u-i);
+      return row(k)*(1-v+j)+row(k+width)*(v-j)>84;
+    }
     const pixel=Math.round(z)*(atlas.w*.001+1)+Math.round(x);
     if(sea[pixel>>3]&(1<<(pixel&7)))return true;
     for(const l of lakes){
@@ -147,7 +163,7 @@ function liveRoads(atlas,shore){
       }
     }
     let best=4,width=0;
-    for(const {v,i} of rivers.get(Math.floor(q.z/stride)*1024+Math.floor(q.x/stride))||[]){
+    for(const {v,i} of rivers.get(tileId(Math.floor(q.x/stride),Math.floor(q.z/stride)))||[]){
       const a=x-v[i-3],b=z-v[i-2],dx=v[i]-v[i-3],dz=v[i+1]-v[i-2];
       const u=clamp((a*dx+b*dz)/(dx*dx+dz*dz||1),0,1),d=(a-u*dx)**2+(b-u*dz)**2;
       if(d<best){best=d;width=v[i-1]*(1-u)+v[i+2]*u}
@@ -216,7 +232,8 @@ function liveRoads(atlas,shore){
     }
     function legal(p){
       const q=world(p);
-      if(q.x<0||q.z<0||q.x>atlas.w||q.z>atlas.h)return false;
+      const outer=atlas.water?.outer;
+      if(q.x<(outer?.x??0)*1000||q.z<(outer?.z??0)*1000||q.x>atlas.w||q.z>atlas.h)return false;
       const d=p.x*p.x+p.z*p.z;
       return !seats.some((o,i)=>i!==id&&(o.x-q.x)**2+(o.z-q.z)**2<d-.1);
     }

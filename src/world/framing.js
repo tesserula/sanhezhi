@@ -3,23 +3,28 @@
 // its original reference frame even when the camera travels into Eurasia.
 (function(root){
   'use strict';
-  const {W,H,clamp,smooth}=typeof module==='undefined'?root.HanWorld:require('./geography.js');
+  const {W,H,clamp,smooth,records}=typeof module==='undefined'?root.HanWorld:require('./geography.js');
   const MAX_SPAN=3840;
-  function limits(view,aspect){
-    const outside=Math.max(-view.x,-view.z,view.x-W,view.z-H);
+  const surveys=records.places.filter(t=>t.x<0||t.z<0);
+  function limits(view,aspect,following=false){
+    let outside=Math.max(-view.x,-view.z,view.x-W,view.z-H);
+    // Each western city has its own 22 km high-resolution sheet.
+    if(outside>-64)for(const t of surveys){
+      const r=Math.max(Math.abs(view.x-t.x),Math.abs(view.z-t.z));
+      outside=Math.min(outside,r-74);
+    }
     const local=clamp(aspect*.051,.051,.091);
     const max=MAX_SPAN*Math.min(1,aspect);
-    // The outer grid is for geographical context. Ease away from street
-    // scale before individual four-kilometre samples become visible.
-    const min=Math.min(max,local+(480-local)*smooth(-64,160,outside));
+    // Ease back to regional scale away from all surveyed locations.
+    const min=following?local:Math.min(max,local+(480-local)*smooth(-64,160,outside));
     return {min,max};
   }
   function lens(width,elevation,aspect){
     const open=(1-smooth(1,1.51,elevation))*(1-.47*smooth(12,440,width)-.53*smooth(410,3270,width));
     return {open,tangent:(.025+open*.35)*Math.min(1,1.62/aspect)};
   }
-  function constrain(view,aspect,outer){
-    const {min,max}=limits(view,aspect);
+  function constrain(view,aspect,outer,following=false){
+    const {min,max}=limits(view,aspect,following);
     const width=view.width=clamp(view.width,min,max);
     const hh=width*.5/aspect;
     // Avoid pushing the far edge arbitrarily far away at a shallow pitch.

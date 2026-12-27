@@ -43,7 +43,11 @@ Back in Chengdu, 300 units of grain can’t get through the northern suburbs. Sp
   <sub>Click either view to visit Chengdu’s western market or the canals of Wu.</sub>
 </p>
 
-Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/#战役/222). The game features 263 officers and **567 routes** connecting **241 cities, settlements and passes**. Take every stronghold to win.
+It can be raining in Jiangling while the sun shines over Chengdu. Press `M`, select a city and open the weather panel at the top left for local winds and a 24-hour forecast. Press `H` and choose 天气 to see the same city gate in rain, snow, fog or blowing sand.
+
+Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/#战役/222). Recruit from a roster of 285 officers and regional leaders. March along **610 routes** connecting **272 cities, settlements and passes**. Take every stronghold to win.
+
+Follow the caravan routes west from the Jade Gate. Cross the Pamirs and turn south toward [Mathura](https://yorkiemakoto.github.io/sanhezhi/#秣菟罗/红砂岩塔院), or take the western road to [Ctesiphon](https://yorkiemakoto.github.io/sanhezhi/#泰西封/安息王庭) and [Palmyra](https://yorkiemakoto.github.io/sanhezhi/#帕尔米拉/绿洲大柱廊). The 31 settlements along these routes form six playable groups in each scenario.
 
 Explore twelve settlements on the Korean Peninsula and in the Japanese archipelago. Visit the [iron market at Gimhae](https://yorkiemakoto.github.io/sanhezhi/#狗邪/铁市), follow the [strait crossings](https://yorkiemakoto.github.io/sanhezhi/#天下/对马海峡) through Tsushima and Iki, or see the [elevated ceremonial hall at Yoshinogari](https://yorkiemakoto.github.io/sanhezhi/#吉野里/北内郭祭殿).
 

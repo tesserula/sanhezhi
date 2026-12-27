@@ -58,9 +58,9 @@ test('天下镜头限制视野长边，俯仰和旋转后的四角始终落在�
 });
 test('舆图与政略、兰伯特投影和城名一致',()=>{
   assert.deepEqual([geo.W,geo.H],[3840,3456]);
-  assert.equal(geo.towns.length,241);
-  assert.equal(new Set(geo.towns.map(t=>t.name)).size,241);
-  assert.equal(new Set(geo.towns.map(t=>t.region)).size,16);
+  assert.equal(geo.towns.length,272);
+  assert.equal(new Set(geo.towns.map(t=>t.name)).size,272);
+  assert.equal(new Set(geo.towns.map(t=>t.region)).size,22);
   for(const t of geo.towns){
     const c=campaign.cities[t.id];
     assert.equal(t.name,c.name);assert.equal(Han.scenario(campaign.scenarioId).owners[t.id],c.f);
@@ -70,7 +70,7 @@ test('舆图与政略、兰伯特投影和城名一致',()=>{
     near(t.x,p.x,.00006,t.name);near(t.z,p.z,.00006,t.name);
     const value=world.coordinates(t.x,t.z);
     near(t.lon,value.lon,.000001,t.name);near(t.lat,value.lat,.000001,t.name);
-    assert.ok(t.x>0&&t.z>0&&t.x<geo.W&&t.z<geo.H);
+    assert.ok(t.x>geo.outer.west&&t.z>geo.outer.north&&t.x<geo.outer.east&&t.z<geo.outer.south);
     assert.ok(t.modern&&t.alias);
   }
 });
@@ -78,11 +78,11 @@ test('双层局部高程与山川观景点无空值',()=>{
   const a=geo.raw.survey;
   assert.equal(a.size,353);assert.equal(a.step,16);
   assert.equal(a.samples,a.sites.reduce((n,o)=>n+o.size**2,0));
-  assert.equal(a.samples,60832209);
+  assert.equal(a.samples,64695088);
   assert.equal(a.sites.filter(s=>s.step===32).length,72);
-  assert.equal(a.sites.filter(s=>s.step===16).length,201);
+  assert.equal(a.sites.filter(s=>s.step===16).length,232);
   assert.ok(a.sites.every(s=>s.size===22*s.step+1));
-  assert.equal(geo.vistas.length,36);assert.equal(a.sites.length,273);
+  assert.equal(geo.vistas.length,36);assert.equal(a.sites.length,304);
   for(const p of [...geo.vistas,...geo.towns]){
     geo.configure(p.x,p.z,6);
     assert.ok(geo.station);
@@ -97,7 +97,7 @@ test('双层局部高程与山川观景点无空值',()=>{
   assert.equal(geo.panel,null);assert.equal(geo.station,null);
   assert.ok(a.resident<=3);
 });
-test('273 张高程图按需解码，任意顺序读取一致且只常驻三张',()=>{
+test('304 张高程图按需解码，任意顺序读取一致且只常驻三张',()=>{
   const a=geo.raw.survey;
   const first=a.read(a.sites[0]);
   for(const o of a.sites.slice().reverse()){
@@ -109,7 +109,7 @@ test('273 张高程图按需解码，任意顺序读取一致且只常驻三张'
   const again=a.read(a.sites[0]);
   assert.notEqual(first,again);assert.deepEqual(first,again);
 });
-test('241 座城墙均在陆上，基座连续、道路主门可用、各城区不越界',()=>{
+test('272 座城墙均在陆上，基座连续、道路主门可用、各城区不越界',()=>{
   for(const t of geo.towns){
     const a=plans.plan(t);
     assert.ok(a.inside(0,0),t.name);
@@ -151,10 +151,10 @@ test('关键城制和城门方位',()=>{
 test('城门、分区、水巷、池苑与巡游用同一份城图',()=>{
   const a=geo.towns.map(plans.plan);
   assert.ok(a.every(p=>p.assigned));
-  assert.equal(a.filter(p=>p.special).length,42);
+  assert.equal(a.filter(p=>p.special).length,73);
   assert.equal(a.filter(p=>p.moat).length,35);
-  assert.equal(a.flatMap(p=>p.districts).length,787);
-  assert.equal(a.flatMap(p=>p.gates).length,1116);
+  assert.equal(a.flatMap(p=>p.districts).length,911);
+  assert.equal(a.flatMap(p=>p.gates).length,1240);
   for(const p of a)assert.equal(new Set(p.districts.map(d=>d.title)).size,p.districts.length);
   assert.equal(a.flatMap(p=>p.gates).filter(g=>g.name).length,31);
   assert.equal(a.flatMap(p=>p.spans).length,367);
@@ -174,9 +174,9 @@ test('城门、分区、水巷、池苑与巡游用同一份城图',()=>{
     }
   }
 });
-test('567 条驿道双向可走、接入主城门且不切过第三座城',()=>{
-  assert.equal(geo.tracks.length,567);
-  assert.equal(new Set(Han.roads.map(r=>r.join('/'))).size,567);
+test('610 条驿道双向可走、接入主城门且不切过第三座城',()=>{
+  assert.equal(geo.tracks.length,610);
+  assert.equal(new Set(Han.roads.map(r=>r.join('/'))).size,610);
   for(const route of geo.tracks){
     assert.equal(route,geo.track(route.b,route.a));
     assert.ok(route.total>0);
@@ -193,7 +193,9 @@ test('567 条驿道双向可走、接入主城门且不切过第三座城',()=>{
       const p=route.point(i),t=geo.nearest(p.x,p.z);
       assert.ok(Number.isFinite(p.y+p.s+p.angle));
       if(t.id!==route.a&&t.id!==route.b)assert.ok(geo.townDistance(t,p.x,p.z)>-.01,t.name);
-      assert.equal(geo.raw.coast[Math.round(p.x)+(1+geo.W)*Math.round(p.z)]>1,p.sailing,t.name);
+      const water=p.x<0||p.z<0?geo.outer.wet(p.x,p.z):
+        geo.raw.coast[Math.round(p.x)+(1+geo.W)*Math.round(p.z)]>1;
+      assert.equal(water,p.sailing,t.name);
     }
   }
 });
@@ -283,6 +285,36 @@ test('海东、三韩、倭地各有地方城图，海峡三段航线与海岸�
       assert.ok(p.sailing&&p.y===0);
       assert.ok(geo.raw.coast[Math.round(p.x)+(1+geo.W)*Math.round(p.z)]>1);
       assert.equal(geo.road(p.x,p.z,.01),null);
+    }
+  }
+});
+
+test('六个西部区域的城图、近景和两条西行路线可用',()=>{
+  const framing=require('../src/world/framing.js');
+  const western=geo.towns.filter(t=>plans.plan(t).western);
+  assert.equal(western.length,31);
+  assert.deepEqual([...new Set(western.map(t=>t.region))],['西域','中亚','犍陀罗','天竺','安息','大秦']);
+  for(const t of western){
+    const p=plans.plan(t);
+    assert.equal(p.districts.length,4);
+    assert.ok(p.districts.every(d=>d.role&&d.title));
+    const view={x:t.x,z:t.z,yaw:.57,elevation:.39,width:.11};
+    framing.constrain(view,1.7,geo.outer);
+    assert.deepEqual([view.x,view.z,view.width],[t.x,t.z,.11]);
+    geo.configure(view.x,view.z,view.width);
+    assert.equal(geo.station.name,t.name);
+    assert.equal(geo.panel.id,t.id);
+  }
+  const index=n=>geo.towns.find(t=>t.name===n).id;
+  for(const chain of ['玉门 交河 龟兹 疏勒 撒马尔罕 布哈拉 木鹿 百门城 拉伽 埃克巴坦那 泰西封 哈特拉 帕尔米拉',
+    '阳关 楼兰 于阗 疏勒 巴克特拉 迦毕试 富楼沙 呾叉始罗 秣菟罗 毗提舍 波坦']){
+    const ids=chain.split(' ').map(index);
+    for(let i=1;i<ids.length;i++){
+      const path=geo.track(ids[i-1],ids[i]);
+      assert.ok(path&&!path.sea);
+      const view={...path.point(path.total/2),width:.12,elevation:.43,yaw:.2};
+      framing.constrain(view,1.6,geo.outer,true);
+      assert.equal(view.width,.12);
     }
   }
 });

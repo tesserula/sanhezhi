@@ -31,6 +31,7 @@ npm start
 | MoonBit 与 JavaScript 的战斗结果、士兵动作和故障回退 | `node --test tests/battle-engine.test.js` |
 | 地形纹理、海岸接缝、城池易主与重绘回退 | `node --test tests/world-raster.test.js` |
 | 城关位置、地形与河网 | `node --test tests/world.test.js` |
+| 区域天气、四季和城池预报 | `node --test tests/weather.test.js` |
 
 `npm run build` 在根目录生成 `山河志.html`，可以断网后双击测试。直接通过文件管理器打开 `index.html` 也会跳转到这个文件。使用 `npm start` 则直接读取源码。
 

@@ -62,3 +62,24 @@ test('势力范围、空白区域及易主后的边界一致，重绘失败时�
   equal(m.paint([]),js.paint([]));
   assert.equal(errors,1);assert.equal(m.backend,'js');
 });
+
+test('西部势力图可跨越零点，编号大于 255 的城池易主后仍能正确着色',()=>{
+  const cities=G.create().cities;
+  const map=create(geo,raster.instantiate(compiled)).political();
+  const js=create(geo,null).political();
+  map.draw(cities);js.draw(cities);
+  equal(map.image,js.image);
+  function color(t){
+    const u=Math.round((t.x-map.x)*map.cols/map.width),v=Math.round((t.z-map.z)*map.rows/map.height);
+    assert.ok(u>=0&&v>=0&&u<map.cols&&v<map.rows,t.name);
+    const k=4*(u+v*map.cols);
+    return '#'+Buffer.from(map.image.subarray(k,k+3)).toString('hex');
+  }
+  for(const t of geo.towns.slice(241))assert.equal(color(t),G.palette[cities[t.id].f],t.name);
+  const t=geo.towns.find(t=>t.name==='泰西封');
+  assert.ok(t.id>255&&t.x<0&&t.z<0);
+  const original=color(geo.towns[8]);
+  cities[t.id].f=0;map.draw(cities);
+  assert.equal(color(t),G.palette[0]);
+  assert.equal(color(geo.towns[8]),original);
+});

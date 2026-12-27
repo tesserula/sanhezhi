@@ -62,8 +62,8 @@ const {chromium}=require('playwright');
         seen.add(r.id);
       }
     }
-    assert.equal(seen.size,241);
-    console.log('实测 241 座城关，城郊、城郭和补建定位渲染通过');
+    assert.equal(seen.size,272);
+    console.log('实测 272 座城关，城郊、城郭和补建定位渲染通过');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
 

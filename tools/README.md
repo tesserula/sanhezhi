@@ -62,6 +62,7 @@ python tools/eastern.py
 python tools/gradient.py
 python tools/vegetation.py
 python tools/eurasia.py
+python tools/western.py
 node tools/live-sites.cjs
 npm run build
 npm test
@@ -71,6 +72,7 @@ npm test
 - 仅重建外围地形时，设置 `SDC_CACHE` 后运行 `python tools/eurasia.py`。脚本会下载缺少的资料，生成 `data/eurasia.bin`。文件包含 4 公里网格的高程、干湿度、水域、植被和简化河道。测试页面加载、远景缩放和离线书签时，先运行 `npm run build`，再启动本机服务并执行 `node tests/world-camera.cjs`。
 - `SDC_OUTPUT` 可重定向地理输出，默认为项目的 `data` 目录。要独立检验重建结果，可在执行 Python 脚本前设置 `export SDC_OUTPUT="$SDC_CACHE/check"`。游戏、测试与单文件构建始终从项目 `data` 目录读取。
 - `places.tsv` 维护城关名、州郡与古称、经度、纬度、阵营、等级、地形分类和今址。`walls.json` 保存三座重点城邑的外垣。行序对应游戏地点编号，改变顺序或数量需同步调整规则、观景镜头、测试与存档版本。
+- `western.tsv` 维护西域、中亚、印度及周边和中东的 31 处城址。`western.py` 读取东部测绘结果与 `eurasia.bin`，以地形和水域为约束连接陆路，追加区间高程图。局部重建时请从未追加西部城邑的东部测绘结果开始。
 - `eastern.tsv` 维护海东、三韩和倭地聚落。基础舆图和局部图生成后，`eastern.py` 在原有编号末尾追加城址、地形和路线，按海陆格交界点划分行军与渡海区段。重复生成时先重建基础舆图与局部图，最后运行 `node tools/live-sites.cjs`。
 - `streams.tsv`、`bends.tsv` 与 `channels.py` 补绘河网，`passes.tsv` 控制部分线路经过的地标，`vistas.tsv` 指定山川观景点。`gazetteer.py` 输出 `gazetteer.js` 和 `terrain.bin`，`regional.py` 输出 `detail.bin`。
 - `gradient.py` 和 `vegetation.py` 生成 `slope.webp`、`biome.webp`。运行时着色器读取坡度、植被与亮度信息。请保留[作者与数据署名](../data/NOTICE.txt)。
@@ -93,6 +95,7 @@ npm run build
 
 ## 实时战役的地块与模拟
 
+- `node tests/western.cjs` 实测三维、二维地区筛选、安息调兵、天竺换城和跨剧本存档恢复，并验证五处近景。
 - `node tests/eastern.cjs` 在 Chrome 实测倭地选局、城邑检索、海峡增援、随船镜头与城内观景。
 
 - `node tools/live-sites.cjs` 按城墙、城门、河岸、地形和实际街巷生成 `data/live-sites.js`，让开局院落避开官道。修改地形、城图或街道后重新运行，再检查 `npm test` 和 `node tests/realm-cities.cjs`。数组下标对应城内存档地号，已有存档依赖其顺序。成都保留原版 12 处空地。
@@ -113,12 +116,14 @@ node tests/play.cjs
 node tests/audio.cjs
 node tests/realm.cjs
 node tests/realm-map.cjs
+node tests/weather.cjs
 node tests/campaigns.cjs
 node tests/columns.cjs
 node tests/realm-cities.cjs
 node tests/live.cjs
 node tests/live-build.cjs
 node tests/roads.cjs
+node tests/landscape.cjs
 node tests/live-hud.cjs
 node tests/live-sidebar.cjs
 CYCLES=2 node tests/cities.cjs
@@ -127,14 +132,17 @@ node tests/catalog.cjs
 
 - `play.cjs` 测试离线和本机服务的地图操作、观景、无界面截图、旧链接、存档保护和 WebGL 恢复。
 - `realm.cjs` 测试跨城营造、汉中出征、攻取并接管天水、太守与外交、换势力和在途读档。可用 `MODE=desktop`、`touch`、`flat` 或 `packed` 分别运行键鼠、模拟触屏、二维兼容或离线单文件测试。
+- `weather.cjs` 对比云层开关、雨雪和风沙实际渲染的像素，核对城市预报、跨日存读档、观景预览、窄屏布局及二维舆图。`npm test` 中的 `weather.test.js` 覆盖战役历、天气场连续性、海拔、风向和不同区域的季节差异。
 - `realm-map.cjs` 验证地图点选、观景时暂停、键盘切城、11 种宽高、战役菜单和旧书签恢复实时进度。
 - `campaigns.cjs` 在本机和离线版测试选局、将领调任、自然昼夜和跨剧本读档。`columns.cjs` 用真实时钟验证出征、近景随军、中途暂停、读档和抵达。可设置 `CAMPAIGN_SHOTS` 为现有截图目录。
 - 跨日工程和长期战役的浏览器测试用 `fast-clock.cjs` 将测试 Worker 的时钟加快 24 倍。选局与随军测试沿用正常速度。
 - `realm-cities.cjs` 按默认剧本各方开局领地逐城轮换，检查每座城的城郊、城郭与补建定位画面、WebGL 状态和场景缓存。
+- `node tests/landscape-fps.cjs` 单独运行战役模式下的十组平移、旋转和缩放测试，记录实际绘制尺寸、平均帧率、P95 和最长帧间隔。比较版本时使用相同浏览器和设备，关闭其他渲染测试。
+- `landscape.cjs` 在横屏和竖屏读取官道遮罩，核对路心至路肩的距离、草根与地形的高度差、草石批次上限、气候差异和跨区返回后的植被位置。切换四季时也检查远景是否关闭近处的草丛和碎石。
 - `live-build.cjs` 检查营造栏的鼠标和键盘预览、数字键选取、在建数量、限建与工曹折价，并验证不同屏宽下的触屏操作和北郊最下排地块能否点到。
 - `live-hud.cjs` 分别检查本机与离线顶栏的时令、倍速、明细跳转、关闭时的误拆保护、触屏布局和大额库存。测试用的跨季存档只写入独立浏览器上下文。
 - `live-sidebar.cjs` 检查侧栏收放、详情展开、预选建造、快进立村和窄屏操作。
-- `roads.cjs` 在成都官道旁修四条等长支路，检查报价、扣款与路段详情。另测弧线、连续曲线、连接线、连修、吸附、划区、供水、拆除与读档，覆盖本机、离线、触屏和二维模式。设置 `ROAD_SHOTS` 为已有目录可保存实机图。`npm test` 中的 `roads.test.js` 逐条验证 567 条路线陆段能否接出支路，并在 241 座城邑与关隘各修路、建坊一次，还核对车马速度、通行选路、改铺复通和旧存档。
+- `roads.cjs` 在成都官道旁修四条等长支路，检查报价、扣款与路段详情。另测弧线、连续曲线、连接线、连修、吸附、划区、供水、拆除与读档，覆盖本机、离线、触屏和二维模式。设置 `ROAD_SHOTS` 为已有目录可保存实机图。`npm test` 中的 `roads.test.js` 逐条验证 610 条路线陆段能否接出支路，并在 272 座城邑与关隘各修路、建坊一次，还核对车马速度、通行选路、改铺复通和旧存档。
 - `live.cjs` 验证成都经营的默认模式、七组营造、切组取消草案和实际施工。验证工曹折扣、县署调赋、招贤馆任命以及经营簿。还检查切换视角、户籍、读档、城内街坊与城图一致、12 处空地临街、补建确认及禁拆，覆盖本机服务、离线文件、触屏模拟和无 WebGL 的兼容视图。
 - `cities.cjs` 连续渲染各城与山川，检查 WebGL、缓存和近景切换。`CYCLES` 控制遍历城关的轮数。
 - `catalog.cjs` 测试图录筛选、缩略图、城市与山川跳转、窄屏和战役进度，兼顾在线与离线入口。

@@ -7,7 +7,7 @@
   'use strict';
   const {smooth}=HanWorld;
   const states=[
-    {title:'晴日',sun:0xffefd6,sky:0xd8e7ff,ground:0x97867a,power:3.62,fill:1.27,dir:[-.82,1.04,.57],fog:0xb1c1c3,air:0x87a2ac,lamps:0},
+    {title:'白昼',sun:0xffefd6,sky:0xd8e7ff,ground:0x97867a,power:3.62,fill:1.27,dir:[-.82,1.04,.57],fog:0xb1c1c3,air:0x87a2ac,lamps:0},
     {title:'晨曦',sun:0xffd2a0,sky:0xc4ddff,ground:0xa49a90,power:4.86,fill:1.37,dir:[.87,.54,-.18],fog:0xe2d5c8,air:0xe7d3b6,lamps:.18},
     {title:'夕照',sun:0xffb06a,sky:0xc2c8f6,ground:0x8a7380,power:5.35,fill:1.13,dir:[-.92,.41,-.49],fog:0xe8ba92,air:0xffca91,lamps:.72},
     {title:'月夜',sun:0x88b8fa,sky:0x8098cb,ground:0x63596b,power:1.59,fill:.59,dir:[.47,.85,-.78],fog:0x617696,air:0x334768,lamps:1}
@@ -82,7 +82,13 @@
       if(transition)sample(prev,false);
     }
     function update(){
-      if(!transition)return;
+      // Start each frame with the unattenuated daylight, including when
+      // the camera crosses a rain band while the calendar is paused.
+      if(!transition){
+        if(targetHour===null)apply(lastSeason,index,index,0,false);
+        else sample(targetHour,false);
+        return;
+      }
       const k=Math.min(1,(performance.now()-transition.start)/transition.duration);
       sample(transition.prev+k*k*(3-2*k),false);
       if(k===1)transition=null;

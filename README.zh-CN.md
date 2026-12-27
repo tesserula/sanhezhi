@@ -40,9 +40,13 @@
   <sub>点击实机画面走进成都西市或吴郡水巷。观景时按 J 巡游山川，按 P 留下无界面截图。</sub>
 </p>
 
-从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/#战役/222)，**263 位武将**分布在 **9 个剧本**中。你可以选择任一势力，沿 **567 条路线**调兵，攻下全部 **241 座城邑与关隘**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
+江陵大雨时，成都也许还晒着太阳。按 `M` 展开天下图，点城名，再点左上角的天气牌，查看当地风向和未来一天的预报。按 `H` 进入观景，还能在同一座城楼前试看雨、雪、雾和风沙。
 
-朝鲜半岛和日本列岛新增十二处聚落。到[狗邪铁市](https://yorkiemakoto.github.io/sanhezhi/#狗邪/铁市)看铁料交易，沿[对马海峡](https://yorkiemakoto.github.io/sanhezhi/#天下/对马海峡)经一支到北九州，再去[吉野里北内郭](https://yorkiemakoto.github.io/sanhezhi/#吉野里/北内郭祭殿)看高床祭殿。
+从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/#战役/222)，**285 位武将与地方首领**分布在 **9 个剧本**中。你可以选择任一势力，沿 **610 条路线**调兵，攻下全部 **272 座城邑与关隘**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
+
+从玉门出关，经过疏勒，到巴克特拉向南翻山，探访[秣菟罗的红砂岩塔院](https://yorkiemakoto.github.io/sanhezhi/#秣菟罗/红砂岩塔院)。也可以从木鹿一路西行，走入[泰西封王庭](https://yorkiemakoto.github.io/sanhezhi/#泰西封/安息王庭)和[帕尔米拉大柱廊](https://yorkiemakoto.github.io/sanhezhi/#帕尔米拉/绿洲大柱廊)。西域、中亚、印度及周边、中东的 31 座城邑分属六组可选势力。
+
+朝鲜半岛和日本列岛有十二处聚落。到[狗邪铁市](https://yorkiemakoto.github.io/sanhezhi/#狗邪/铁市)看铁料交易，沿[对马海峡](https://yorkiemakoto.github.io/sanhezhi/#天下/对马海峡)经一支到北九州，再去[吉野里北内郭](https://yorkiemakoto.github.io/sanhezhi/#吉野里/北内郭祭殿)看高床祭殿。
 
 [全部剧本](docs/guide.md#实时天下战役) · [城邑图录](https://yorkiemakoto.github.io/sanhezhi/docs/城邑图录.html) · [水景对照](https://yorkiemakoto.github.io/sanhezhi/docs/江河湖海对照.html) · [历史地理](docs/历史地理.md)
 

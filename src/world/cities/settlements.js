@@ -129,6 +129,10 @@
       const towns=geo.towns.filter(t=>Math.abs(t.x-x0)<t.w+2.6&&Math.abs(t.z-z0)<t.d+2.6);
       const gates=geo.vistas.filter(o=>o.heading!=null&&Math.hypot(o.x-x0,o.z-z0)<1.59);
       const nearTown=towns.length>0,center=geo.elevation(x0,z0);
+      const arid=smooth(.23,.91,ctx.landscape.aridity(x0,z0));
+      const brush=random(seed^0x978f5);
+      // Preserve the survey's random sequence for homesteads when changing
+      // undergrowth, climate or spacing within a grove.
       const dry=(1-smooth(630,960,z0))*(1-smooth(1100,1930,x0));
       const nearest=(x,z)=>{
         let margin=999;
@@ -164,7 +168,9 @@
             if((u<.036&&Math.abs(v-t.d*.5)<.094)||(v<.036&&Math.abs(u-t.w*.5)<.094))return;
           }
         }
-        trees.push({x:xlocal(x),z:zlocal(z),h,pine,y:y-.28,light:.66+treeRand()*.59});
+        const understory=h<3.58;
+        trees.push({x:xlocal(x),z:zlocal(z),h:h*(1-.23*arid),pine,y:y-(understory?.11:.28),
+          light:.68+treeRand()*.53,understory,arid});
       };
       const within=(x,z)=>Math.abs(x-x0)<.5*cell&&Math.abs(z-z0)<.5*cell;
       const grade=(x,z)=>Math.hypot(geo.elevation(x+.09,z)-geo.elevation(x-.09,z),geo.elevation(x,z+.09)-geo.elevation(x,z-.09))/180;
@@ -190,7 +196,14 @@
           const dx=radius*(rand()+rand()-1),dz=radius*(rand()+rand()-1);
           const x1=x+dx,z1=z+dz;
           if(nearest(x1,z1)<.011||geo.road(x1,z1,.010)||geo.shore(x1,z1)<.004)continue;
-          plant(x1,z1,base*(.48+rand()*.75),evergreen!==(rand()<.11));
+          const height=base*(.48+rand()*.75),pine=evergreen!==(rand()<.11);
+          if(brush()<.87*arid*(water>.054?1:.53))continue;
+          plant(x1,z1,height,pine);
+          if(brush()>.41+.27*forest)continue;
+          const angle=brush()*Math.PI*2,d=.003+brush()*.004;
+          const u=x1+d*Math.sin(angle),v=z1+d*Math.cos(angle);
+          if(within(u,v)&&nearest(u,v)>.011&&!geo.road(u,v,.007)&&geo.shore(u,v)>.003)
+            plant(u,v,1.31+brush()*3.72,pine&&brush()<.26);
         }
       }
       // Houses sit off the main road. Small side buildings around each
@@ -233,14 +246,25 @@
           operation(a,dx,dz,Math.max(0,u*d-limit),Math.min(d,u*d+limit),b,d);
         }
       }
-      for(const l of geo.tracks)closeSegments(l,.018,(a,dx,dz,lo,hi)=>{
+      // Long windbreaks alternate with open pasture. The two sides are
+      // seeded independently and a verge can end halfway along a segment.
+      for(const l of geo.tracks)closeSegments(l,.043,(a,dx,dz,lo,hi)=>{
         for(let j=lo;j<hi;j+=.009+rand()*.013)for(const side of [-1,1]){
-          if(rand()<(nearTown?.3:.61))continue;
-          const off=(.010+rand()*.007)*side;
-          const x=a.x+j*dx+dz*off,z=a.z+j*dz-dx*off;
-          if(within(x,z)&&nearest(x,z)>.027&&geo.shore(x,z)>.008&&!geo.road(x,z,.008)){
-            plant(x,z,5+rand()*8.8,rand()<.094);
-            if(rand()<.64)plant(x+dz*.005*side,z-dx*.005*side,1.11+rand()*2.31);
+          const u=a.x+j*dx,v=a.z+j*dz;
+          const cover=noise(u*9.3+4*side,v*8.4)+noise(u*28,v*34+side)*.41;
+          const density=(nearTown?.66:.42)+.64*cover-arid*.4;
+          if(rand()>clamp(density,.025,.95))continue;
+          const off=(.0086+rand()*.006+Math.max(0,cover)*.008)*side;
+          const x=u+dz*off,z=v-dx*off;
+          if(!within(x,z)||nearest(x,z)<.027||geo.shore(x,z)<.008||geo.road(x,z,.0075))continue;
+          const tall=rand()>.18+arid*.4;
+          plant(x,z,tall?6.1+rand()*8.9:1.16+rand()*2.13,tall&&rand()<.075);
+          const count=Math.floor((1.23+Math.max(0,cover)*2.08)*(1-arid*.58)+brush());
+          for(let k=0;k<count;k++){
+            const step=(brush()-.5)*.022,reach=(brush()-.21)*.019*side;
+            const sx=x+dx*step+dz*reach,sz=z+dz*step-dx*reach;
+            if(!within(sx,sz)||nearest(sx,sz)<.023||geo.road(sx,sz,.0068)||geo.shore(sx,sz)<.004)continue;
+            plant(sx,sz,brush()>.84?4.5+brush()*5.41:1.24+brush()*2.27);
           }
         }
       });
@@ -295,14 +319,21 @@
       const near=new T.Group(),far=new T.Group();
       if(batch.xyz.length)batch.mesh(group,ctx.mat);
       if(nearTown&&homes.length&&catalog.low.length>HanEastern.pit){
-        const town=towns.find(t=>ctx.cities.plans[t.id].eastern);
-        if(town)for(const h of homes)h.type=HanEastern.household(town,rand);
+        const town=towns.find(t=>ctx.cities.plans[t.id].builders);
+        if(town){
+          const p=ctx.cities.plans[town.id];
+          if(!p.western||catalog.low.length>HanWestern.last)for(const h of homes)h.type=p.builders.household(town,rand);
+        }
       }
       HanCities.houses(group,catalog.low,ctx.mat,homes);
-      ctx.foliage.plant(far,trees,seed+2,true,true);
+      ctx.foliage.plant(far,trees,seed+2,{far:true});
+      let updateGroves;
       group.add(far,near);scene.add(group);
       function set(quality,ratio){
-        if(quality&&!near.children.length)ctx.foliage.plant(near,trees,seed+2);
+        if(quality){
+          if(!near.children.length)updateGroves=ctx.foliage.plant(near,trees,seed+2,{rural:true});
+          updateGroves?.(view.x-x0,view.z-z0);
+        }
         near.visible=quality;far.visible=!quality;group.visible=true;
         group.position.y=center*ratio*.001;group.scale.y=.001*ratio/1.18;
       }

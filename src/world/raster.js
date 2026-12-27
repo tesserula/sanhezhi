@@ -57,10 +57,10 @@
       if(d>290*290)id[k]=65535;
     }
   }
-  function jsPaint(id,cities,hues,buffer){
+  function jsPaint(id,cities,hues,buffer,stride=w){
     const f=Uint8Array.from(id,i=>cities[i]?.f??255);
     for(let k=0;k<f.length;k++){
-      const edge=(k%w&&f[k]!==f[k-1])||(k>=w&&f[k]!==f[k-w]);
+      const edge=(k%stride&&f[k]!==f[k-1])||(k>=stride&&f[k]!==f[k-stride]);
       const col=edge?[253,192,103]:hues[f[k]]||[50,51,55];
       buffer.set(col,k*4);buffer[k*4+3]=edge?255:f[k]===255?49:148;
     }
@@ -123,7 +123,46 @@
       jsPaint(ids,cities,hues,colors);
       return colors;
     }
-    return {get backend(){return kernel?'moonbit':'js'},surface,partition,paint,colors,w,h};
+    // Preserve the MoonBit sheet and its pixel alignment. Only evaluate
+    // additional cells in the vicinity of an outlying settlement. Offset
+    // both axes by whole pixels so the same noise crosses the old seam.
+    function political(){
+      const dx=W/w,dz=H/h;
+      const left=Math.ceil((320-Math.min(...towns.map(t=>t.x)))/dx);
+      const top=Math.ceil((320-Math.min(...towns.map(t=>t.z)))/dz);
+      const cols=w+left,rows=h+top;
+      const western=new Uint16Array(cols*rows).fill(65535);
+      const image=new Uint8Array(cols*rows*4),best=new Float32Array(cols*rows).fill(290**2);
+      partition();
+      for(const t of towns){
+        if(t.x>320&&t.z>320)continue;
+        const start=Math.max(-left,Math.floor((t.x-310)/dx)),end=Math.min(w,Math.ceil((t.x+310)/dx));
+        for(let j=Math.max(-top,Math.floor((t.z-310)/dz));j<Math.min(h,(t.z+310)/dz);j++){
+          for(let i=start;i<end;i++){
+            if(i>=0&&j>=0)continue;
+            const x=i*dx+noise(i*.046,j*.046)*21+noise(i*.16,j*.16)*7-14;
+            const z=j*dz+noise(j*.046,i*.046)*21+noise(j*.17,i*.17)*7-14;
+            const k=(j+top)*cols+i+left,d=(x-t.x)**2+(z-t.z)**2;
+            if(d<best[k]){best[k]=d;western[k]=t.id}
+          }
+        }
+      }
+      // Draw only the two extension rectangles in JS on sovereignty changes.
+      const northEnd=cols*top,side=new Uint16Array(left*h),sidePixels=new Uint8Array(left*h*4);
+      for(let j=0;j<h;j++)side.set(western.subarray(northEnd+j*cols,northEnd+j*cols+left),j*left);
+      function draw(cities){
+        jsPaint(western.subarray(0,northEnd),cities,hues,image,cols);
+        jsPaint(side,cities,hues,sidePixels,left);
+        const core=paint(cities);
+        for(let j=0;j<h;j++){
+          const k=4*(northEnd+j*cols);
+          image.set(sidePixels.subarray(4*j*left,4*(j+1)*left),k);
+          image.set(core.subarray(4*j*w,4*(j+1)*w),k+left*4);
+        }
+      }
+      return {image,draw,cols,rows,x:-left*dx,z:-top*dz,width:cols*dx,height:rows*dz};
+    }
+    return {get backend(){return kernel?'moonbit':'js'},surface,partition,paint,political,colors,w,h};
   }
   const api={instantiate,create};
   if(typeof module!=='undefined')module.exports=api;

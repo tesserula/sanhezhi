@@ -100,6 +100,15 @@
       pixels[4*i]=packet[k];pixels[4*i+1]=packet[k+length];
       pixels[4*i+2]=packet[k+2*length];pixels[4*i+3]=packet[k+3*length];
     }
+    // Flatten only the coarse cells supporting the western walls. The two
+    // finer surveys already carry the corresponding graded platform.
+    for(const t of records.places){
+      if(t.x>=0&&t.z>=0&&t.x<=W&&t.z<=H)continue;
+      const u=(t.x-west)/step,v=(t.z-north)/step,r=Math.hypot(t.w,t.d)/(2*step);
+      for(let j=Math.floor(v-r);j<=Math.ceil(v+r);j++)for(let i=Math.floor(u-r);i<=Math.ceil(u+r);i++){
+        pixels[4*(j*cols+i)]=Math.round(Math.sqrt(7*t.elev));
+      }
+    }
     function sample(x,z,channel){
       const u=clamp((x-west)/step,0,cols-1.001),v=clamp((z-north)/step,0,rows-1.001);
       const i=Math.floor(u),j=Math.floor(v),k=4*(i+cols*j)+channel,b=k+4*cols;
@@ -107,7 +116,7 @@
     }
     return {west,north,east:west+(cols-1)*step,south:north+(rows-1)*step,step,cols,rows,pixels,
       streams:streams.map(([rank,pts])=>({...line(pts,10),rank})),
-      elevation:(x,z)=>sample(x,z,0)**2/7,wet:(x,z)=>sample(x,z,2)>84};
+      elevation:(x,z)=>sample(x,z,0)**2/7,aridity:(x,z)=>sample(x,z,1)/255,wet:(x,z)=>sample(x,z,2)>84};
   }
   function decode(raw,survey,outer,mapModule=null){
     let offset=0;
@@ -193,7 +202,7 @@
         const r={a,b,dx,dz,lengthSq,line:l};
         for(let j=Math.floor((Math.min(a.z,b.z)-2)/12);j<=Math.floor((Math.max(a.z,b.z)+2)/12);j++){
           for(let k=Math.floor((Math.min(a.x,b.x)-2)/12);k<=Math.floor((Math.max(a.x,b.x)+2)/12);k++){
-            const key=j*512+k;
+            const key=j*2048+k;
             if(!buckets.has(key))buckets.set(key,[]);
             buckets.get(key).push(r);
           }
@@ -201,7 +210,7 @@
       }
     }
     function query(x,z,limit=2){
-      const list=buckets.get(Math.floor(z/12)*512+Math.floor(x/12));
+      const list=buckets.get(Math.floor(z/12)*2048+Math.floor(x/12));
       if(!list)return null;
       let best=limit*limit,found=null,weight;
       for(const r of list){
@@ -214,7 +223,7 @@
       return {line:found.line,distance:Math.sqrt(best),s:mix(found.a.s,found.b.s,weight),x:found.a.x+weight*found.dx,z:found.a.z+weight*found.dz,angle:Math.atan2(found.dx,found.dz),
         width:found.a.width?mix(found.a.width,found.b.width,weight):found.line.width};
     }
-    query.segments=(x,z)=>buckets.get(Math.floor(z/12)*512+Math.floor(x/12))||[];
+    query.segments=(x,z)=>buckets.get(Math.floor(z/12)*2048+Math.floor(x/12))||[];
     return query;
   }
   function crossings(tracks,river){

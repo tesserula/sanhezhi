@@ -49,26 +49,32 @@ def grade(t, values, x, z, pad, falloff):
     f = np.clip((gap-pad)/falloff, 0, 1)
     values[:] = t['elev'] + (values-t['elev'])*f*f*(3-2*f)
 
-def terrain(towns, earth, coast, survey, blocks):
+def terrain(towns, earth, coast, survey, blocks, outer=None):
     panes = []
     for t in towns:
         x,z = t['x'],t['z']
-        assert coast[round(z),round(x)] == 0, t['name']
+        local_grid = 16 < x < W-16 and 16 < z < H-16
+        assert not local_grid or coast[round(z),round(x)] == 0, t['name']
         plane = regional.sample((t['name'], x, z),16,353)
         smooth = nd.gaussian_filter(plane, 1.7)
         relief = nd.maximum_filter(plane,7)-nd.minimum_filter(plane,7)
         plane = smooth + (plane-smooth)*np.clip((relief-20)/61,0,1)
         t['elev'] = max(3,round(float(np.quantile(plane[170:183,170:183],.4))))
         # 1 km grid, 250 m collar, and an independent 62.5 m inner survey.
-        i,j = round(x),round(z)
-        zz,xx = np.mgrid[j-5:j+6,i-5:i+6]
-        sl = np.s_[j-5:j+6,i-5:i+6]
-        patch = earth[sl].astype(float)
-        grade(t,patch,xx,zz,1.2,2.3)
-        earth[sl] = np.where(coast[sl]>1,0,np.rint(patch))
+        if local_grid:
+            i,j = round(x),round(z)
+            zz,xx = np.mgrid[j-5:j+6,i-5:i+6]
+            sl = np.s_[j-5:j+6,i-5:i+6]
+            patch = earth[sl].astype(float)
+            grade(t,patch,xx,zz,1.2,2.3)
+            earth[sl] = np.where(coast[sl]>1,0,np.rint(patch))
+        else:
+            # The outer grid encodes round(sqrt(7*metres)) in one byte.
+            t['elev'] = round(round(math.sqrt(t['elev']*7))**2/7)
         j,i = round(z*4)/4,round(x*4)/4
         zz,xx = np.mgrid[-64:65,-64:65]*.25
-        wide = nd.map_coordinates(earth, [zz+j,xx+i], order=1, output=float)
+        wide = (nd.map_coordinates(earth, [zz+j,xx+i], order=1, output=float)
+                if local_grid else outer(xx+i,zz+j))
         local = nd.map_coordinates(plane, [(zz+j-z+11)*16,(xx+i-x+11)*16], order=1,mode='nearest')
         blend = np.clip((11-np.maximum(abs(xx),abs(zz)))/2,0,1)
         pane = np.maximum(1,wide+(local-wide)*blend)
@@ -143,14 +149,17 @@ def connect(meta,network,earth,coast):
     link('对马','一支',[(3640,1222),(3641,1222),(3691,1268),(3690,1268)])
     link('一支','末卢',[(3690,1272),(3690,1273),(3715,1299),(3715,1300)])
 
-def build():
+def append_survey(seats,connect_roads,outer=None):
     catalog = out/'gazetteer.js'
     before,rest = catalog.read_text().split('const data=',1)
     body,after = rest.split(';\n',1)
     meta = json.loads(body)
-    if 'ferries' in meta: raise ValueError('Rebuild gazetteer and regional before appending the eastern survey.')
+    if ('ferries' in meta) != (outer is not None):
+        raise ValueError('Build surveys in order: gazetteer, regional, eastern, western.')
     count = len(meta['places'])
-    towns = list(places(count))
+    towns = list(seats(count))
+    if any(t['name']==towns[0]['name'] for t in meta['places']):
+        raise ValueError('Survey already included.')
     meta['places'].extend(towns)
     raw = zlib.decompress((out/'terrain.bin').read_bytes())
     n = (W+1)*(H+1)
@@ -161,8 +170,8 @@ def build():
     detail = zlib.decompress((out/'detail.bin').read_bytes())
     at = 4+struct.unpack_from('<I',detail)[0]
     survey,blocks = json.loads(detail[4:at]),[detail[at:]]
-    connect(meta,network,earth,coast)
-    fine = np.vstack((fine,terrain(towns,earth,coast,survey,blocks)))
+    connect_roads(meta,network,earth,coast)
+    fine = np.vstack((fine,terrain(towns,earth,coast,survey,blocks,outer)))
     header = encode(survey).encode()
     detail = struct.pack('<I',len(header))+header+b''.join(blocks)
     raw = delta(earth)+coast.tobytes()+delta(fine)+encode(network).encode()
@@ -173,4 +182,4 @@ def build():
 
 if __name__ == '__main__':
     fetch()
-    build()
+    append_survey(places,connect)

@@ -167,7 +167,7 @@
       shader.uniforms.rockFace={value:textures.rock_06};
       for(const k of ['mirrorView','mirrorRays','mirrorHeight','mirrorImage','mirrorAmount','mirrorPass','contact','contactCenter','contactScale',
         'waterBoatData','waterBoatDetailData','waterBoatCount','waterHitData','waterHitDetailData','waterHitCount',
-        'waterFlowData','waterFlowCount','waterFft','analyticTime','waterOrigin','waterEye','waterAir','waterSun','waterGlow','sunlight','night'])shader.uniforms[k]=uniforms[k];
+        'waterFlowData','waterFlowCount','waterFft','analyticTime','waterOrigin','waterEye','waterAir','waterSun','waterGlow','sunlight','night','localAir','localWind'])shader.uniforms[k]=uniforms[k];
       shader.vertexShader='attribute vec3 surface; varying vec3 skin; varying float topLight; varying vec3 spot; varying vec2 surfacePoint; uniform vec2 waterEye; uniform float mirrorPass; varying vec3 footprint; uniform vec4 contactCenter,contactScale;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         skin=surface;
@@ -301,10 +301,17 @@
           diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.69,.26),smoothstep(.55,.83,stain.r*.68+dirt.y*.32));
         }else if(skin.z>13.5&&skin.z<14.5){
           float gravel=dot(texture2D(loam,spot.xz*.126).rgb,vec3(.26,.62,.12));
-          float d=abs(face.x-.5+.034*(dirt.g-.5)+.011*(stain.r-.5));
+          // Wear follows each street's own UV direction through the gate.
+          float d=abs(face.x-.5+.036*(dirt.g-.5)+.013*(stain.r-.5)+.024*(broadAge-.5));
           float rut=(1.-smoothstep(.003,.027,abs(d-.122)))*(1.-smoothstep(.01,.11,fwidth(d)));
           float edge=smoothstep(.37,.51,d+.057*(dirt.r-.5));
-          diffuseColor.rgb*=(.27+.21*stain.r+.24*dirt.g+3.62*gravel)*(1.-.33*rut-.21*edge);
+          float compression=1.-smoothstep(.05,.19,abs(d-.122));
+          float damp=smoothstep(.28,.77,broadAge+.38*(dirt.b-.5));
+          float trench=rut*(.12+.29*damp);
+          vec3 clay=diffuseColor.rgb*(.32+.21*stain.r+.24*dirt.g+3.43*gravel);
+          clay*=1.+.115*compression-trench-.21*edge-.14*damp;
+          float sleet=winter*clamp(.19+.42*damp+.37*edge-.18*compression,0.,1.);
+          diffuseColor.rgb=mix(clay,vec3(.443,.477,.506)*(.83+.39*dirt.g-trench),sleet);
         }else if(skin.z>12.5&&skin.z<13.5){
           float thatch=texture2D(oak,face*vec2(.55,.054)).g;
           float straw=texture2D(grain,face*vec2(.096,.0067)).a;
@@ -368,6 +375,8 @@
           float shadow=(.46*base+.39*canopy)*(1.-smoothstep(.16,7.7,footprint.z));
           diffuseColor.rgb*=1.-shadow*vec3(.97,.94,.88);
         }
+        float washed=(localAir.y-localAir.w)*max(topLight,0.);
+        diffuseColor.rgb*=1.-vec3(.27,.225,.18)*washed*(.7+.42*dirt.g);
         diffuseColor.rgb+=max(topLight,0.)*winter*.07;
       `).replace('#include <opaque_fragment>',`
         if(skin.z>10.5&&skin.z<11.5){

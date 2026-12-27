@@ -34,7 +34,8 @@
     ['马来半岛',101.4,5.4,108],['苏门答腊岛',101.6,-.7,157],['吕宋岛',121,16.6,116]
   ].map(([name,lon,lat,r])=>({name,...project(lon,lat),r}));
   const regions=[
-    ['印度',79,20.2,3620,-.28],['中东',47,31,3440,-.57],['欧洲',14.8,43.2,3760,-.86],
+    ['西域',83.8,40.1,1900,-.23],['中亚',66,37.5,1480,-.39],
+    ['印度',78.5,23.7,2420,-.28],['中东',44,33.8,2440,-.57],['欧洲',14.8,43.2,3760,-.86],
     ['朝鲜半岛',127.8,37.5,1140,-.19],['日本',129.92,33.8,267,-.19],
     ['对马海峡',129.45,34.43,462,-.24]
   ].map(([name,lon,lat,width,yaw])=>({name,...project(lon,lat),width,yaw,elevation:1.07}));
@@ -130,6 +131,11 @@
     }
     const a=p.districts[i]||p.districts[0];
     const {kind:k,x,z,w,d}=a;
+    if(p.western){
+      const primary=i===0,scale=Math.min(primary?1.65:1.23,w/75,d/73);
+      const span=primary?.105:a.role==='market'?.072:.087;
+      return {look:local(t,x*.001,z*.001,span*scale*ratio,.37,primary?.305:.39),label:a.title};
+    }
     if(p.eastern){
       const scale=Math.min(1.38,w/54,d/48),hall=a.role==='hall'||a.role==='guest';
       const span=hall?.074:a.role==='tower'?.058:a.role==='store'?.103:.059;
@@ -162,7 +168,7 @@
       return local(t,a.x*.001,a.z*.001,.164*ratio,t.name==='襄阳'?-.39:.39,.167);
     }
     case 'hall':{
-      if(p.eastern)return detailPose(ctx,id,'district/0').look;
+      if(p.builders)return detailPose(ctx,id,'district/0').look;
       const a=p.districts[0];
       return local(t,a.x*.001,(a.z-a.d*.111)*.001,(a.kind==='palace'?.228:.163)*ratio,.59,.268);
     }

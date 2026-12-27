@@ -38,7 +38,7 @@ function balance(save){
 }
 test('全图测绘可逆，四向主路通门，关城临街补建位都在城内',()=>{
   assert.equal(sites.length,table.length);
-  assert.equal(sites.reduce((n,o)=>n+o.lots.length,0),1099);
+  assert.equal(sites.reduce((n,o)=>n+o.lots.length,0),1307);
   assert.equal(new Set(sites.map(o=>o.turn)).size,4);
   for(const [i,site] of sites.entries()){
     assert.equal(site.id,i);
@@ -92,7 +92,7 @@ test('各势力开局均可轮换全部己方城关，逐城加载实体，拒�
       assert.ok(send('edit',{k:10,ids:[345]}).msg.includes('保护'));
     }
   }
-  assert.equal(seen.size,241);
+  assert.equal(seen.size,272);
 });
 test('切城暂停街景，工程、水井、人口与收支继续走同一个时钟',()=>{
   const a=run(),b=run();

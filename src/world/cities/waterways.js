@@ -177,7 +177,7 @@
       }
     }
     for(const s of p.spans)span(b,s,rand,lantern);
-    if(p.eastern)return;
+    if(p.builders)return;
     // A gate precinct extends beyond the curtain, with a small court
     // for porters, stalls, luggage, a well and a shaded roadside shelter.
     for(const gate of p.gates){
