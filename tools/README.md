@@ -129,6 +129,7 @@ node tests/columns.cjs
 node tests/realm-cities.cjs
 node tests/live.cjs
 node tests/governance.cjs
+node tests/rivals.cjs
 node tests/live-build.cjs
 node tests/roads.cjs
 node tests/landscape.cjs
@@ -148,6 +149,8 @@ node tests/catalog.cjs
 - `node tests/landscape-fps.cjs` 单独运行战役模式下的十组平移、旋转和缩放测试，记录实际绘制尺寸、平均帧率、P95 和最长帧间隔。比较版本时使用相同浏览器和设备，关闭其他渲染测试。
 - `landscape.cjs` 在横屏和竖屏读取官道遮罩，核对路心至路肩的距离、草根与地形的高度差、草石批次上限、气候差异和跨区返回后的植被位置。切换四季时也检查远景是否关闭近处的草丛和碎石。
 - `governance.cjs` 用键鼠、触屏从成都开局，核对草案推算、用地规划、工费不足后复工、两旬织锦、施令范围、辖城总账、读档及小屏布局。设置 `GOV_SHOTS` 为本地输出目录可保存实机截图。
+- `rivals.cjs` 通过浏览器检查诸侯动向、增援预览、议和撤令和真实敌军抵达后的守城部署。设置 `RIVAL_SHOTS` 可导出实机截图。测试只加速 Worker 的时钟。
+- `rivals.test.js` 检查九个剧本的开工、调粮、预警、改令、集结、驰援、接管与跨季读档。`src/campaign/rivals.js` 负责决策，城建、招募和出兵仍由 `simulation.js` 与 `armies.js` 记账，`intelligence.js` 读取战役快照来展示军情。
 - `governance.test.js` 使用战役默认的规划与城令流程。`live.test.js`、`roads.test.js` 和 `realm.test.js` 以 `legacyEdits` 重放旧版工程，用于保留对旧档、几何、路网和生产规则的测试。浏览器的战役 Worker 始终依照规划审办。
 - `live-build.cjs` 检查营造栏的鼠标和键盘预览、数字键选取、留地、在建、限建与工曹折价，并验证不同屏宽下的触屏操作和北郊最下排地块能否点到。
 - `live-hud.cjs` 分别检查本机与离线顶栏的时令、倍速、明细跳转、关闭时的误拆保护、触屏布局和大额库存。测试用的跨季存档只写入独立浏览器上下文。

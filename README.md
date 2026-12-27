@@ -28,7 +28,9 @@ Send 10,000 men north at a steady pace (稳进) and the march costs 15,000 ratio
 
 ![Three days into the march from Hanzhong to Tianshui. The green line follows the army’s route across the Qinling Mountains.](docs/readme/hanzhong.jpg)
 
-While your army is on the road, rival rulers are moving theirs. Follow the column (随军) or send reinforcements from a nearby city. When the armies meet, the campaign clock stops and you take command on the battlefield.
+While Zhang Fei marches north, a second front can open in the south. Open **外交 → 察看动向** to [check a rival’s plans](docs/guide.md#诸侯动向). Each ruler issues city ordinances, pays for construction, recruits soldiers and moves reserves along the same roads you use. Reinforce a threatened city early enough and the attacker may call off the march.
+
+Follow a column (随军) to watch it cross the mountains. When an enemy reaches one of your cities, the campaign clock stops and you take command on the battlefield.
 
 Keep Zhang Fei near the front and troops within his command radius lose 20% less morale when hit. Lead a [cavalry charge](docs/screenshots/野战战马冲锋.webp) around the enemy flank and your infantry may lose that protection.
 

@@ -8,6 +8,7 @@ function chengduSimulation(send,options){
   const makeWorks=typeof module==='undefined'?chengduWorks:require('../city/works.js').chengduWorks;
   const makeRoads=typeof module==='undefined'?liveRoads:require('../city/roads.js').liveRoads;
   const makeArmies=typeof module==='undefined'?liveArmies:require('./armies.js').liveArmies;
+  const makeRivals=typeof module==='undefined'?campaignRivals:require('./rivals.js').campaignRivals;
   const makeBattle=typeof module==='undefined'?liveBattle:require('../battle/simulation.js').liveBattle;
   const works=makeWorks(),{width:W,height:H,size:N,gate}=works;
   const book=typeof module==='undefined'?chengduCatalog():require('../city/catalog.js').chengduCatalog();
@@ -35,7 +36,7 @@ function chengduSimulation(send,options){
     const online=grid.map((k,i)=>k===1?dist[i]>=0:k>1&&graph[i].some(j=>dist[j]>=0));
     return {online,dist,queue};
   }
-  let world,links,sitesByCity,officers,districts,armies,active,roadAtlas,battleEngine,fieldKernel;
+  let world,links,sitesByCity,officers,districts,armies,rivals,active,roadAtlas,battleEngine,fieldKernel;
   let speed=0,focus=true,hidden=false,building=false,clock=0,last=0,showTraffic=true;
   let battleNotice='',waitingForField=false;
   // The follow camera covers about 76 m. An ordinary campaign second can
@@ -157,7 +158,7 @@ function chengduSimulation(send,options){
       if(Array.isArray(stored.builds))s.builds=stored.builds.filter(b=>Number.isInteger(b?.i)&&occupied(b.i)>1&&Number.isInteger(b.due));
       if(Array.isArray(stored.training))s.training=stored.training.filter(b=>Number.isInteger(b?.n)&&b.n>0&&Number.isInteger(b.due));
       const charter=council.restore(s,realm.day,stored.civic,occupied);
-      if(charter&&city.f===realm.player){
+      if(charter&&city.f===(stored.civic.issuedBy??realm.player)){
         charter.removals=charter.removals.filter(r=>r.i!==gate);
         s.civic=charter;
       }
@@ -165,23 +166,31 @@ function chengduSimulation(send,options){
     }
     function record(full){
       return {...s,grid:full||s.grid!==base?s.grid:undefined,
+        civic:s.civic&&city.f!==realm.player?{...s.civic,issuedBy:city.f}:s.civic,
         infill:full||s.infill.some(Boolean)?s.infill:undefined,
         roads:full||s.roads.length?s.roads:undefined,parcels:full||s.parcels.length?s.parcels:undefined};
     }
-    let sites,waterRange,waterPreview,waterKey,distances,entrances,live,stats,survey,openRoads;
+    let sites,waterRange,waterPreview,waterKey,distances,entrances,live,stats,survey,openRoads,streetDistances;
     let paths=[],travellers=[],detail=null,area=null,plan=null,access=null,transport=null,openSegments=null;
     function roadPlan(grid=s.grid,roads=s.roads,parcels=s.parcels){
       area??=roadAtlas.district(detail||makeWorks(site));
       return area.plan(grid,roads,parcels);
     }
     const note=msg=>{
-      if(realm!==world)return;
+      if(realm!==world||city.f!==realm.player)return;
       // Routine background production is visible in its own ledger. Only
       // news about managed districts and strategic events enter the log.
       if(realm.cityId===id||s.grid!==base||s.infill.some(Boolean)||s.roads.length||s.parcels.length)report(city.name+' · '+msg,id);
     };
-    function rebuild(){
-      survey=null;
+    // A governor fills existing street frontages one lot at a time.
+    // Retain only the distance and connection arrays, never the geometry
+    // graph. Re-survey on a road edit, parcel, new well or new household.
+    let streetSurvey,checkedPlots;
+    function rebuild(sameServices=false){
+      survey=streetDistances=null;
+      const background=!detail&&city.f!==realm.player&&!s.parcels.length;
+      if(!sameServices||!background)streetSurvey=checkedPlots=null;
+      const reuse=!!streetSurvey;
       const extended=s.roads.length||s.parcels.length;
       const simple=!detail&&!extended&&s.grid===base&&!s.infill.some(Boolean)&&!s.builds.length;
       const cached=simple&&baselines.get(base);
@@ -193,17 +202,24 @@ function chengduSimulation(send,options){
       const active=uses();
       for(const item of s.builds)active[item.i]=0;
       for(const i of s.civic?.plots||[])active[i]=0;
-      plan=detail||extended?roadPlan():null;
+      plan=!reuse&&(detail||extended)?roadPlan():null;
       // A surveyed line can already be zoned, but no carts or water may
       // cross it before the public works crew has opened it to traffic.
       const roads=s.roads.filter(r=>!r.order);
-      transport=roads.length===s.roads.length?plan:roadPlan(s.grid,roads);
+      transport=reuse||roads.length===s.roads.length?plan:roadPlan(s.grid,roads);
       openSegments=roads;
-      access=extended?transport.connect():null;
+      access=extended?streetSurvey||transport.connect():null;
+      if(background&&access&&!reuse){
+        const {online,dist,open,second}=access;
+        // Only empty plots beside a working street can be filled by the
+        // automated planner. Marking them accessible does not activate them.
+        streetSurvey={dist,open,second,online:online.map((ok,i)=>ok||!s.grid[i]&&graph[i].some(j=>dist[j]>=0))};
+      }
       let serial=0;
       openRoads=s.roads.map(r=>r.order?false:access.open[serial++]);
       const net=access||network(active.slice(0,N));
       distances=net.dist;
+      if(extended)streetDistances=distances;
       live=active.map((k,i)=>!!k&&(i<N?net.online[i]:i<townEnd||access.on(i)));
       const counts=tools.map(()=>0),placed=tools.map(()=>0),pending=tools.map(()=>0),planned=tools.map(()=>0);
       sites=tools.map(()=>[]);
@@ -225,7 +241,7 @@ function chengduSimulation(send,options){
         const {id:ignored,...summary}=stats;
         baselines.set(base,{sites,stats:summary});
       }
-      if(detail||counts[11])waterRange=waterNetwork(active);
+      if(!reuse&&(detail||counts[11]))waterRange=waterNetwork(active);
       waterKey=null;
       if(s.civic?.plots.length)survey=plotAccess(net);
       if(detail){
@@ -338,7 +354,7 @@ function chengduSimulation(send,options){
     // lots, walk the road graph from the actual courtyard gates, not through
     // the back wall of the neighbour. Inner streets form a separate network.
     function waterNetwork(active){
-      const range={},fronts=works.entrances(s.grid.map(v=>v||11),distances);
+      const range={},fronts=works.entrances(detail?s.grid.map(v=>v||11):s.grid,distances);
       const houses=sites[2].map(i=>({i}));
       const byRoad=new Map();
       for(const {i} of houses){
@@ -533,18 +549,22 @@ function chengduSimulation(send,options){
     // courtyards, new ribbon roads and the gate approaches need a player plan.
     // Check the very same collision, water and boundary rules as a pointer.
     function availableSites(list=false){
-      const model=detail||makeWorks(site),outline=plan||roadPlan();
-      const net=access||(s.roads.length||s.parcels.length?roadPlan(s.grid,s.roads.filter(r=>!r.order)).connect():network(s.grid));
-      const chosen={},checked=new Map(),rooms=[];
+      let model=detail,outline=plan;
+      const distanceToGate=streetDistances||distances||network(s.grid).dist;
+      const chosen={},rooms=[];
+      // Fixed-size grid neighbours cannot encroach on one another. A
+      // custom parcel, removal or road stroke always invalidates the map.
+      const checked=checkedPlots??=new Map();
       for(let i=0;i<N;i++){
         const x=i%W,y=Math.floor(i/W);
         if(s.grid[i]||!x||x>=W-1||!y||y>=13||y===12&&(x===7||x===11)||site.clear?.includes(i))continue;
         if(!list&&s.civic?.kept.includes(i))continue;
-        if(!graph[i].some(j=>s.grid[j]===1&&net.dist[j]>=0))continue;
+        if(!graph[i].some(j=>s.grid[j]===1&&distanceToGate[j]>=0))continue;
         rooms.push({i,x,y});
       }
       function valid({i,x,y}){
         if(!checked.has(i)){
+          model??=makeWorks(site);outline??=roadPlan();
           const {o,error}=outline.plot(model.point(x,y));
           checked.set(i,!error&&o?.id===i);
         }
@@ -640,7 +660,8 @@ function chengduSimulation(send,options){
     }
     function commission(){
       const c=s.civic;
-      if(!c||!council.bands[c.law.works].teams)return false;
+      const band=c&&council.bands[c.law.works];
+      if(!band||s.builds.length>=band.teams||s.gold<=council.floor||c.account.spent>=band.limit)return false;
       const {next}=council.propose(s,stats,c,surveyLand(c.law.auto));
       if(!next)return false;
       const {k,i,road,price,days,crew}=next,due=realm.day+days;
@@ -664,7 +685,7 @@ function chengduSimulation(send,options){
       s.gold-=price;c.account.spent+=price;
       if(k!==10)c.account.started.push(k);
       if(realm.cityId===id)note((k===10?'迁拆'+names[next.target]:names[k]+'动工')+'，用 '+price+' 金，征民夫 '+crew+' 人。');
-      rebuild();
+      rebuild(k!==10&&road==null&&i<N);
       return true;
     }
     function edit(ids,k,planning=false){
@@ -804,6 +825,16 @@ function chengduSimulation(send,options){
       if(tools[k].width&&!openRoads.at(-1))msg+=' · 尚未接通官道或城门';
       note(msg);return msg;
     }
+    // The secondary gate is a surveyed, reserved approach to the transverse
+    // street. An offscreen governor must pass the same road and land checks
+    // as an interactive stroke. No terrain mesh is needed to submit a plan.
+    function connectGate(){
+      if(stats.second||s.roads.some(r=>r.order)||s.grid[ix(11,11)]!==1)return;
+      const model=detail||makeWorks(site);
+      plan??=roadPlan();
+      construct({k:1,a:model.point(11,11),b:model.point(11,14)},true);
+      if(!detail)plan=area=null;
+    }
     // Between construction, training, settlement and harvest dates the
     // same net food flow applies. No graph searches or households per tick.
     function day(){
@@ -818,7 +849,9 @@ function chengduSimulation(send,options){
         const done=s.builds.filter(b=>b.due<=realm.day);
         for(const r of opened){delete r.due;delete r.order}
         account?.done.push(...done.map(b=>occupied(b.i)),...opened.map(r=>r.k||1));
-        s.builds=s.builds.filter(b=>b.due>realm.day);rebuild();changed=true;
+        s.builds=s.builds.filter(b=>b.due>realm.day);
+        rebuild(!opened.length&&done.every(b=>b.i<N&&occupied(b.i)!==2&&occupied(b.i)!==11));
+        changed=true;
         if(account){
           if(realm.cityId===id)note([...done.map(b=>names[occupied(b.i)]),...opened.map(r=>names[r.k||1])].join('、')+'落成。');
         }else{
@@ -1000,15 +1033,41 @@ function chengduSimulation(send,options){
       return {...planView(grid),names,candidates,anchors,facilities,mesh};
     }
     rebuild();
-    return {s,record,day,warm,cool,economy,household,govern,edit,construct,wellAt,layout,traffic,poses,uses,
-      decree,succession,surveyLand,withdraw,availableSites,planView,
+    // Only surface the next completion and the last opening. A province
+    // must not copy a full building grid or ledger into every UI frame.
+    function province(){
+      const civic=s.civic,law=civic?.signed?civic.law:null;
+      let works=s.builds.length,planned=civic?civic.plots.length+civic.removals.length:0;
+      let due=Infinity,project=0;
+      for(const b of s.builds)if(b.due<due){due=b.due;project=occupied(b.i)}
+      for(const r of s.roads)if(r.order){
+        if(r.due){
+          works++;
+          if(r.due<due){due=r.due;project=r.k||1}
+        }else planned++;
+      }
+      return {pop:s.pop,food:s.food,gold:s.gold,aim:law?.aim??null,
+        market:stats.merchants>0,barter:law?.grain===1,grain:law?.grain,draft:law?.draft,
+        works,planned,project,next:works?due-realm.day:0,opened:civic?.history[0]?.done.at(-1),
+        village:s.village,net:stats.net,trade:stats.trade,offline:stats.offline,trained:s.trained,stable:stats.ops[22],depot:stats.ops[24]};
+    }
+    return {s,record,province,day,warm,cool,economy,household,govern,edit,construct,wellAt,layout,traffic,poses,uses,
+      decree,succession,surveyLand,withdraw,availableSites,planView,connectGate,
       get stats(){return stats},get waterPreview(){return waterPreview},get moving(){return travellers.length>0}};
   }
   // The selected district stays at the top level to accept original v1
   // Chengdu campaigns. Never save terrain, meshes, viewport or tool state.
+  // Only clock-only hours and frames inside a battle reuse this frozen
+  // suffix. Every new day, arrival, city switch and accepted order goes
+  // through serialize(). Both paths produce the same standalone v2 JSON.
+  let savedDistricts;
   function serialize(){
-    return JSON.stringify({...world,phase:world.armies.length?clock/hourMs:0,...active.record(true),
-      districts:districts.map((d,i)=>i===world.cityId?null:d.record(false))});
+    savedDistricts=JSON.stringify(districts.map((d,i)=>i===world.cityId?null:d.record(false)));
+    return movingSave();
+  }
+  function movingSave(){
+    const head=JSON.stringify({...world,phase:world.armies.length?clock/hourMs:0,...active.record(true)});
+    return head.slice(0,-1)+',"districts":'+savedDistricts+'}';
   }
   // V1 retained the number posted abroad, but dropped the posting details
   // on arrival. Match registrations to existing garrisons, never add troops.
@@ -1064,7 +1123,8 @@ function chengduSimulation(send,options){
       return {...c,rank:c.rank??defaults?.atlas.places[i].rank??3,kind:c.kind??defaults?.atlas.places[i].kind,
         f:old?.f??era.owners[i],troops,stock:old?.stock??Math.floor(troops*2.4),
         tax:old?.tax??0,hero:old?.hero??era.heroes[i],morale:old?.morale??c.morale,wall:old?.wall??c.wall,
-        posts:old?.posts||{},appointed:old?.appointed||0};
+        posts:old?.posts||{},appointed:old?.appointed||0,
+        taken:Number.isInteger(old?.taken)&&old.taken>=0&&old.taken<=load.day?old.taken:undefined};
     });
     const cityId=load?(load.v===1?8:load.cityId):home;
     const day=load?.day||0,hour=Number.isInteger(load?.hour)&&load.hour>=0&&load.hour<24?load.hour:8;
@@ -1091,10 +1151,13 @@ function chengduSimulation(send,options){
       world.battle=null;speed=0;clock=0;
       if(!world.cities.some(c=>c.f===world.player))world.status='lost';
       else if(world.cities.every(c=>c.f===world.player))world.status='won';
+      if(world.status==='playing'&&battle.councilDue)rivals.advance();
+      else rivals.reconsider();
     };
     battleEngine=makeBattle(world,officers,era.factions,completeBattle);
     if(fieldKernel)battleEngine.useKernel(fieldKernel);
     armies=makeArmies(world,links,book,officers,districts,report,era.factions,battleEngine);
+    rivals=makeRivals(world,links,book,council,officers,districts,armies,report,era.factions,load?.rivals);
     battleEngine.restore();
     // Keep an in-progress save at its exact time and speed until the
     // restored field is visible. This transient flag is never serialized.
@@ -1107,22 +1170,17 @@ function chengduSimulation(send,options){
     if(escort&&!world.armies.some(m=>m.mid===escort))escort=0;
     const {s,stats}=active;
     const data={scenarioId:era.id,fraction:clock/hourMs,day,hour:world.hour,calendar:calendar(day),cityId,epoch,player,status,difficulty,peace,cooldown,loyalty,
-      civic:s.civic||null,survey:active.surveyLand(true),reviewDay,reviewReady,
+      civic:s.civic||null,survey:active.surveyLand(true),reviewDay,reviewReady,rivals:rivals.summary(),
       gold:s.gold,food:s.food,pop:s.pop,stats,trained:s.trained,target:s.target,
       silk:s.silk,brocade:s.brocade,reserve:s.reserve,arms:s.arms,costs:stats.prices,days:stats.days,
       policy:s.policy,advisor:s.advisor,training:s.training,builds:s.builds,village:s.village,
       streak:s.streak,armies:world.armies,log,msg,speed:world.battle?0:rate(),focus,
       threats:world.armies.map((_,i)=>i).filter(i=>{
         const m=world.armies[i];
-        return m.f!==player&&cities[m.to].f===player&&peace[m.f]<=m.due;
+        return m.f!==player&&cities[m.to].f===player&&!armies.supporting(m)&&peace[m.f]<=m.due;
       }).sort((a,b)=>world.armies[a].due-world.armies[b].due||(world.armies[a].startHour||0)-(world.armies[b].startHour||0)),
       cities:cities.map(c=>[c.troops,c.stock,c.f,c.morale,c.tax,c.wall,c.hero,c.appointed]),
-      provinces:districts.map(({s,stats})=>({pop:s.pop,food:s.food,gold:s.gold,aim:s.civic?.signed?s.civic.law.aim:null,
-        market:stats.merchants>0,barter:s.civic?.signed&&s.civic.law.grain===1,
-        works:s.builds.length+s.roads.filter(r=>r.order&&r.due).length,
-        planned:s.civic?s.civic.plots.length+s.civic.removals.length+s.roads.filter(r=>r.order&&!r.due).length:0,
-        next:s.builds.length||s.roads.some(r=>r.order&&r.due)?Math.min(...s.builds.map(b=>b.due),...s.roads.filter(r=>r.order&&r.due).map(r=>r.due))-day:0,
-        village:s.village,net:stats.net,trade:stats.trade,offline:stats.offline,trained:s.trained,stable:stats.ops[22],depot:stats.ops[24]}))};
+      provinces:districts.map(d=>d.province())};
     if((layout||pendingLayout)&&!focus){
       pendingLayout=true;
       Object.assign(data,active.planView());
@@ -1138,19 +1196,36 @@ function chengduSimulation(send,options){
   }
   function day(interactive=false){
     if(world.status!=='playing')return false;
-    world.day++;world.phase=0;armies.advance(interactive);
+    world.day++;world.phase=0;armies.provision();
     let changed=false;
     for(const d of districts){
       if(d.day()&&d===active)changed=true;
     }
     if(world.day%10===0){
       council.exchange(districts,world.cities,links);
-      for(const d of districts)if(d.s.civic)council.close(d.s,world.day);
+      for(const d of districts)if(d.s.civic){
+        council.close(d.s,world.day);
+        if(world.cities[d.stats.id].f!==world.player)d.s.civic.history.length=1;
+      }
+    }
+    // Finish the day's training and demobilisation before copying a
+    // garrison onto the field. An interactive battle suspends the council,
+    // including across a save, without settling any district a second time.
+    armies.arrivals(interactive);
+    if(world.status==='playing'&&!world.battle)rivals.advance();
+    else{
+      if(world.battle)world.battle.councilDue=true;
+      rivals.reconsider();
     }
     return changed;
   }
   function advanceHours(hours,interactive=false){
     let changed=false;
+    // A previous field can have interrupted two arrivals at the same hour.
+    if(hours>0&&world.armies.length&&armies.arrivals(interactive)){
+      rivals.reconsider();
+      if(world.battle)return false;
+    }
     while(hours>0&&world.status==='playing'){
       // Jump to the next midnight or arrival. Empty hours never run the city economies.
       const end=Math.min(24,world.hour+hours);
@@ -1166,10 +1241,10 @@ function chengduSimulation(send,options){
         }
         if(world.battle)break;
       }
-       else if(world.armies.length){
-         armies.arrivals(interactive);
-         if(world.battle)break;
-       }
+      else if(world.armies.length){
+        if(armies.arrivals(interactive))rivals.reconsider();
+        if(world.battle)break;
+      }
     }
     if(world.cities[world.cityId].f!==world.player)building=false;
     if(reviewDay&&(world.battle||world.cities[world.cityId].f!==world.player))reviewDay=speed=0;
@@ -1267,6 +1342,7 @@ function chengduSimulation(send,options){
       return;
     }
     if(type==='march'){
+      if(world.battle)return snapshot(false,'战场进行中',false);
       const before=world.sequence;
       world.phase=clock/hourMs;
       const msg=armies.dispatch(m.from,m.to,m.n,m.tid,world.player,m.manual===true);
@@ -1332,7 +1408,7 @@ function chengduSimulation(send,options){
     }else if(type==='policy'||type==='advisor')msg=active.govern(type,m.id);
     else if(type==='levy'||type==='ship')return snapshot(false,'请在城政中议定兵役与军输。',false);
     else if(type==='governor')msg=armies.governor(city.id,m.hero);
-    else if(type==='truce')msg=armies.truce(city.id,m.f);
+    else if(type==='truce'){msg=armies.truce(city.id,m.f);rivals.reconsider()}
     else return;
     snapshot(false,msg);
   }
@@ -1343,7 +1419,7 @@ function chengduSimulation(send,options){
       if(!waitingForField&&battleEngine.tick(elapsed/1000)){
         // The strategic clock is frozen. Keep the autosave current
         // without rebuilding every city's UI on each simulation tick.
-        if(world.battle)send({battleOnly:true,epoch,battle:world.battle,save:serialize()});
+        if(world.battle)send({battleOnly:true,epoch,battle:world.battle,save:movingSave()});
         else{
           const notice=battleNotice;battleNotice='';
           snapshot(false,notice,true);
@@ -1360,7 +1436,7 @@ function chengduSimulation(send,options){
       const dayBefore=world.day,forces=world.armies.length;
       layout=advanceHours(hours,true);
       if(dayBefore!==world.day||forces!==world.armies.length||layout)snapshot(layout);
-      else send({timeOnly:true,epoch,fraction:clock/hourMs,hour:world.hour,calendar:calendar(world.day),save:serialize()});
+      else send({timeOnly:true,epoch,fraction:clock/hourMs,hour:world.hour,calendar:calendar(world.day),save:movingSave()});
     }
     if(!hours&&world.armies.length)send({travel:clock/hourMs,epoch});
     if(focus&&showTraffic&&active.moving&&!layout)send({agents:active.poses(),epoch});

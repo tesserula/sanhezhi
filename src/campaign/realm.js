@@ -3,7 +3,7 @@
  * The browser only selects a seat, presents estimates and submits commands. */
 function liveRealm(helpers){
   'use strict';
-  const {button,row,fill,book,rules,getState,post,enter,select,route,reset,manual}=helpers;
+  const {button,row,fill,book,rules,intel,getState,post,enter,select,route,reset,manual}=helpers;
   const bar=document.createElement('nav');
   bar.id='realm-bar';bar.className='framed';bar.hidden=true;bar.setAttribute('aria-label','天下军政');
   atlas.append(bar);
@@ -34,7 +34,9 @@ function liveRealm(helpers){
     const info=st.provinces[c.id];
     const arrivals=st.armies.filter(m=>m.from===c.id||m.to===c.id);
     const makeButton=(i)=>button('select:'+i,(G.crossesSea(c.id,i)?'渡海 · ':'')+s.cities[i].name,s.cities[i].f!==s.player?'hostile':'');
-    return '<div class="l-title">'+c.name+'军情 <small>'+F[c.f].name+'军 · '+(front(c)?'前线':'腹地')+'</small></div>'+
+    const title=mine?'<div class="l-title">'+c.name+'军情 <small>'+F[c.f].name+'军 · '+(front(c)?'前线':'腹地')+'</small></div>':
+      intel.local(c,st,front(c));
+    return title+
       (mine&&(!here||atlas.classList.contains('faraway'))?home(c.id):'')+
       row('驻军',fmt(c.troops)+' 人')+row('军仓',fmt(st.cities[c.id][1])+' 份')+
       meter('士气',c.morale,'#dbab72')+meter('城防',c.wall,'#88b6d9')+
@@ -134,7 +136,7 @@ function liveRealm(helpers){
         !friendly&&st.peace[b.f]>st.day?'停战尚余 '+(st.peace[b.f]-st.day)+' 日':'';
       $('#r-total').textContent=fmt(n)+' 人';$('#r-left').textContent='留守 '+fmt(Math.max(0,a.troops-n));
       $('#estimate').innerHTML=row(G.crossesSea(a.id,b.id)?'渡海行军':'行程',days+' 日后抵达')+row('耗粮 / 军仓',fmt(cost)+' / '+fmt(a.stock))+
-        (friendly?'':row('预估胜算',chance+'%')+'<p>'+book.tactics[tactic].desc+'。按抵达时兵力结算。</p>')+
+        (friendly?intel.reliefEstimate(b.id,days,st):row('预估胜算',chance+'%')+'<p>'+book.tactics[tactic].desc+'。按抵达时兵力结算。</p>')+
         (err?'<p class="warn">'+err+'</p>':'');
       confirm.disabled=!!err;confirm.textContent=friendly?'确认增援':'确认出征';
     };
@@ -157,13 +159,14 @@ function liveRealm(helpers){
   }
   function diplomacy(){
     const st=getState();
-    modal('天下形势','<div class="r-factions">'+F.map((f,i)=>{
+    modal('天下形势',intel.bulletins(st)+'<div class="r-factions">'+F.map((f,i)=>{
       const owned=ownCities(i);
       const wait=st.cooldown[i]-st.day,peace=st.peace[i]-st.day;
       const status=i===s.player?'我军':!owned.length?'已覆灭':peace>0?'停战 '+peace+' 日':wait>0?'交战 · '+wait+' 日后可议和':'交战中';
       const total=owned.reduce((v,c)=>v+c.troops,0)+st.armies.filter(m=>m.f===i).reduce((v,m)=>v+m.n,0);
       return '<section class="r-faction f'+i+'"><div>'+emblem(i)+'<b>'+f.lord+'</b><small>'+status+'</small></div>'+
         row('城池',owned.length+' 座')+row('兵力',fmt(total)+' 人')+
+        (i!==s.player&&owned.length?intel.badge(i,st):'')+
         (owned.length?button('roster:'+i,'查看城池','l-ledger'):'')+
         (i!==s.player&&wait<=0&&owned.length?(st.gold<2200?'<button disabled class="l-ledger">议和 · 缺 '+fmt(2200-st.gold)+' 金</button>':
           button('truce:'+i,'议和 · 2,200 金','l-ledger')):'')+'</section>';
@@ -203,8 +206,8 @@ function liveRealm(helpers){
       return button('route:'+i,art(9)+'<span>'+s.cities[m.to].name+'告急<small>'+F[m.f].name+'军 '+fmt(m.n)+' 人</small></span>'+
         '<b>'+G.remaining(s,m)+'后</b>'+icon('right'),'r-alert r-event');
     }).join('');
-    const entries=st.log.filter(l=>filter==='all'||(filter==='local'?l.id===st.cityId:['战','军','盟'].includes(l.type)));
-    modal('天下纪事',threats+'<div class="tactics">'+tab('journal:all','全部',filter==='all')+
+    const entries=st.log.filter(l=>filter==='all'||(filter==='local'?l.id===st.cityId:['战','军','盟','报'].includes(l.type)));
+    modal('天下纪事',threats+intel.bulletins(st)+'<div class="tactics">'+tab('journal:all','全部',filter==='all')+
       tab('journal:local',current().name,filter==='local')+tab('journal:war','军报',filter==='war')+'</div>'+
       (entries.map(l=>{
         const c=s.cities[l.id],body='<small>第 '+(l.day+1)+' 日'+(l.hour==null?'':' '+hourText(l.hour))+'</small><span>'+escapeHtml(l.msg)+'</span>';
@@ -212,12 +215,17 @@ function liveRealm(helpers){
         return button((c.f===s.player?'enter:':'select:')+c.id,body+icon('right'),'r-event');
       }).join('')||'<p>暂无纪事。</p>'),'','wide');
   }
+  function marchLabel(m,b){
+    const help={rally:'集结',rescue:'驰援',guard:'增防'}[m.purpose];
+    if(help)return b.f===m.f?help:'目的地易手，抵达后撤回';
+    return b.f===m.f?'增援':book.tactics[m.tid].name;
+  }
   function listArmies(){
     const st=getState();
     modal('各路行军','<div class="l-candidates">'+(st.armies.map((m,i)=>{
       const a=s.cities[m.from],b=s.cities[m.to];
       return button('route:'+i,'<span>'+emblem(m.f)+'<b>'+a.name+' → '+b.name+'</b><small>'+(G.crossesSea(a.id,b.id)?'渡海 · ':'')+fmt(m.n)+' 人 · '+
-        (b.f===m.f?'增援':book.tactics[m.tid].name)+'</small></span><strong>'+G.remaining(s,m)+'后</strong>','l-officer');
+        marchLabel(m,b)+'</small></span><strong>'+G.remaining(s,m)+'后</strong>','l-officer');
     }).join('')||'<p>暂无在途军队。选中己方城池，在军务中向相邻城池派兵。</p>')+'</div>');
   }
   const previews=new Map();
@@ -316,12 +324,14 @@ function liveRealm(helpers){
         if(all.length)enter(all[(i+n+all.length)%all.length].id);break;
       }
       case 'enter':dlg.close();enter(n);break;
-      case 'select':dlg.close();select(n);break;
+      case 'select':case 'scout':dlg.close();select(n,cmd==='scout');break;
       case 'armies':listArmies();break;
       case 'route':dlg.close();route(n);break;
       case 'log':journal();break;
       case 'journal':journal(arg);break;
       case 'diplomacy':diplomacy();break;
+      case 'intel':intel.visit(n);break;
+      case 'aid':if(s.cities[n]?.f===s.player)openArmy(null,n);break;
       case 'governors':governors();break;
       case 'governor':dlg.close();post('governor',{hero:n});break;
       case 'truce':modal('议和 · '+F[n].lord,'由'+current().name+'府库支付 2,200 金，双方停战九十日。',cancel()+button('peace:'+n,'确认议和','gold confirm'));break;

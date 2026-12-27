@@ -228,6 +228,11 @@ function chengduHud(root,helpers){
       log.classList.add('h-unread');
       log.setAttribute('aria-label','天下纪事，有新消息');
     }
+    const alert=data.threats.length>0||data.rivals.some(r=>r?.goal?.enemy===data.player);
+    log.classList.toggle('h-alarm',alert);
+    assign(log.querySelector('span'),alert?'军报':'纪事');
+    log.title=alert?'边境有军情，查看军报':'查看天下纪事';
+    log.setAttribute('aria-label',alert?log.title:log.classList.contains('h-unread')?'天下纪事，有新消息':'天下纪事');
     lastLog=event;lastDay=d;
     renderSheet();
   }

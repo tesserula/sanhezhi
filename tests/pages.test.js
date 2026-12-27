@@ -20,6 +20,7 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
     'src/main.js', 'src/launch.js', 'src/styles/launch.css', 'src/game.js', 'src/campaign/simulation.js', 'src/city/roads.js', 'src/world/geography.js',
     'src/styles/base.css', 'src/styles/campaign.css', 'src/styles/battle.css',
     'src/city/governance.js', 'src/campaign/council.js', 'src/styles/council.css',
+    'src/campaign/rivals.js', 'src/campaign/intelligence.js', 'src/styles/intelligence.css',
     'src/battle/camera.js', 'src/battle/actors.js', 'src/battle/engine.js', 'assets/field.wasm', 'src/battle/motion.js', 'src/battle/rig.js', 'src/battle/equipment.js', 'assets/battle_faces.webp', 'assets/battle_gear.webp',
     'src/battle/infantry.js','assets/battle_sentinel_mid_mesh.bin','assets/battle_sentinel_far_mesh.bin',
     'assets/battle_archer_far_mesh.bin',

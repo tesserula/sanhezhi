@@ -11,7 +11,7 @@ async function startCampaign(){
     if(old?.v===2&&s.cities[old.cityId])opening=old.cityId;
     if(old?.v===1&&!read('shanhe.chengdu.legacy'))write('shanhe.chengdu.legacy',previous);
   }catch{}
-  const source=[chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,liveCurves,liveRoads,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
+  const source=[chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,campaignRivals,liveCurves,liveRoads,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   const worker=new Worker(url);
   URL.revokeObjectURL(url);
@@ -189,7 +189,8 @@ async function startCampaign(){
       enterCity(id);
       if(pending)pending.council=true;
     }});
-  const realm=liveRealm({button,row,fill,book,rules,getState:()=>state,post,enter:enterCity,select:selectLive,route:showRoute,reset:restart,manual});
+  const intel=campaignIntelligence({button,book,rules,model,getState:()=>state});
+  const realm=liveRealm({button,row,fill,book,rules,intel,getState:()=>state,post,enter:enterCity,select:selectLive,route:showRoute,reset:restart,manual});
   let mapReady;
   const campaignReady=new Promise(resolve=>{mapReady=resolve});
   // Install once, before the first battleReady. The Worker owns its own
@@ -345,10 +346,11 @@ async function startCampaign(){
       if(previous&&previous!==totals.textContent)glimmer(totals);
     }
     const danger=state.armies[state.threats[0]];
-    news.classList.toggle('r-alert',!!danger);
-    const localNews=state.log.find(l=>l.id===town.id||['战','军','盟'].includes(l.type));
+    const warning=!danger&&intel.warnings(state)[0];
+    news.classList.toggle('r-alert',!!(danger||warning));
+    const localNews=state.log.find(l=>l.id===town.id||['战','军','盟','报'].includes(l.type));
     const message=danger?s.cities[danger.to].name+'告急 · '+F[danger.f].name+'军 '+G.remaining(s,danger)+'后抵达':
-      localNews?.msg||town.name+suburb+' · 在册 '+fmt(state.pop)+' 人';
+      warning?.text||localNews?.msg||town.name+suburb+' · 在册 '+fmt(state.pop)+' 人';
     if(news.title!==message){news.title=news.querySelector('span').textContent=message;glimmer(news)}
     townUI.scrollTop=changed?0:scroll;
     if(changed&&!reduced.matches)pane.animate([{opacity:.25,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:210});
@@ -753,19 +755,23 @@ async function startCampaign(){
   function restart(player,difficulty,scenarioId,save,id=G.scenario(scenarioId).factions[player].home){
     change('reset',id,'local',{player,difficulty,scenarioId,save,seed:Date.now()>>>0});
   }
-  function selectLive(id){
+  function selectLive(id,locate=false){
     if(!state||!s.cities[id]||pending)return;
     setBuilding(false);
     releaseColumn();
     const repeated=id===s.selected&&tab==='war'&&area==='map';
     if(repeated&&s.cities[id].f===s.player){enterCity(id);return}
     foldCity(false);s.selected=id;tab='war';
-    if(id!==town.id&&area!=='map'){command('map');return}
+    // An intelligence report can refer to a distant province beyond the
+    // overview, or behind the mobile toolbar. Centre the reported city.
+    if(locate){area='map';focusSite=null;layerStrip()}
+    else if(id!==town.id&&area!=='map'){command('map');return}
     refresh();updateMarkers();
-    if(ctx&&area==='map'&&marks.children[id].hidden){
+    if(ctx&&area==='map'&&(locate||marks.children[id].hidden)){
       const {x,z}=ctx.geo.towns[id];
-      terrain.glide({x,z,width:Math.max(180,Math.min(ctx.view.width,680)),elevation:1.14,yaw:0},480);
-    }
+      const width=locate?Math.max(300,Math.min(760,ctx.size().aspect*390)):Math.max(180,Math.min(ctx.view.width,680));
+      terrain.glide({x,z,width,elevation:1.14,yaw:0},480);
+    }else if(!ctx&&locate){draw();zoom=4;centerCity()}
   }
   window.liveSelect=selectLive;
   const convoy=document.createElement('aside');

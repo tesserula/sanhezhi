@@ -7,6 +7,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
   const {cities,player,peace,cooldown}=world;
   const army=f=>factions[f].name+'军';
   const own=f=>cities.filter(c=>c.f===f);
+  const supporting=m=>m.purpose==='rally'||m.purpose==='rescue'||m.purpose==='guard';
   const random=()=>((world.seed=(Math.imul(world.seed,1664525)+1013904223)>>>0)/4294967296);
   const treaty=(f,g)=>f!==g&&(f===player?peace[g]:g===player?peace[f]:0)>world.day;
   function disband(id,n,dead=false){
@@ -49,7 +50,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
       }else b.posts[id]=(b.posts[id]||0)+count;
     }
   }
-  function dispatch(from,to,n,tid=0,f=player,manual=false){
+  function dispatch(from,to,n,tid=0,f=player,manual=false,purpose){
     const a=cities[from],b=cities[to];
     if(!a||!b||a.f!==f||!links[from].includes(to))return '请从己方相邻城池发兵';
     if(!Number.isInteger(tid)||!book.tactics[tid])return '请选择战法';
@@ -61,8 +62,11 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     a.stock-=cost;
     const units=detach(a,n);
     world.armies.push({mid:++world.sequence,from,to,f,n,start:world.day,startHour:world.hour,startPhase:world.phase,due:world.day+days,tid,units,hero:a.hero,morale:a.morale,manual:!!manual&&f===player});
-    const msg=a.name+'发兵 '+n+'，'+days+' 日后抵达'+b.name;
-    report(msg,from,'军');return msg;
+    if(purpose)world.armies.at(-1).purpose=purpose;
+    const action=purpose==='rescue'?'驰援':purpose==='attack'?book.tactics[tid].name:'抵达';
+    const msg=(f===player?'':army(f)+'自')+a.name+'发兵 '+n+'，'+days+' 日后'+action+b.name;
+    if(purpose!=='rally'&&purpose!=='guard')report(msg,from,'军');
+    return msg;
   }
   function retreat(m,n){
     const a=cities[m.from];
@@ -74,7 +78,12 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     const a=cities[m.from],b=cities[m.to],f=m.f;
     if(b.f===f){
       arrive(b,m.n,m.units);
-      report(b.name+'收到援军 '+m.n+' 人。',b.id,'军');return;
+      if(m.purpose!=='rally'&&m.purpose!=='guard')report(b.name+'收到援军 '+m.n+' 人。',b.id,'军');
+      return;
+    }
+    if(supporting(m)){
+      // A support order is not permission to assault a newly hostile town.
+      retreat(m,m.n);report(b.name+'已易手，'+army(f)+'援兵撤回。',b.id,'军');return;
     }
     if(treaty(f,b.f)){
       retreat(m,m.n);report('停战生效，赴'+b.name+'的部队已撤回。',a.id,'盟');return;
@@ -94,7 +103,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     b.wall=Math.max(12,b.wall-(win?22:12));
     b.morale=Math.max(25,b.morale-10);
     if(win){
-      b.f=f;b.hero=-1;b.morale=Math.max(40,m.morale-8);
+      b.f=f;b.hero=-1;b.appointed=0;b.taken=world.day;b.morale=Math.max(40,m.morale-8);
       arrive(b,m.n-lost,m.units);
       const home=districts[b.id];
       home.s.training=[];home.s.target=0;home.s.advisor=0;home.s.policy=0;home.succession();
@@ -129,7 +138,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     b.morale=Math.max(25,b.morale-(result.winner==='attacker'?10:3));
     let msg;
     if(result.winner==='attacker'){
-      b.f=f;b.hero=-1;b.morale=Math.max(40,m.morale-8);arrive(b,attacker,m.units);
+      b.f=f;b.hero=-1;b.appointed=0;b.taken=world.day;b.morale=Math.max(40,m.morale-8);arrive(b,attacker,m.units);
       const home=districts[b.id];home.s.training=[];home.s.target=0;home.s.advisor=0;home.s.policy=0;home.succession();
       home.economy();
       const victory=result.reason==='retreat'?army(battle.defender.f)+'野战撤退，'+army(f)+'接管'+b.name:army(f)+'在'+b.name+'野战取胜';
@@ -150,16 +159,18 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     }
     return msg;
   }
-  function governor(id,hero){
+  function governor(id,hero,f=player){
     const city=cities[id];
-    if(!city||city.f!==player||!Number.isInteger(hero)||world.loyalty[hero]!==player||!officers[hero])return '此人不可任命';
+    if(!city||city.f!==f||!Number.isInteger(hero)||world.loyalty[hero]!==f||!officers[hero])return '此人不可任命';
     const previous=cities.find(c=>c.hero===hero);
+    if(previous&&previous.f!==f)return '此人不可任命';
     if(previous===city)return '此人已在任';
     if(city.appointed>world.day||previous?.appointed>world.day)return '太守到任未满一旬';
     if(previous){previous.hero=city.hero;previous.appointed=world.day+10}
     city.hero=hero;city.appointed=world.day+10;
     const msg=officers[hero].name+'出任'+city.name+'太守。';
-    report(msg,id,'令');return msg;
+    if(f===player)report(msg,id,'令');
+    return msg;
   }
   function truce(id,f){
     if(!Number.isInteger(f)||f===player||!own(f).length||cities[id]?.f!==player)return '请选择其他势力';
@@ -168,29 +179,6 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     if(local.gold<2200)return '本城府库不足 2,200 金';
     local.gold-=2200;peace[f]=world.day+90;cooldown[f]=world.day+210;
     const msg='与'+army(f)+'议和，停战九十日。';report(msg,id,'盟');return msg;
-  }
-  // Each AI considers border roads at a monthly council. It pays the same
-  // food, travel time and minimum garrison as the player.
-  function council(f){
-    const land=own(f);
-    if(!land.length)return;
-    const level=world.difficulty;
-    let best=null;
-    for(const a of land){
-      const n=Math.floor((a.troops-500)*.83/100)*100;
-      if(n<1300)continue;
-      for(const to of links[a.id]){
-        const b=cities[to];
-        if(b.f===f||treaty(f,b.f)||world.armies.some(m=>m.f===f&&m.to===to))continue;
-        const tid=level===2?1:0;
-        const {cost}=book.march(a,b,n,districts[a.id].stats,tid);
-        if(a.stock<cost)continue;
-        const strength=book.strength(a,b,n,tid,officers,factions);
-        const score=strength.attack/strength.defense+random()*.17;
-        if(score>[1.24,1.04,.91][level]&&(!best||best.score<score))best={from:a.id,to,n,score,tid};
-      }
-    }
-    if(best&&random()<[.46,.74,.95][level])dispatch(best.from,best.to,best.n,best.tid,f);
   }
   function arrivals(interactive=false){
     let resolved=false;
@@ -207,7 +195,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
     else if(cities.every(c=>c.f===player))world.status='won';
     return world.battle?'battle':true;
   }
-  function advance(interactive=false){
+  function provision(){
     for(const c of cities){
       const diff=Math.floor(c.farm*(factions[c.f].grain?2.25:1.8)-c.troops*.012);
       c.stock=Math.min(150000,Math.max(0,c.stock+diff));
@@ -217,11 +205,8 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
         if(c.stock&&c.wall<100)c.wall=Math.min(100,c.wall+(officers[c.hero]?.gov>=90?2:1));
       }
     }
-    arrivals(interactive);
-    if(world.status!=='playing')return;
     for(const [f,day] of peace.entries())if(day===world.day)report('与'+army(f)+'的停战期已满。',world.cityId,'盟');
-    if(world.day%30===0)for(let i=1;i<factions.length;i++)council((player+i)%factions.length);
   }
-  return {advance,arrivals,dispatch,governor,truce,battleResult};
+  return {provision,arrivals,dispatch,governor,truce,treaty,supporting,battleResult};
 }
 if(typeof module!=='undefined')module.exports={liveArmies};

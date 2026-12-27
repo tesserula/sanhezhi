@@ -109,7 +109,8 @@ async function exercise(browser,mobile){
     assert.equal(first.hour,0);
     assert.equal(first.civic.law.aim,2);
     assert.equal(first.civic.law.auto,false);
-    assert.ok(first.districts.every(d=>!d?.civic));
+    assert.ok(first.districts.every((d,id)=>first.cities[id].f!==first.player||!d?.civic));
+    assert.ok(first.districts.every((d,id)=>first.cities[id].f===first.player||d?.civic?.issuedBy===first.cities[id].f));
     assert.deepEqual([r.cash,r.stores,r.people],predicted);
     assert.deepEqual(r.started,[16,19]);
     assert.equal(r.spent,285);assert.deepEqual(r.done,[16]);
@@ -163,14 +164,14 @@ async function exercise(browser,mobile){
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).civic?.law.aim===1);
     const all=await save();
     assert.equal(all.day,20);
-    assert.equal(all.districts.filter(d=>d?.civic?.law.aim===1).length,all.cities.filter(c=>c.f===all.player).length-1);
+    assert.equal(all.districts.filter((d,id)=>all.cities[id].f===all.player&&d?.civic?.law.aim===1).length,all.cities.filter(c=>c.f===all.player).length-1);
     assert.equal(all.civic.history.length,2);
     await click('council:report');await click('review');
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shanhe.chengdu.1')).day===30);
     await dlg.locator('.c-history').waitFor();await click('c-tab:audit');
     await dlg.locator('.c-seat').first().waitFor();await layout(!mobile);
     assert.match(await dlg.locator('.c-aggregate').innerText(),/入账 44 \/ 44 城/);
-    const last=await save(),books=[last,...last.districts].filter(d=>d?.civic).map(d=>d.civic.history[0]);
+    const last=await save(),books=last.cities.filter(c=>c.f===last.player).map(c=>(c.id===last.cityId?last:last.districts[c.id]).civic.history[0]);
     assert.ok(books.some(h=>h.done.length));
     const shown=await dlg.locator('.c-net b').allInnerTexts();
     assert.deepEqual(shown.map(v=>Number(v.replace(/,/g,''))),['cash','stores','people'].map(k=>books.reduce((a,b)=>a+b[k],0)));

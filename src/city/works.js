@@ -41,12 +41,21 @@ function chengduWorks(site){
   // Prefer a working street, keeping the physical gate if a route is cut.
   function entrances(grid,dist){
     const fronts=new Int16Array(size).fill(-1);
+    // The same lane graph serves every offscreen construction site. Reuse
+    // four slots instead of allocating a set of arrays for each of 345 lots.
+    const roads=new Int16Array(4),open=new Int16Array(4);
     for(let i=0;i<size;i++){
       if(!(grid[i]>1))continue;
-      const roads=facing.map((_,j)=>neighbour(i,j)).filter(j=>grid[j]===1);
-      const open=dist?roads.filter(j=>dist[j]>=0):roads;
-      const sides=open.length?open:roads;
-      if(sides.length)fronts[i]=sides[0]===i+width?sides[0]:sides[Math.floor(rng(92821+1319*i)()*sides.length)];
+      let count=0,connected=0;
+      for(let side=0;side<4;side++){
+        const j=side===0?i+width:side===1?i+1:side===2?i-width:i-1;
+        if(j<0||j>=size||grid[j]!==1||side===1&&j%width===0||side===3&&i%width===0)continue;
+        roads[count++]=j;
+        if(dist&&dist[j]>=0)open[connected++]=j;
+      }
+      if(!count)continue;
+      const sides=connected?open:roads;
+      fronts[i]=sides[0]===i+width?sides[0]:sides[Math.floor(rng(92821+1319*i)()*(connected||count))];
     }
     return fronts;
   }
