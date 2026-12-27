@@ -109,8 +109,9 @@ npm run bench:rig
 
 ## GitHub Pages
 
-[在线版](https://yorkiemakoto.github.io/sanhezhi/) 由 `gh-pages` 分支根目录发布。推送 `main` 不会自动更新站点。
+推送到 `main` 后，[Deploy GitHub Pages](.github/workflows/pages.yml) 自动运行 `npm test` 和 `npm run build:pages`。只有两步都成功才会把 `dist/` 发布到[在线版](https://yorkiemakoto.github.io/sanhezhi/)。测试或构建失败时，线上保留上次发布的版本。
 
-1. 在本机运行 `npm run build:pages`，预览 `dist/` 中的游戏与图录。
-2. 确认 `origin` 和当前工作区内容后运行 `npm run deploy`。命令先运行测试，再把站点文件推送到 `origin/gh-pages`。内容未变化时跳过推送，整个过程不会切换源码分支。
-3. 首次部署自己的仓库时，在 **Settings → Pages** 选择 **Deploy from a branch**，指定 **gh-pages** 和 **/ (root)**。静态资源使用相对路径，可从项目子目录加载。
+- 本地预览可运行 `npm run build:pages` 和 `npm start`，打开 [dist/](http://127.0.0.1:4173/dist/)。
+- 在 [Actions → Deploy GitHub Pages](https://github.com/yorkiemakoto/sanhezhi/actions/workflows/pages.yml) 查看进度和日志。要重新发布，点 **Run workflow** 并选择 `main`，或用已登录的 GitHub CLI 运行 `npm run deploy`。两种方式都会构建远端 `main`，本机未推送的改动不会上线。
+- 在自己的仓库首次启用时，在 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。若 `github-pages` 环境限制了部署分支，请允许 `main`。工作流使用 GitHub 提供的临时凭据。
+- 若自己的仓库仍使用 **Deploy from a branch**，可选 `gh-pages` 的根目录并运行 `npm run deploy:branch`。此命令会测试本机工作区，将构建结果推送到 `origin/gh-pages`。本项目的自动发布流程不会更新该分支。

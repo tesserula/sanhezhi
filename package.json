@@ -13,7 +13,8 @@
     "bench:rig": "node tools/bench-battle.cjs --rig",
     "bench:world": "node tools/bench-world.cjs",
     "build:pages": "node tools/pages.cjs",
-    "deploy": "npm test && node tools/pages.cjs --publish",
+    "deploy": "gh workflow run pages.yml --ref main",
+    "deploy:branch": "npm test && node tools/pages.cjs --publish",
     "test": "node --test tests/*.test.js"
   }
 }

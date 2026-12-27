@@ -86,7 +86,7 @@ Click or press a key to start the soundtrack. Adjust music and effects separatel
 - `npm run build` creates a standalone offline copy named `山河志.html`.
 - `npm test` runs the simulation, map, combat and build tests.
 - `npm run bench:world`, `npm run bench:battle` and `npm run bench:rig` compare map preparation, troop movement and animation in JavaScript and [MoonBit](CONTRIBUTING.md#地图与战场的-moonbit-模块). Both WebAssembly modules ship with the game.
-- `npm run build:pages` generates a static site in `dist/`. See the [deployment guide](CONTRIBUTING.md#github-pages) for GitHub Pages.
+- `npm run build:pages` generates a static site in `dist/`. Each push to `main` [runs the tests and deploys to GitHub Pages](.github/workflows/pages.yml). See the [deployment guide](CONTRIBUTING.md#github-pages) for manual releases.
 
 Saves stay in your browser. The hosted game, local server and offline file keep separate progress. Use **菜单 → 手动存档** to keep a manual save before you start a new campaign.
 
