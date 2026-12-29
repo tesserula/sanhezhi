@@ -10,7 +10,7 @@
   const number=cover.querySelector('output'),retry=cover.querySelector('button');
   const volume=cover.querySelector('.launch-volume');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const weights={scripts:6,terrain:12,detail:18,eurasia:5,slope:12,biome:4,materials:5,
+  const weights={scripts:6,terrain:10,detail:15,eurasia:5,slope:12,biome:4,materials:5,people:5,
     world:10,textures:8,settlements:8,worker:4,lighting:5,frame:3};
   const jobs={};
   const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -50,6 +50,7 @@
     if(jobs.scripts!==1)return '正在载入游戏';
     if(jobs.terrain!==1||jobs.detail!==1||jobs.eurasia!==1)return '正在载入天下舆图';
     if(jobs.slope!==1||jobs.biome!==1||jobs.materials!==1)return '正在载入山川草木';
+    if(jobs.people!==1)return '正在载入市井人物';
     if(jobs.world!==1)return '正在绘制山河疆域';
     if(jobs.textures!==1)return '正在绘制山川草木';
     if(jobs.worker!==1)return '正在调阅城邑军情';
@@ -58,7 +59,7 @@
     return shown===100?'准备就绪':'正在进入游戏';
   }
   function showVolume(now){
-    const waiting=jobs.terrain!==1||jobs.detail!==1||jobs.eurasia!==1||jobs.slope!==1||jobs.biome!==1||jobs.materials!==1;
+    const waiting=jobs.terrain!==1||jobs.detail!==1||jobs.eurasia!==1||jobs.slope!==1||jobs.biome!==1||jobs.materials!==1||jobs.people!==1;
     const size=waiting&&received&&now>1700?(received/1e6).toFixed(1)+' MB':'';
     if(size!==volume.textContent)volume.textContent=size;
   }

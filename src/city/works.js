@@ -4,9 +4,9 @@
 function chengduWorks(site){
   'use strict';
   const width=23,height=15,step=48,size=width*height;
-  // A transferred pose contains x, z, ground height, heading, gait, outfit,
-  // stable traveller id and a flag for a laden handcart.
-  const poseSize=8;
+  // x, z, ground height, heading, metres into the round trip, outfit,
+  // stable traveller id, handcart flag, total round-trip metres and slope.
+  const poseSize=10;
   const cityId=site?.id??8,turn=site?.turn||0,angle=turn*Math.PI/2;
   const seed=cityId===8?0:cityId*1671031;
   const co=[1,0,-1,0][turn],si=[0,1,0,-1][turn];

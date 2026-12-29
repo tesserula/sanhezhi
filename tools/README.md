@@ -2,6 +2,21 @@
 
 所有命令在项目根目录执行。运行游戏、构建单文件或执行 `npm test` 仅需项目中已附带的数据和 Node.js。以下工具用于重新制作素材。
 
+## 市井行人
+
+运行 `node tools/import-townsfolk.cjs /path/to/exports`。转换依赖 `three@0.160.1`、`sharp@0.35.6`、`meshoptimizer@0.24.0` 和 `three-mesh-bvh@0.8.3`。脚本读取这批八个单网格、内嵌贴图的 Meshy 静态 GLB。可以保留导出原名，也可以按下表命名。
+
+| 文件 | 角色 | 文件 | 角色 |
+| --- | --- | --- | --- |
+| 01-commoner.glb | 短褐布衣 | 05-vendor.glb | 包巾市贩 |
+| 02-weaver.glb | 青襦织妇 | 06-elder.glb | 乡里老丈 |
+| 03-porter.glb | 码头脚夫 | 07-matron.glb | 黛裙老妇 |
+| 04-merchant.glb | 绛袍行商 | 08-silk.glb | 藕色绢衣 |
+
+转换会重建 `assets/town_mesh.bin` 和八组颜色、表面贴图。原件保持不变。只调整 `tools/town-rig.cjs` 里的关节、衣摆或鞋底采样时，可在命令最后加 `--reuse` 复用本机 `raw/town/` 中的减面和环境遮蔽缓存。换用其他模型时要重新标定肩、肘、腕、衣摆、脚踝和 `src/world/people/material.js` 中的眼睛位置。
+
+运行 `node --test tests/people.test.js` 检查网格、落脚、握点和避让。运行 `npm start` 后，可在装有 Playwright 和 Chrome 的环境运行 `node tests/people.cjs`，检查桌面和触屏下的晴雨切换、靠近行人、码头作业以及返回街市时的资源复用。模型更新后重新构建单文件和 Pages 版本。
+
 ## 步卒试模
 
 在项目根目录运行 `node tools/import-infantry.mjs /path/to/fbx-folder`，目录需包含本次 Meshy Armored Sentinel 的 Mixamo 动画 FBX 和四张同名 PNG。转换脚本依赖 `three@0.160.1` 和 `sharp@0.35.6`，仅重建时需要。它会覆盖 `assets/battle_infantry*` 和图册的 `infantry-motions.bin`。换模型需重新校准手掌方向、甲裙权重、脸部贴图和骨架比例。
@@ -138,6 +153,8 @@ node tests/rivals.cjs
 node tests/live-build.cjs
 node tests/roads.cjs
 node tests/landscape.cjs
+node tests/lighting.cjs
+node tests/battle-ford.cjs
 node tests/live-hud.cjs
 node tests/live-sidebar.cjs
 CYCLES=2 node tests/cities.cjs
@@ -147,6 +164,8 @@ node tests/catalog.cjs
 - `website.cjs` 核对官网首屏加载、窄屏导航、影音播放、史料链接、进入和返回游戏、旧书签。
 - `play.cjs` 测试离线和本机服务的地图操作、观景、无界面截图、旧链接、存档保护和 WebGL 恢复。
 - `realm.cjs` 测试跨城营造、汉中出征、攻取并接管天水、太守与外交、换势力和在途读档。可用 `MODE=desktop`、`touch`、`flat` 或 `packed` 分别运行键鼠、模拟触屏、二维兼容或离线单文件测试。
+- `lighting.cjs` 从成都夜雨书签冷启动，检查灯火像素、近看街市、雨地倒影、切换晴昼及离开观景后的天气恢复。也会经过吴郡、长安和太湖。
+- `battle-ford.cjs` 用演武骑兵走过河滩，逐次检查落蹄水花是否在实际水面范围内，确认暂停后水花数量保持不变。
 - `weather.cjs` 对比云层开关、雨雪和风沙实际渲染的像素，核对城市预报、跨日存读档、观景预览、窄屏布局及二维舆图。`npm test` 中的 `weather.test.js` 覆盖战役历、天气场连续性、海拔、风向和不同区域的季节差异。
 - `realm-map.cjs` 验证地图点选、观景时暂停、键盘切城、11 种宽高、战役菜单和旧书签恢复实时进度。
 - `antiquities.cjs` 检查桌面与手机上的遗迹导航、特写机位、汉塞名录、跨年代田庄和存档保护。调整观景点后运行 `node tools/capture-vistas.cjs --antiquities`，重新拍摄八处遗迹和两个早期剧本机位，写入 `assets/antiquities.webp`。

@@ -403,7 +403,14 @@
       float sparkle=exp(-dist/rough)*(.0017/rough);
       float veil=.084*exp(-dist*59.);
       float sunBreak=1.-clamp(.48*localAir.x+.51*localAir.y+abs(localAir.z)*.64,0.,.96);
-      col+=waterSun*(sparkle+veil)*(.75+f*.84)*sunMask*visible*(1.-night*.76)*sunBreak;
+      // At low sun the finite disc is reflected by many small facets.
+      // The tangent-plane half vector is ill conditioned at grazing angles,
+      // so integrate the disc directly about the reflected direction.
+      float sunset=1.-smoothstep(.08,.34,sunlight.y);
+      float spread=.00034+.00039*exposure+.0011*smoothstep(.24,3.,pixel);
+      float path=exp(-(1.-min(alignment,1.))/spread);
+      float streak=sunset*(path*.91+.116*exp(-260.*(1.-alignment)));
+      col+=waterSun*(sparkle+veil+streak)*(.75+f*.84)*sunMask*visible*(1.-night*.76)*sunBreak;
       col*=1.-.38*w.hullShade;
       vec3 foam=mix(vec3(.75,.852,.824),waterSun*.78,warmth);
       foam*=mix(vec3(1.),vec3(.12,.2,.33),night);

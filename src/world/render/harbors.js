@@ -534,42 +534,24 @@
     };
   }
 
-  function baskets(){
-    const b=new Batch();
-    for(const s of sides){
-      b.beam([.147,1.42,0],[.147,1.29,s*1.02],.036,oak,3);
-      for(const dx of sides)line(b,[.147,1.29,s*.915],[.147+dx*.235,.69,s*.915],.017);
-      b.post(.147,.36,s*.915,.19,.33,reed,9,.25,3);
-      for(let i=0;i<3;i++)b.post(.147,.38+i*.145,s*.915,.21+i*.027,.025,hemp,9);
-      b.post(.147,.69,s*.915,.199,.09,0xdbc084,7,.09,4);
-    }
-    return b.geometry();
-  }
-
-
   function hands(ctx,p,group,y,piers){
-    const people=HanTraffic.walkers(ctx,group,[8,8,8]);
-    const loads=new T.InstancedMesh(ctx.portBaskets??=baskets(),ctx.mat,6);
-    loads.name='挑担';loads.userData.shared=true;loads.frustumCulled=false;
-    loads.instanceMatrix.setUsage(T.DynamicDrawUsage);group.add(loads);
-    const pole=new T.Object3D();
+    const people=HanTraffic.walkers(ctx,group,24),workers=[];
     return (t,visible)=>{
-      people.begin(visible);loads.visible=visible;loads.count=0;
+      people.begin(visible);
       if(!visible)return;
       function lane(i,x,z,length,angle,speed,height){
         const step=(.761*i+t*speed/length)%2;
         const turn=smooth(.965,1,step)+smooth(1.965,2,step);
         const f=Math.min(step,2-step),q=(f-.5)*length;
         const u=x+Math.sin(angle)*q,v=z+Math.cos(angle)*q;
-        const foot=Math.sin(t*5.33+i)*speed;
         const h=typeof height==='function'?height(v):height;
         const size=.94+.037*(i%4),yaw=angle+turn*Math.PI;
-        people.person(u,h,v,yaw,size,foot,foot*.327,i%3,(i*7+p.id)%10);
-        if(i<3||i>=9&&i%2){
-          pole.position.set(u,h-.034*size*foot*foot,v);
-          pole.rotation.set(.045*foot,yaw,.027*foot,'YXZ');pole.scale.setScalar(size);pole.updateMatrix();
-          loads.setMatrixAt(loads.count++,pole.matrix);
-        }
+        const task=i<3||i>=9&&i%2?'yoke':undefined;
+        const who=workers[i]??=HanPeople.resident(i+p.id*71,i%3,(i*7+p.id)%10,size,speed,task);
+        // Sign reverses on the trip back up the ramp. Blend into the
+        // horizontal quay over the length of one stance.
+        who.look.grade=typeof height==='function'?(height(v+.29)-height(v-.29))/.58*Math.cos(yaw):0;
+        people.person(who,u,h,v,yaw,t*speed/(who.height*who.stride)+i*.29,t);
       }
       for(const [i,a] of piers.entries()){
         const d=a.edge-a.d;
@@ -579,7 +561,7 @@
       }
       for(let j=0;j<6;j++)lane(j+9,p.radius*((j%3)-1)*.59,j>2?-5.18:-3.71,
         p.radius*.55,Math.PI/2,.81+j*.088,y);
-      people.finish();loads.instanceMatrix.needsUpdate=true;
+      people.finish();
     };
   }
 

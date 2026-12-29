@@ -8,20 +8,32 @@
   const tau=2*Math.PI,timber=0x714629,bark=0x573923,earth=0x998062;
   const kinds=['relay','garden','kiln','craft'];
 
-  function cart(b,a,c,heading,rand,y=.27){
-    b.place(a,y,c,heading);
+  const axle=.59,drawbar=2.27;
+  function cartWheels(b,y=0){
     for(const side of [-1,1]){
-      b.box(side*.53,.634,.92,.094,.126,4.34,timber,3);
-      b.box(side*.74,.82,-.11,.073,.38,2.14,0x8b6239,3);
       const x=side*.891;
       for(let j=0;j<12;j++){
         const l=j*tau/12,u=(j+1)*tau/12;
-        const p=[x,.59+.535*Math.cos(l),.535*Math.sin(l)],q=[x,.59+.535*Math.cos(u),.535*Math.sin(u)];
+        const p=[x,y+.535*Math.cos(l),.535*Math.sin(l)],q=[x,y+.535*Math.cos(u),.535*Math.sin(u)];
         b.beam(p,q,.062,bark,3);
-        b.beam([x,.59,0],p,.026,0x925b33,3);
+        b.beam([x,y,0],p,.026,0x925b33,3);
       }
     }
-    b.box(0,.511,0,2.09,.16,.16,bark,3);
+  }
+  function cart(b,a,c,heading,rand,y=.27,grip=null){
+    b.place(a,y,c,heading);
+    for(const side of [-1,1]){
+      if(grip){
+        const [w,h,z]=grip,u=side*w,v=drawbar+z;
+        b.box(side*.53,.634,-.04,.094,.126,2.42,timber,3);
+        b.beam([side*.53,.697,1.12],[u,h,v-.17],.046,timber,3,.033);
+        b.beam([u,h,v-.2],[u,h,v+.18],.023,timber,3);
+        for(const t of [-.12,.12])b.beam([u,h,v+t-.011],[u,h,v+t+.011],.029,bark,3);
+      }else b.box(side*.53,.634,.92,.094,.126,4.34,timber,3);
+      b.box(side*.74,.82,-.11,.073,.38,2.14,0x8b6239,3);
+    }
+    if(!grip)cartWheels(b,axle);
+    b.box(0,axle-.08,0,2.09,.16,.16,bark,3);
     b.box(0,.718,-.113,1.5,.139,2.14,0xa57d49,3);
     b.box(0,.84,-1.18,1.48,.43,.07,timber,3);
     const n=3+Math.floor(rand()*4);
@@ -166,15 +178,35 @@
       const [x,y,z]=b.transform(u,h,v);
       (b.shopSigns??=[]).push({x,y,z,title,red,angle:Math.atan2(b.b,b.a)});
     };
-    const walk=(u,v,len,facing)=>{
+    const walk=(u,v,len,facing,task)=>{
       const [x,,z]=b.transform(u,0,v);
-      (b.footpaths??=[]).push({x,z,length:len,angle:Math.atan2(b.b,b.a)+facing,floor:.286});
+      const a=Math.atan2(b.b,b.a);
+      (b.footpaths??=[]).push({x,z,length:len,angle:a+facing,floor:.279,
+        stall:task?a+(task==='sell'?0:Math.PI):null,task});
     };
     function jar(u,y,v,r,color){
       b.post(u,y,v,.61*r,r*1.17,color,8,r,4);
       b.post(u,y+r*1.17,v,r,r*.83,color,8,.57*r,4);
       b.post(u,y+2*r,v,.61*r,r*.2,bark,8,.63*r);
       b.post(u,y+2.19*r,v,r*.49,.022,0x251c13,7);
+    }
+    // Hanging strips of dyed cloth mark the trade along the lane. The
+    // little poles face down the street, at right angles to the stall.
+    // Use an independent stream so decoration cannot move a shop or path.
+    const trim=random(1779+t.id*829+area.id*373);
+    const dyes=[0x903426,0x315264,0xc08941,0x89442e,0x49625e,0x9b5428];
+    function streamer(u,h,goods){
+      const z=1.29,top=h+1.73+trim()*.59,len=top-2.24;
+      b.post(u,h-.33,z,.056,top-h+.5,bark,5,.041,3);
+      b.box(u,top,z+.45,.104,.091,1.27,timber,3);
+      const cloth=(a,t)=>[u+(.047+.116*a)*Math.sin(t*7.1+goods*.62)*t,
+        top-.02-len*t+.075*t*t*Math.sin(a*9.),z+.12+a*.86-.21*t*t];
+      for(let i=0;i<4;i++)for(let j=0;j<9;j++){
+        const a=i/4,c=(i+1)/4,l=j/9,r=(j+1)/9;
+        const mark=j===1||j===7||((j===3||j===5)&&(i===1||i===2));
+        b.quad(cloth(a,l),cloth(c,l),cloth(c,r),cloth(a,r),
+          mark?tone(0xe8c993,j===1||j===7?.89:.68):dyes[goods],17);
+      }
     }
     function booth(goods,shade){
       const h=2.22+rand()*.96,w=3.52+rand()*1.38;
@@ -195,10 +227,11 @@
         const col=tone(cloth,(k%3===0?.845:1.01)+.12*rand());
         for(let j=0;j<3;j++){
           const a=j/3,c=(j+1)/3;
-          b.quad(edge(k,a),edge(k+1,a),edge(k+1,c),edge(k,c),col,4);
+          b.quad(edge(k,a),edge(k+1,a),edge(k+1,c),edge(k,c),col,17);
         }
         const a=edge(k,1),c=edge(k+1,1),drop=p=>[p[0],p[1]-.22,p[2]+.022];
-        b.quad(a,c,drop(c),drop(a),col,4);
+        b.quad(a,c,drop(c),drop(a),col,17);
+        b.beam(drop(a),drop(c),.024,k%3===0?0xc9a866:0x764d31);
       }
       b.box(0,.23,.811,w-.33,.562,.836,0x8c613a,3);
       b.box(0,.791,.811,w-.162,.094,.91,0x70411e,3);
@@ -219,13 +252,21 @@
         b.box(s*r,0,.152,.741,.679,.864,timber,3);
         b.box(s*r,.65,.152,.78,.063,.89,bark,3);
       }
-      if(rand()<.276){
+      if(trim()<.47)streamer(s*(r-.17),h,goods);
+      if(rand()<.276||trim()<.56){
         b.box(-s*(r-.24),h-.156,1.26,.119,.157,1.48,darkWood,3);
         lantern(b,-s*(r-.24),h-.731,1.99,.237);
       }
-      walk(.11,-.041,2.24,pi/2);
-      walk(-.32,2.08,2.58,-pi/2);
-      if(rand()<.45)walk(.32,2.84,3.27,pi/2);
+      if(goods===1){
+        // Spare bolts stacked away from the counter and foot traffic.
+        for(let q=0;q<4;q++){
+          const dx=-s*(r-.57+q*.026),base=.16+.283*q;
+          b.beam([dx-.41,base,-.728],[dx+.41,base,-.728],.138,dyes[(goods+q)%6],17);
+        }
+      }
+      walk(.11,-.041,2.24,pi/2,'sell');
+      walk(-.32,2.08,2.58,-pi/2,'shop');
+      if(rand()<.45)walk(.91,2.48,3.27,pi/2,'shop');
       if(rand()<.44){
         for(const k of [-1,1])b.box(k*1.38,h-.23,-.24,.127,1.81,.128,bark,3);
         b.box(0,h+1.53,-.23,3.52,.127,.51,darkWood,3);
@@ -271,13 +312,28 @@
         const u=x+s*9.77,v=z+k*9.77;
         b.place(u,.273,v,Math.atan2(-s,-k));
         b.post(0,0,0,.26,5.24,timber,7,.146,3);
+        b.post(0,5.18,0,.24,.27,0xb78e52,7,.065);
         b.box(0,4.83,0,2.19,.148,.196,bark,3);
         for(const j of [-1,1])lantern(b,j*.853,4.31,0,.359);
         b.post(0,0,0,.57,.34,0x9a8a76,8,.44,1);
       }
+      // Each line spans a pair of the existing poles. Leave cart
+      // clearance beneath the lowest tassel at the centre of the span.
+      for(const axis of [0,1])for(const side of [-1,1]){
+        b.place(x,.273,z,axis*pi*.5);
+        const point=f=>[(2*f-1)*9.77,5.14-3.06*f*(1.-f),side*9.77];
+        for(let j=0;j<12;j++){
+          const a=point(j/12);
+          b.beam(a,point((j+1)/12),.023,0x754d2b);
+          if(j%2===1){
+            const r=j%4===1?.268:.206;
+            lantern(b,a[0],a[1]-2.53*r,a[2],r);
+          }
+        }
+      }
     }
   }
   function woodTone(q){return q%2?0x715233:0x624934}
-  root.HanQuarter={draw,kinds,cart,well,store,fair};
+  root.HanQuarter={draw,kinds,cart,cartWheels,axle,drawbar,well,store,fair};
 
 })(window);

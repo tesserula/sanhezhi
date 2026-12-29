@@ -4,9 +4,7 @@
  * pole. Both sides read correctly as the camera circles a city. */
 (function(root,T){
   'use strict';
-  const {Batch}=HanArt;
-  const {random,clamp,mix,smooth}=HanWorld;
-  const TAU=2*Math.PI;
+  const {random}=HanWorld;
   function standards(ctx){
     const cols=Math.ceil(Math.sqrt(Han.palette.length)),rows=Math.ceil(Han.palette.length/cols);
     const c=document.createElement('canvas');c.width=384*cols;c.height=276*rows;
@@ -105,102 +103,11 @@
     }
     return {make,sync(){if(painted!==ctx.game.scenarioId)paint()}};
   }
-  function townsfolk(){
-    // Sleeve and leg pivots are local to the torso. A shared geometry kit
-    // lets people in different poses travel on the same bridge.
-    const body=[];
-    for(let outfit=0;outfit<3;outfit++){
-      const b=new Batch(),hem=[.21,.483,.298][outfit];
-      b.post(0,hem,0,outfit===0?.32:.282,.862-hem,0xded6c4,8,.187,7);
-      b.post(0,hem,0,outfit===0?.326:.292,.061,0x947a5b,8,.277,7);
-      b.post(0,.84,0,.177,.565,0xf4ead5,8,.225,7);
-      b.post(0,.916,0,.216,.106,0x604933,8);
-      b.box(-.041,.92,.213,.093,.091,.022,0xc79b54);
-      b.beam([-.138,1.39,.151],[.161,1.049,.146],.041,0xf4e9c5,7);
-      b.beam([.136,1.397,.142],[-.069,1.157,.17],.04,0x756044,7);
-      b.post(0,1.383,.009,.085,.104,0xc28762,7,.092,16);
-      b.post(0,1.446,.016,.101,.195,0xd19763,8,.132,16);
-      b.post(0,1.573,-.022,.141,.118,0x382620,8,.094);
-      if(outfit===1){
-        b.post(0,1.587,0,.348,.151,0xcfac76,12,.123,16);
-        b.post(0,1.729,0,.124,.091,0xc69459,8,.082,16);
-        b.post(0,.811,-.327,.118,.391,0xb5844c,8,.227,7);
-        b.post(0,1.186,-.327,.239,.048,0x895331,8,.231,7);
-        for(const s of [-1,1])b.beam([s*.139,1.349,.102],[s*.15,1.069,-.344],.033,0x775734,7);
-      }else if(outfit===2){
-        b.post(0,1.585,-.04,.145,.122,0x5e482f,7,.161,7);
-        b.post(0,1.675,-.076,.114,.085,0x483224,7,.084);
-        b.beam([.166,1.658,-.081],[-.167,1.658,-.093],.031,0xa7875a);
-      }else b.post(0,1.665,-.041,.073,.115,0x332521,6,.085);
-      body.push(b.geometry());
-    }
-    const leg=new Batch();
-    leg.post(0,-.612,.008,.074,.601,0xa5a299,6,.101,7);
-    leg.post(0,-.616,0,.084,.197,0x573e2e,6,.079,7);
-    leg.box(0,-.699,.054,.162,.121,.285,0x49372e,7);
-    const sleeve=new Batch();
-    sleeve.beam([0,.047,0],[0,-.228,.019],.097,0xe3dbca,7,.13);
-    sleeve.beam([0,-.228,.02],[0,-.387,.154],.128,0xe5ddcf,7,.157);
-    sleeve.beam([0,-.368,.145],[0,-.403,.187],.157,0x836146,7,.152);
-    sleeve.post(0,-.429,.217,.054,.11,0xc9956c,6,.048,16);
-    return {body,leg:leg.geometry(),sleeve:sleeve.geometry()};
-  }
-  const hues=[0x475368,0xa38758,0x96634a,0x414948,0x773b28,0xa5946d,0x403237,0x676542,0x72634f,0x8b857a];
-  // A single set of models and joints for ambient street life and the
-  // campaign's worker-supplied traffic. Positions are city-local metres.
-  function walkers(ctx,group,count){
-    ctx.townsfolk??=townsfolk();
-    const {body,leg,sleeve}=ctx.townsfolk;
-    const models=[];
-    function batch(geometry,n){
-      const mesh=new T.InstancedMesh(geometry,ctx.mat,n||1);
-      mesh.userData.shared=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      group.add(mesh);models.push(mesh);
-      return mesh;
-    }
-    const capacity=count[0]+count[1]+count[2];
-    const coats=body.map((g,i)=>batch(g,count[i]));
-    const feet=batch(leg,2*capacity),arms=batch(sleeve,2*capacity);
-    const dummy=new T.Object3D(),color=new T.Color(),joint=new T.Matrix4(),limb=new T.Matrix4();
-    dummy.rotation.order='YXZ';
-    const tints=hues.map(h=>color.setHex(h).clone());
-    function pose(mesh,matrix,tint){
-      mesh.setMatrixAt(mesh.count,matrix);
-      mesh.setColorAt(mesh.count,tint);
-      mesh.count++;
-    }
-    function attach(mesh,x,y,rotation,tint){
-      joint.makeRotationX(rotation);joint.setPosition(x,y,0);
-      limb.multiplyMatrices(dummy.matrix,joint);
-      pose(mesh,limb,tint);
-    }
-    function begin(visible){
-      for(const mesh of models){mesh.visible=visible;mesh.count=0}
-    }
-    function person(px,y,pz,angle,height,step,swing,outfit,shade){
-      const tint=tints[shade];
-      dummy.position.set(px,y-.31*swing*swing*height,pz);
-      dummy.rotation.set(.027,angle,.027*step);
-      dummy.scale.setScalar(height);dummy.updateMatrix();
-      pose(coats[outfit],dummy.matrix,tint);
-      for(const s of [-1,1]){
-        attach(feet,s*.096,.705,s*swing,tint);
-        attach(arms,s*.203,1.289,-s*swing*.84,tint);
-      }
-    }
-    function finish(){
-      for(const mesh of models){
-        mesh.instanceMatrix.needsUpdate=true;
-        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-      }
-    }
-    return {begin,person,finish};
-  }
+  const walkers=HanPeople.walkers;
   function crowd(ctx,t,plan,group,footpaths=[]){
     const rand=random(t.id*32531+247),citizens=[];
     function add(x,z,angle,length=0,phase=rand()){
-      citizens.push({x,z,angle,length,phase,speed:.74+rand()*.7,height:.89+.24*rand(),color:Math.floor(rand()*hues.length)});
+      citizens.push({x,z,angle,length,phase,speed:.74+rand()*.7,height:.951+.115*rand(),color:Math.floor(rand()*10)});
     }
     for(const gate of plan.gates){
       const u=Math.sin(gate.angle),v=Math.cos(gate.angle),wide=gate.central?27:9;
@@ -217,6 +124,7 @@
           const angle=(vertical?0:Math.PI*.5)+(rand()>.5?Math.PI:0);
           const dx=vertical?rand()*8-4:0,dz=vertical?0:rand()*6-3;
           add(d.x+dx,d.z+dz,angle,(vertical?d.d:d.w)*.87);
+          citizens.at(-1).floor=.276;
         }
       }else if(d.kind==='palace'||d.kind==='office'){
         for(let k=0;k<d.d*.147;k++){
@@ -256,47 +164,50 @@
         add(o.x+Math.sin(a)*5.19+Math.cos(a)*u,o.z+Math.cos(a)*5.19-Math.sin(a)*u,
           a+(i===0?1:-1)*Math.PI*.5,2.72);
         citizens.at(-1).floor=o.y+.228;
+        citizens.at(-1).stall=a+Math.PI;
+        citizens.at(-1).task='shop';
       }
     }
     for(const o of footpaths){
       add(o.x,o.z,o.angle,o.length);
       citizens.at(-1).floor=o.floor;
+      if(o.stall!=null)Object.assign(citizens.at(-1),{stall:o.stall,task:o.task});
       if(o.length<4)citizens.at(-1).speed*=.31;
     }
-    const outfit=random(5531+t.id*263),count=[0,0,0];
-    for(const citizen of citizens){
-      citizen.outfit=Math.floor(outfit()*3);
-      count[citizen.outfit]++;
+    const outfit=random(5531+t.id*263);
+    for(const [i,o] of citizens.entries()){
+      o.outfit=Math.floor(outfit()*3);
+      o.who=HanPeople.resident(i+t.id*5131,o.outfit,o.color,o.height,o.speed,o.task);
+      if(o.who.look.elder)o.speed*=.81;
     }
-    const actors=walkers(ctx,group,count);
+    const actors=walkers(ctx,group,citizens.length);
+    const available=HanFootpaths.lanes(),visible=[];
     return (time,x,z,width)=>{
       actors.begin(width<1.75);
       if(width>=1.75)return;
+      const {y:wet,w:snow}=ctx.uniforms.localAir.value;
+      const rain=wet-snow;
+      const radius=Math.max(width*1900,Math.min(160,1000*(ctx.scene.fog.far+ctx.distance)));
+      visible.length=0;
       for(const o of citizens){
-        // Turn at the end of each short lane. Only the long cliff gallery
-        // continues through the forest and out of the field of view.
-        const v=o.phase*2+time*o.speed/o.length,u=v-Math.floor(v);
-        const back=!o.path&&(Math.floor(v)&1);
-        const r=((back?1-u:u)-.5)*o.length;
-        let angle=o.angle+(back?Math.PI:0),px=o.x+Math.sin(o.angle)*r,pz=o.z+Math.cos(o.angle)*r,floor=o.floor;
-        if(o.path){
-          const index=u*(o.path.length-1),i=Math.floor(index),f=index-i;
-          const a=o.path[i],b=o.path[i+1];
-          px=mix(a.x,b.x,f)+o.lane;pz=mix(a.z,b.z,f);floor=mix(a.y,b.y,f)+.011;
-          angle=Math.atan2(b.x-a.x,b.z-a.z)+(o.speed<0?Math.PI:0);
-        }else{
-          const turn=Math.min(.18,.29*o.speed/o.length);
-          angle+=Math.PI*smooth(1-turn,1,u);
+        if(!o.path&&Math.max(Math.abs(o.x-x*1000),Math.abs(o.z-z*1000))>radius+o.length*.5+4)continue;
+        HanFootpaths.stroll(o,time,rain);
+        if((o.px-x*1000)**2+(o.pz-z*1000)**2>(radius+4)**2)continue;
+        visible.push(o);
+      }
+      available(visible);
+      for(const o of visible){
+        const y=o.level??ground(o.px,o.pz);
+        if(o.level==null&&(plan.ground||plan.spans.length&&y>.21)){
+          const u=.29*Math.sin(o.yaw),v=.29*Math.cos(o.yaw);
+          const grade=(ground(o.px+u,o.pz+v)-ground(o.px-u,o.pz-v))/.58;
+          o.who.look.grade=Math.max(-.28,Math.min(.28,grade));
         }
-        if((px-x*1000)**2+(pz-z*1000)**2>(width*1900)**2)continue;
-        const speed=Math.abs(o.speed);
-        const phase=(3.41+1.75*speed)*time+o.phase*19;
-        const step=Math.sin(phase),swing=step*clamp(speed*.372,.04,.46);
-        const y=floor??plan.ground?.(px,pz)??HanCanals.footing(plan,px,pz);
-        actors.person(px,y,pz,angle,o.height,step,swing,o.outfit,o.color);
+        actors.person(o.who,o.px,y,o.pz,o.yaw,o.cycle,time,o.activity,o.cover);
       }
       actors.finish();
     };
+    function ground(x,z){return plan.ground?.(x,z)??HanCanals.footing(plan,x,z)}
   }
   function urban(ctx,t,p,parent,flags,smoke,footpaths){
     ctx.standards??=standards(ctx);

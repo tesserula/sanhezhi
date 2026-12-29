@@ -8,24 +8,36 @@
   const {smooth}=HanWorld;
   const states=[
     {title:'白昼',sun:0xffefd6,sky:0xd8e7ff,ground:0x97867a,power:3.62,fill:1.27,dir:[-.82,1.04,.57],fog:0xb1c1c3,air:0x87a2ac,lamps:0},
-    {title:'晨曦',sun:0xffd2a0,sky:0xc4ddff,ground:0xa49a90,power:4.86,fill:1.37,dir:[.87,.54,-.18],fog:0xe2d5c8,air:0xe7d3b6,lamps:.18},
-    {title:'夕照',sun:0xffb06a,sky:0xc2c8f6,ground:0x8a7380,power:5.35,fill:1.13,dir:[-.92,.41,-.49],fog:0xe8ba92,air:0xffca91,lamps:.72},
-    {title:'月夜',sun:0x88b8fa,sky:0x8098cb,ground:0x63596b,power:1.59,fill:.59,dir:[.47,.85,-.78],fog:0x617696,air:0x334768,lamps:1}
+    {title:'晨曦',sun:0xffd2a0,sky:0xc4ddff,ground:0xa49a90,power:5.1,fill:1.56,dir:[.76,.069,-.65],fog:0xdac0aa,air:0xe7d3b6,lamps:.18},
+    {title:'夕照',sun:0xffb06a,sky:0xc2c8f6,ground:0x8a7380,power:5.75,fill:1.42,dir:[-.68,.037,-.733],fog:0xdca482,air:0xffca91,lamps:.72},
+    {title:'月夜',sun:0x88b8fa,sky:0x8098cb,ground:0x63596b,power:1.66,fill:.73,dir:[.18,.104,-.978],fog:0x51678b,air:0x334768,lamps:1}
   ];
   function create(ctx,mirror){
     const {view,sky,sun,scene,renderer,uniforms,geo}=ctx;
     let index=0,lastSeason,span=0,cx=0,cz=0;
     const direction=new T.Vector3();
+    const across=new T.Vector3(),rise=new T.Vector3();
     function fit(force=false){
       const next=2**(Math.ceil(Math.log2(view.width*.99)*2)*.5);
       const pan=Math.hypot(view.x-cx,view.z-cz);
       if(!force&&span===next&&pan<next*.245)return;
       span=next;cx=view.x;cz=view.z;
       const center=sun.target.position.set(cx,geo.surface(cx,cz),cz);
-      sun.position.copy(center).addScaledVector(direction,next*2.6);
+      // Move by whole shadow texels, also in the vertical light-space
+      // axis. Otherwise panning over a hill shifts every roof shadow.
       const {shadow}=sun;
+      const pitch=2*span/shadow.mapSize.x;
+      across.crossVectors(shadow.camera.up,direction).normalize();
+      rise.crossVectors(direction,across);
+      const snap=axis=>{
+        const s=center.dot(axis);
+        center.addScaledVector(axis,Math.round(s/pitch)*pitch-s);
+      };
+      snap(across);snap(rise);
+      sun.position.copy(center).addScaledVector(direction,next*2.6);
       Object.assign(shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:span*.15,far:span*5.1});
-      shadow.bias=-.000053;shadow.normalBias=.00029*span;
+      shadow.bias=-.000038;
+      shadow.normalBias=pitch*(.17+.16*(1-smooth(.03,.44,direction.y)));
       shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;
       mirror.invalidate(true);
     }
@@ -35,7 +47,11 @@
     const stops=[[0,3],[4,3],[6,1],[10,0],[14,0],[18,2],[20,3],[24,3]];
     const glow=[0,.38,.89,0],color=new T.Color(),vector=new T.Vector3();
     let targetHour=null,transition,afterglow=0;
-    function apply(season,a,b,t,shadow){
+    function mixHorizon(east,west,progress){
+      const elevation=([x,y,z])=>Math.atan2(y,Math.hypot(x,z));
+      return (1-progress)*elevation(east)+progress*elevation(west);
+    }
+    function apply(season,a,b,t,shadow,hour=null){
       const u=states[a],v=states[b],winter=season==='冬',autumn=season==='秋';
       const mix=(x,y)=>x+(y-x)*t;
       const blend=(out,x,y)=>out.setHex(x).lerp(color.setHex(y),t);
@@ -52,7 +68,17 @@
        scene.background.copy(scene.fog.color).lerp(sky.color,.18+smooth(900,3200,view.width)*.08);
       ctx.skyTone=t<.5?u.air:v.air;
       if(shadow){
-        direction.fromArray(u.dir).lerp(vector.fromArray(v.dir),t).normalize();
+        if(hour!==null&&hour>=6&&hour<=18){
+          // Sweep around the southern sky. Interpolating two opposite
+          // vectors used to put the 08:00 sun directly overhead.
+          const progress=(hour-6)/12;
+          const east=states[1].dir,west=states[2].dir;
+          const a0=Math.atan2(east[0],east[2]),a1=Math.atan2(west[0],west[2]);
+          const azimuth=a0+(a1-a0)*progress;
+          const altitude=mixHorizon(east,west,progress)+.91*Math.sin(progress*Math.PI);
+          const radius=Math.cos(altitude);
+          direction.set(radius*Math.sin(azimuth),Math.sin(altitude),radius*Math.cos(azimuth));
+        }else direction.fromArray(u.dir).lerp(vector.fromArray(v.dir),t).normalize();
         fit(true);
       }
     }
@@ -65,7 +91,7 @@
       const end=stops.findIndex(([h])=>h>hour);
       const [start,a]=stops[end-1],[finish,b]=stops[end];
       const t=(hour-start)/(finish-start);
-      apply(lastSeason,a,b,t,shadow);
+      apply(lastSeason,a,b,t,shadow,hour);
     }
     function cycle(season,hour,speed=0){
       // A whole day passes in one second during a council review. Hold

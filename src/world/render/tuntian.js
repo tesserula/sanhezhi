@@ -43,19 +43,24 @@
     }
     b.box(0,1.27,.73,2.49,.137,.15,wood,3);
     b.beam([0,1.32,.73],[0,.36,-2.06],.067,wood,3);
-    b.beam([0,.05,-1.68],[0,1.18,-2.66],.06,wood,3);
+    const [w,h,d]=HanGait.handles.plough,base=.07,tail=-2.94;
+    const level=h+base,tip=tail+d;
+    b.beam([0,.05,-1.68],[0,level,tip],.06,wood,3);
+    b.beam([-w,level,tip],[w,level,tip],.029,wood,3);
+    for(const s of [-1,1])b.beam([s*w,level,tip-.13],[s*w,level,tip+.091],.019,wood,3);
     b.box(0,.04,-1.86,.25,.14,.65,0x493726,0,.54);
     b.mesh(group,ctx.mat);
-    const farmer=HanTraffic.walkers(ctx,group,[1,0,0]);
+    const farmer=HanTraffic.walkers(ctx,group,1),driver=HanPeople.resident(15,0,2,1,.834,'plough');
     return t=>{
       // Turn at the headlands while keeping yoke, team and plough together.
       const phase=(t+11)%62/31,back=phase>=1,u=phase%1;
       const turn=HanWorld.smooth(.89,1,u),along=Math.min(u/.89,1);
       group.position.set(-8+.13*Math.sin(phase*Math.PI),.07,13+(back?1-along:along)*23);
       group.rotation.y=(back?Math.PI:0)+Math.PI*turn;
-      const stride=Math.sin(4.7*t);
       for(const [m,p] of legs)m.rotation.x=.28*Math.sin(t*4.7+p);
-      farmer.begin(true);farmer.person(0,.07,-2.94,0,1,stride,stride*.27,0,2);farmer.finish();
+      farmer.begin(true);
+      farmer.person(driver,0,base,tail,0,t*.834/(driver.height*driver.stride),t,1-turn);
+      farmer.finish();
     };
   }
   function build(ctx,group,detail,organised){

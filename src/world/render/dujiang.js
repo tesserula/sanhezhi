@@ -237,7 +237,8 @@
       }
     }
     const near=detail.mesh(group,ctx.mat);near.name='竹笼石堤';
-    const crew=HanTraffic.walkers(ctx,group,[0,9,0]);
+    const crew=HanTraffic.walkers(ctx,group,9);
+    const workers=Array.from({length:9},(_,i)=>HanPeople.resident(32+i,1,i%8,.96,1,'dyke'));
     ctx.renderer.shadowMap.needsUpdate=true;
     return (time,close)=>{
       if(near.visible!==close)ctx.renderer.shadowMap.needsUpdate=true;
@@ -247,9 +248,11 @@
       crew.begin(true);
       for(let i=0;i<9;i++){
         const step=(time+23.7*i+3.7*Math.sin(i*9))%210,leg=step%105,dir=step<105?1:-1;
-        const z=12+(dir===1?leg:105-leg),phase=Math.sin(time*5.4+i*14);
+        const z=12+(dir===1?leg:105-leg),worker=workers[i];
         const turn=smooth(102,105,leg),yaw=(dir<0?Math.PI:0)-Math.PI*turn;
-        crew.person(section(z).x+dir*.81*Math.cos(turn*Math.PI),crest(z),z,yaw,.96,phase,phase*.35,1,i%8);
+        worker.look.grade=(crest(z+.29)-crest(z-.29))/.58*Math.cos(yaw);
+        crew.person(worker,section(z).x+dir*.81*Math.cos(turn*Math.PI),crest(z),z,yaw,
+          time/(worker.height*worker.stride)+i*.73,time);
       }
       crew.finish();
     };

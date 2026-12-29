@@ -172,8 +172,26 @@
       const a=p.districts[0];
       return local(t,a.x*.001,(a.z-a.d*.111)*.001,(a.kind==='palace'?.228:.163)*ratio,.59,.268);
     }
+    case 'people':
+    case 'lane':
     case 'street':{
       const a=market(p);
+      if(kind==='people'&&a?.kind==='market'&&!p.builders){
+        // Look across both lanes from the edge of the market crossing.
+        const w=.0129*clamp(aspect/1.62,.56,1);
+        const distance=w*.5/(Math.min(aspect,1.62)*.375);
+        const yaw=-.891;
+        return local(t,(a.x-5.46)*.001-distance*Math.sin(yaw),
+          (a.z+4.57)*.001-distance*Math.cos(yaw),w,yaw,.128);
+      }
+      if(kind==='lane'&&a?.kind==='market'&&!p.builders){
+        // Look between the traders, with the first row of canopies
+        // framing the lanterns. Keep the same foreground on narrow glass.
+        const w=.043*clamp(aspect/1.78,.76,1.5);
+        const distance=w*.5/(Math.min(aspect,1.62)*.375);
+        const yaw=-.116;
+        return local(t,a.x*.001+.00068,(a.z+49)*.001-distance*Math.cos(yaw),w,yaw,.144);
+      }
       return a?detailPose(ctx,id,'district/'+a.id).look:local(t,0,t.d*.237,.121*ratio,.116,.284);
     }
     case 'river':{

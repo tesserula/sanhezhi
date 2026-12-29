@@ -13,14 +13,15 @@ const field = 'assets/field.wasm';
 const atlas = 'assets/atlas.wasm';
 const audio = require('../src/audio.js').files;
 const textures = require('./textures.json');
+const townsfolk = require('../src/world/people/models.js');
 const images = Object.fromEntries([
-  ...textures.map(name => [name, 'assets/' + name + '.webp']),
+  ...[...textures, ...townsfolk.maps].map(name => [name, 'assets/' + name + '.webp']),
   ['slope', 'data/slope.webp'], ['biome', 'data/biome.webp']
 ]);
 const meshes = [
   'battle_sentinel_mesh', 'battle_sentinel_mid_mesh', 'battle_sentinel_far_mesh',
   'battle_archer_mesh', 'battle_archer_mid_mesh', 'battle_archer_far_mesh',
-  'battle_arms_mesh', 'battle_horse_mesh'
+  'battle_arms_mesh', 'battle_horse_mesh', townsfolk.key
 ];
 
 // A stylesheet resolves url() from its own directory. Pages preserves

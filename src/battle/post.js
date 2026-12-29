@@ -4,7 +4,7 @@
  * pass estimates ambient occlusion from that depth, and the composite
  * blurs it across matching depths, grades the frame and leaves ACES and
  * sRGB to three.js. */
-function battlePost(T,renderer){
+function battlePost(T,renderer,sun){
   'use strict';
   if(!renderer.capabilities.isWebGL2)return null;
   const type=renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
@@ -36,7 +36,7 @@ function battlePost(T,renderer){
           float a=(float(i)+.5)/14.,ang=rot+float(i)*2.39996;
           vec3 v=bfP(vUv+vec2(cos(ang),sin(ang))*a*rad)-P;
           float vv=dot(v,v);
-          sum+=max(0.,dot(v,N)*inversesqrt(vv+1e-4)-.1)*smoothstep(R*R*4.,R*R*.8,vv);
+          sum+=max(0.,dot(v,N)*inversesqrt(vv+1e-4)-.1)*(1.-smoothstep(R*R*.8,R*R*4.,vv));
         }
         float ao=clamp(1.-sum/14.*1.9,0.,1.);
         ao=mix(ao,1.,smoothstep(200.,460.,z));
@@ -44,10 +44,64 @@ function battlePost(T,renderer){
       }`
   });
   const grade={uAO:{value:.62},uSat:{value:1.02},uWarm:{value:.38},uFocus:{value:150}};
-  const compMat=new T.ShaderMaterial({
-    uniforms:{...view,...grade,tColor:{value:target.texture},tAO:{value:aoTarget.texture},uAORes:{value:new T.Vector2(1,1)}},
+  // Accumulate the sunlit air only up to the visible surface. The same
+  // height mask as the grass keeps dust low in a ford or on a hillside.
+  // RGB holds HDR highlights, A holds optical depth in the bottom layer.
+  const lightTarget=new T.WebGLRenderTarget(1,1,{depthBuffer:false,
+    minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true});
+  const lens={tColor:{value:target.texture},uAORes:{value:new T.Vector2(1,1)}};
+  const lightMat=new T.ShaderMaterial({
+    uniforms:{...view,...grade,...lens,tSun:{value:null},uCamera:{value:new T.Matrix4()},uShadow:{value:new T.Matrix4()}},
     vertexShader:VERT,depthTest:false,depthWrite:false,
-    fragmentShader:`varying vec2 vUv;uniform sampler2D tColor,tAO;uniform vec2 uAORes;uniform float uAO,uSat,uWarm,uFocus;${DEPTH}
+    fragmentShader:`
+      #include <packing>
+      varying vec2 vUv;
+      uniform vec2 uAORes,uMaskMin,uMaskSize,uMaskRes;
+      uniform mat4 uCamera,uShadow;
+      uniform sampler2D tColor,tSun,uMask,uTrample;
+      uniform float uFocus,uWet;
+      ${DEPTH}
+      vec3 light(vec2 uv){
+        vec3 c=texture2D(tColor,uv).rgb;
+        float hot=max(max(c.r,c.g),c.b);
+        return min(c*.38,vec3(1.))*smoothstep(.46,1.86,hot);
+      }
+      void main(){
+        vec2 d=.5/uAORes;
+        vec3 glow=.25*(light(vUv+d)+light(vUv-d)+light(vUv+vec2(-d.x,d.y))+light(vUv+vec2(d.x,-d.y)));
+        float scatter=0.;
+        if(uFocus<150.){
+          float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          vec3 ray=vec3((vUv*2.-1.)*uTan,-1.);
+          float stepSize=min(bfZ(vUv),110.)/12.;
+          vec3 move=mat3(uCamera)*ray*stepSize;
+          vec3 p=uCamera[3].xyz+move*noise;
+          for(int i=0;i<12;i++){
+            vec2 uv=((p.xz-uMaskMin)/uMaskSize*(uMaskRes-1.)+.5)/uMaskRes;
+            float floorY=texture2D(uMask,uv).r;
+            float height=max(.0,p.y-floorY);
+            vec3 shadow=(uShadow*vec4(p,1.)).xyz;
+            float blocker=unpackRGBAToDepth(texture2D(tSun,shadow.xy));
+            vec3 edge=min(shadow,1.-shadow);
+            float inside=smoothstep(0.,.085,min(edge.x,min(edge.y,edge.z)));
+            float sunlit=1.-inside*.74*step(blocker+.00019,shadow.z);
+            // Armies kick up a low bank of dust over recently trampled
+            // ground. Rain damps it, leaving cooler and higher mist.
+            float soil=texture2D(uTrample,(p.xz+320.)/640.).r;
+            float density=.19+.81*exp(-height*mix(.39,.17,uWet));
+            density+=soil*2.75*exp(-height*.83)*(1.-uWet);
+            scatter+=density*sunlit;
+            p+=move;
+          }
+          scatter*=stepSize*.0076*(1.-smoothstep(42.,150.,uFocus));
+        }
+        gl_FragColor=vec4(glow,scatter);
+      }`
+  });
+  const compMat=new T.ShaderMaterial({
+    uniforms:{...view,...grade,...lens,tAO:{value:aoTarget.texture},tLight:{value:lightTarget.texture}},
+    vertexShader:VERT,depthTest:false,depthWrite:false,
+    fragmentShader:`varying vec2 vUv;uniform sampler2D tColor,tAO,tLight;uniform vec2 uAORes;uniform vec3 uSunView;uniform float uWet;uniform float uAO,uSat,uWarm,uFocus;${DEPTH}
       void main(){
         vec3 c=texture2D(tColor,vUv).rgb;
         float z=bfZ(vUv),s=0.,w=0.;
@@ -72,13 +126,29 @@ function battlePost(T,renderer){
           c=sum/weight;
         }
         c*=mix(1.,ao,uAO);
+        vec4 wide=textureLod(tLight,vUv,1.27);
+        vec4 near=textureLod(tLight,vUv,.34);
+        vec3 bloom=near.rgb*.46+wide.rgb*.32+textureLod(tLight,vUv,2.9).rgb*.22;
+        vec3 direction=normalize(vec3((vUv*2.-1.)*uTan,-1.));
+        float facing=max(0.,dot(direction,uSunView));
+        float path=min(z*.0092,mix(near.a,wide.a,.45));
+        float forward=pow(facing,4.);
+        float visibility=exp(-path*(.31+.27*uWet));
+        vec3 haze=mix(vec3(.41,.33,.241),vec3(.34,.443,.52),uWet);
+        haze+=vec3(1.,.651,.308)*(.92*forward+.56*pow(facing,24.))*(1.-uWet);
+        c=mix(haze,c,visibility)+bloom*(.32+.14*uWet);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         vec3 g=gl_FragColor.rgb;
         float l=dot(g,vec3(.2126,.7152,.0722));
         g=mix(vec3(l),g,uSat);
         g*=mix(vec3(.95,.99,1.05),vec3(1.04,1.,.93),smoothstep(.03,.5,l)*uWarm+(1.-uWarm)*.5);
-        g=mix(g,g*g*(3.-2.*g),.12);
+        // Keep the sun-facing side warm while giving the shaded armour
+        // a cold reflected sky. Protect blacks and silver highlights.
+        float shade=1.-smoothstep(.018,.28,l);
+        g*=mix(vec3(1.027,1.009,.979),vec3(.916,1.033,1.146),shade);
+        g=mix(g,g*g*(3.-2.*g),.147);
+        g+=vec3(.0019,.0046,.0072)*shade;
         vec2 q=(vUv-.5)*vec2(1.,.82);
         g*=mix(1.,.86,smoothstep(.28,.82,dot(q,q)*2.6));
         gl_FragColor.rgb=g;
@@ -95,17 +165,30 @@ function battlePost(T,renderer){
 
   return {
     grade,
+    useTerrain(terrain){
+      Object.assign(lightMat.uniforms,terrain);
+      const {uSunView,uWet}=terrain;
+      Object.assign(compMat.uniforms,{uSunView,uWet});
+    },
     warm(scene,camera){
       // Compile for the linear HDR pass, not for the output canvas.
       const previous=renderer.getRenderTarget();
       renderer.setRenderTarget(target);
-      try{return renderer.compileAsync(scene,camera)}
-      finally{renderer.setRenderTarget(previous)}
+      try{
+        const material=renderer.compileAsync(scene,camera);
+        quad.material=aoMat;renderer.setRenderTarget(aoTarget);
+        const occlusion=renderer.compileAsync(stage,ortho);
+        quad.material=lightMat;renderer.setRenderTarget(lightTarget);
+        const light=renderer.compileAsync(stage,ortho);
+        quad.material=compMat;renderer.setRenderTarget(null);
+        return Promise.all([material,occlusion,light,renderer.compileAsync(stage,ortho)]);
+      }finally{renderer.setRenderTarget(previous)}
     },
     setSize(){
       renderer.getDrawingBufferSize(size);
       const w=Math.max(1,size.x),h=Math.max(1,size.y),hw=Math.max(1,w>>1),hh=Math.max(1,h>>1);
       target.setSize(w,h);aoTarget.setSize(hw,hh);
+      lightTarget.setSize(Math.max(1,w>>2),Math.max(1,h>>2));
       aoMat.uniforms.uRes.value.set(hw,hh);compMat.uniforms.uAORes.value.set(hw,hh);
     },
     render(scene,camera){
@@ -114,9 +197,13 @@ function battlePost(T,renderer){
       const ty=Math.tan(camera.fov*Math.PI/360);view.uTan.value.set(ty*camera.aspect,ty);
       renderer.setRenderTarget(target);renderer.render(scene,camera);
       quad.material=aoMat;renderer.setRenderTarget(aoTarget);renderer.render(stage,ortho);
+      lightMat.uniforms.uCamera.value.copy(camera.matrixWorld);
+      lightMat.uniforms.uShadow.value.copy(sun.shadow.matrix);
+      lightMat.uniforms.tSun.value=sun.shadow.map?.texture;
+      quad.material=lightMat;renderer.setRenderTarget(lightTarget);renderer.render(stage,ortho);
       quad.material=compMat;renderer.setRenderTarget(null);renderer.render(stage,ortho);
     },
-    dispose(){target.dispose();aoTarget.dispose();depth.dispose();aoMat.dispose();compMat.dispose();tri.dispose()}
+    dispose(){target.dispose();aoTarget.dispose();lightTarget.dispose();lightMat.dispose();depth.dispose();aoMat.dispose();compMat.dispose();tri.dispose()}
   };
 }
 if(typeof module!=='undefined')module.exports={battlePost};

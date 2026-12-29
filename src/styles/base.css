@@ -562,6 +562,9 @@ button.vista{position:relative;isolation:isolate;overflow:hidden;padding:0;displ
 .gate-list .mini{color:#cdc2a8}
 .gate-list .here,.inspect-sites .here{border-color:#e2be74;color:#ffe2a4}
 #sight .at-spot{position:absolute;bottom:calc(100% + 64px);height:32px;font:16px var(--serif);color:#ffe0a0;white-space:nowrap;padding:6px 16px}
+#sight .street-views{display:flex;align-items:center;padding:2px 4px;height:36px}
+#sight .street-views button{font:inherit;color:inherit;height:30px;padding:2px 13px;border:0}
+#sight .street-views button+button{border-left:1px solid #b4965c6e}
 #sight .lookouts{max-width:calc(100vw - 10px)}
 @media(max-width:510px){
  #sight .lookouts{width:max-content}

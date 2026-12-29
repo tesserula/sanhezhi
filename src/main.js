@@ -130,6 +130,12 @@ function viewBar(){
   const pass=outdoors&&!water&&!port&&!historic&&terrain.ctx.geo.vistas[spot].heading!=null;
   const focus=!outdoors&&kind.includes('/')?HanSurvey.detailPose(terrain.ctx,index,kind).label:'';
   const plan=cities.plans[index];
+  const bazaar=HanSurvey.market(plan);
+  const inMarket=!outdoors&&bazaar?.kind==='market'&&!plan.builders&&
+    (kind==='street'||kind==='district/'+bazaar.id||kind==='lane'||kind==='people');
+  const streetViews=()=>'<div class="at-spot street-views framed">'+
+    (kind==='people'?btn('view:lane','退至街口'):btn('view:people','走入人群','','平视街市行人'))+
+    (kind==='lane'||kind==='people'?btn('view:street','街市全景'):btn('view:lane','走近'+bazaar.title))+'</div>';
   const label=(k,n)=>{
     if(k==='river'){
       if(t.kind==='chengdu')return '郫江';
@@ -160,6 +166,7 @@ function viewBar(){
     btn('photo',icon('photo'),'save-photo','保存无界面实景 · P')+
     `<div class="lookouts framed${port?' port-strip':historic?' historic-strip':''}">${lookouts}</div>`+
     (spot===26?btn('relic:1','近看湔堋','at-spot framed'):pass?btn('passView',sightseeing.overview?(spot===35?'近看栈道':spot===16?'近看遗迹':'近看关道'):'远观地势','at-spot framed'):
+      inMarket?streetViews():
       focus?btn('gazetteer',atlasTitle()+' · '+focus,'at-spot framed','打开城图 · C'):'');
 }
 function tour(dir,instant=false){
@@ -619,6 +626,10 @@ function visitBookmark(command){
   const day=c.lighting.states.findIndex(o=>parts.includes(o.title));
   const season=parts.find(a=>['春','夏','秋','冬'].includes(a));
   terrain.light(season||s.season,day<0?(water?.light??0):day);
+  // A shared scenic address can include a local weather preview. This
+  // never writes to the campaign weather, even on a cold start.
+  const forecast=c.weather.presets.find(k=>k&&parts.slice(1).includes(HanWeather.kinds[k]));
+  c.weather.setPreview(forecast||null);
   if(relic){
     sightseeing.spot=relic;sightseeing.overview=parts.includes('地势');
     sightseeing.study=!!relic.study&&!sightseeing.overview&&parts.includes(relic.study[0]);
@@ -644,7 +655,7 @@ function visitBookmark(command){
   const p=c.cities.plans[place.id];
   const all=[
     ...Object.entries(lookoutNames).map(([key,label])=>[label,key]),
-    ['水巷','river'],['郫江','river'],['临水','river'],['州郡','region'],
+    ['市井','lane'],['街头','people'],['水巷','river'],['郫江','river'],['临水','river'],['州郡','region'],
     ...visitPoints(p)
   ];
   Object.assign(sightseeing,{index:place.id,spot:null,kind:all.find(a=>a[0]===detail)?.[1]||'city'});

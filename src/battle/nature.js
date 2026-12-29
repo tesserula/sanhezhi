@@ -967,12 +967,23 @@ function battleNature(T,ctx){
   }
 
   /* ---------- River ---------- */
+  // Localised disturbances are recorded at the planted hoof or foot.
+  // Use battle time instead of wall time, including when the game pauses.
+  const rings=Array.from({length:20},()=>new T.Vector4(0,0,-20,0));
+  const ringCount={value:0};
+  let ringIndex=0;
+  function ford(x,z,time,power){
+    rings[ringIndex].set(x,z,time,power);
+    ringIndex=(ringIndex+1)%rings.length;
+  }
   const waterMat=(()=>{
     const m=new T.MeshStandardMaterial({color:0x1c3c40,roughness:.265,metalness:0,transparent:true,opacity:.9,envMapIntensity:.67});
     return patch(m,'bf-water',sh=>{
+      sh.uniforms.bfRings={value:rings};
+      sh.uniforms.bfRingCount=ringCount;
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 bfW;varying vec2 bfU;')
         .replace('#include <begin_vertex>','#include <begin_vertex>\nbfW=(modelMatrix*vec4(transformed,1.)).xyz;bfU=uv;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 bfW;varying vec2 bfU;\n'+COMMON)
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 bfW;varying vec2 bfU;\nuniform vec4 bfRings[20];uniform int bfRingCount;\n'+COMMON)
         .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
           {
             vec2 w=bfW.xz;float t=uTime;
@@ -982,17 +993,37 @@ function battleNature(T,ctx){
             vec2 p=vec2(w.x*2.46,w.y*1.12+t*1.38);
             g+=vec2(bfN(p)-.5,bfN(p+6.75)-.5)*.125;
             g+=vec2(bfN(p*3.5)-.5,bfN(p*3.7+1.25)-.5)*(.064+.07*uWet);
+            g+=bfWave;
             normal=normalize(normal+(viewMatrix*vec4(-g.x,0.,-g.y,0.)).xyz);
           }`)
         .replace('#include <color_fragment>',`#include <color_fragment>
           float depth=max(0.,bfW.y-bfMask(bfW.xz).r);
           vec2 flow=bfW.xz*vec2(1.42,.74)+vec2(0.,uTime*.82);
           float foam=bfF(flow*2.73);
+          vec2 bfWave=vec2(.0);
+          float spray=0.;
+          if(bfRingCount>0){
+            float aa=clamp(length(fwidth(bfW.xz)),.013,.19);
+            for(int i=0;i<20;i++){
+              vec4 hit=bfRings[i];
+              float age=uTime-hit.z;
+              if(age<0.||age>=1.38)continue;
+              vec2 away=bfW.xz-hit.xy-vec2(.013,-.37)*age;
+              float r=length(away);
+              float delta=r-.075-1.42*age;
+              float crest=exp(-abs(delta)/(.069+aa));
+              float fade=(1.-smoothstep(.09,1.38,age))*hit.w;
+              float trailing=exp(-abs(delta+.186)/(.061+aa));
+              bfWave+=(crest-trailing*.55)*away/max(r,.01)*.21*fade;
+              spray+=(crest+.54*trailing+.94*exp(-6.*r))*fade;
+            }
+          }
           float rim=(1.-smoothstep(.06,.39,depth))*smoothstep(.44,.66,foam);
           vec3 shallow=vec3(.138,.178,.126),deep=vec3(.026,.082,.085);
           diffuseColor.rgb=mix(shallow,deep,smoothstep(.03,.76,depth))*(.72+.51*bfF(flow));
           diffuseColor.rgb+=vec3(.23,.26,.25)*rim*smoothstep(.24,.57,bfF(flow*.18));
-          diffuseColor.a=.36+.52*smoothstep(.02,.5,depth)+.11*rim;`);
+          diffuseColor.rgb+=vec3(.53,.67,.65)*min(1.,spray)*smoothstep(.16,.78,foam);
+          diffuseColor.a=min(.995,.36+.52*smoothstep(.02,.5,depth)+.11*rim+.4*spray);`);
     });
   })();
   function buildWater(){
@@ -1025,13 +1056,23 @@ function battleNature(T,ctx){
   const tmp=v3(0,0,0);
   return {
     groups,
+    // Expose uniform references so a new battlefield mask, rain and
+    // compressed grass are visible to the light pass in the same frame.
+    air:{uMask:U.uMask,uMaskMin:U.uMaskMin,uMaskSize:U.uMaskSize,uMaskRes:U.uMaskRes,
+      uTrample:U.uTrample,uWet:U.uWet,uSunView:U.uSunView},
     get terrain(){return terrain},
     get trees(){return mapTrees},
     deployment(side){U.uDeploy.value=side},
     rebuild,
     stamp,
-    reset:clearTrample,
+    ford,
+    reset(){
+      clearTrample();
+      for(const hit of rings)hit.z=-20;
+      ringIndex=ringCount.value=0;
+    },
     frame(time,camera,focus,sunDir,wet){
+      ringCount.value=water&&rings.some(hit=>time-hit.z<1.38)?1:0;
       U.uTime.value=time;U.uWet.value+=(wet-U.uWet.value)*.02;
       U.uSunView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
       const cx=camera.position.x,cz=camera.position.z;

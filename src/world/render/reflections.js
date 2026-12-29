@@ -6,7 +6,7 @@
 (function(root,T){
   'use strict';
   const {smooth}=HanWorld;
-  const VESSELS=1;
+  const MOVERS=1;
   // Keep the actual rooflines, sunlit walls and window lights. Compute
   // diffuse lighting at vertices and omit the subpixel material textures.
   function reflectedBuildings(ctx){
@@ -20,6 +20,7 @@
       vertexShader:`
         attribute vec3 surface;
         varying vec3 tint,skin;
+        varying float household;
         varying vec4 grade;
         uniform vec3 sunlight;
         uniform float winter,mirrorRange;
@@ -27,6 +28,7 @@
           vec4 p=vec4(position,1.);
           vec3 n=normal;
           tint=color;
+          household=1.;
           #ifdef USE_INSTANCING
             // Cull a distant dwelling as a unit to avoid cutting roofs.
             if(-(modelViewMatrix*instanceMatrix[3]).z>mirrorRange){
@@ -38,6 +40,7 @@
           #endif
           #ifdef USE_INSTANCING_COLOR
             tint*=instanceColor;
+            household=smoothstep(.792,.834,instanceColor.r)*(.47+.56*instanceColor.r);
           #endif
           vec4 v=modelViewMatrix*p;
           gl_Position=projectionMatrix*v;
@@ -52,6 +55,7 @@
         }`,
       fragmentShader:`
         varying vec3 tint,skin;
+        varying float household;
         varying vec4 grade;
         uniform vec3 beam,dome,ground,air;
         uniform vec2 fogSpan;
@@ -60,11 +64,11 @@
           vec2 n=gl_FrontFacing?grade.xy:-grade.xy;
           vec3 light=mix(ground,dome,.5+.5*n.x)+beam*max(.0,n.y);
           vec3 result=tint*light;
-          if(abs(skin.z-8.)<.5)result+=lamps*vec3(1.05,.217,.035);
+          if(abs(skin.z-8.)<.5)result+=lamps*vec3(1.27,.311,.048);
           if(abs(skin.z-5.)<.5){
             vec2 lattice=abs(fract(skin.xy*vec2(3.,2.1))-.5);
             float glow=1.-smoothstep(.26,.48,max(lattice.x,lattice.y));
-            result+=lamps*glow*vec3(.96,.406,.076);
+            result+=lamps*household*glow*vec3(.96,.406,.076);
           }
           result=mix(result,air,smoothstep(fogSpan.x,fogSpan.y,grade.z));
           float span=clamp(1.-mirrorHeight/max(.00001,grade.w),0.,1.);
@@ -81,7 +85,7 @@
     return {material,light};
   }
 
-  // Copy the cached banks AND their depth before drawing the live hulls.
+  // Copy the cached banks and depth before drawing moving hulls and people.
   // A quay or a bridge must still occlude a boat on the far side. This
   // keeps the water shaders at the same sampler count on small devices.
   function vesselPass(renderer,source){
@@ -131,7 +135,7 @@
     // Sample the same height field and silhouettes at its own density.
     const grid=landscape.mesh.geometry.parameters;
     const bankGrid=new T.PlaneGeometry(2,2,Math.ceil(grid.widthSegments*.5),Math.ceil(grid.heightSegments*.5));
-    for(const obj of [cam,ctx.sky,ctx.sun])obj.layers.enable(VESSELS);
+    for(const obj of [cam,ctx.sky,ctx.sun])obj.layers.enable(MOVERS);
     let last=-Infinity,rendered=-Infinity,separate=false,live,sourceLevel,sourceScenic;
     function movingHull(level,w,h){
       for(let i=0;i<ctx.water.boatCount;i++){
@@ -186,7 +190,11 @@
       const {w,h}=ctx.size();
       const scenic=ctx.scenic;
       const coverage=scenic?1-smooth(7.4,14.3,view.width):1-smooth(2.85,6.45,view.width);
-      uniforms.mirrorAmount.value=coverage*(1-smooth(.65,1.10,ctx.pitch));
+      // From high above a whole city the reflection is mostly sky. Fade
+      // into the analytic sky before the map view, retaining the complete
+      // moving projection at grazing angles and in all scenic views.
+      const overhead=scenic?0:smooth(1.82,2.72,view.width)*smooth(.31,.535,ctx.pitch);
+      uniforms.mirrorAmount.value=coverage*(1-overhead)*(1-smooth(.65,1.10,ctx.pitch));
       if(!uniforms.mirrorAmount.value||!w||!h)return;
       const river=ctx.geo.river(view.x,view.z,2);
       const basin=landscape.basins.active;
@@ -196,11 +204,18 @@
       const coast=landscape.coastDistance(view.x,view.z);
       const beach=Math.abs(coast)<Math.min(.735,view.width*1.6+.016);
       const offshore=coast<0&&!beach;
-      if(!beach&&!offshore&&!lake&&Math.min(gap,riverGap)>view.width*1.03){
+      const dryLand=!beach&&!offshore&&!lake&&Math.min(gap,riverGap)>view.width*1.03;
+      // A rain-soaked market can be far from any river. Only capture a
+      // separate street level when no nearby water needs the shared eye.
+      const air=uniforms.localAir.value;
+      const pavement=dryLand&&air.y-air.w>.16&&view.width<.74&&
+        ctx.geo.townDistance(town,view.x,view.z)<view.width*.61;
+      if(dryLand&&!pavement){
         uniforms.mirrorAmount.value=0;return;
       }
-      const terrain=beach||lake||riverGap<=gap;
-      const level=beach||offshore?0:lake?(basin.level-1.88)*ctx.geo.exaggeration*.001:
+      const terrain=!pavement&&(beach||lake||riverGap<=gap);
+      const level=pavement?ctx.geo.surface(town.x,town.z)+.000273:
+        beach||offshore?0:lake?(basin.level-1.88)*ctx.geo.exaggeration*.001:
         gap<riverGap?ctx.geo.surface(town.x,town.z)+height*.001:
         ctx.geo.surface(river.x,river.z)-ctx.geo.exaggeration*.00188;
       if(cam.position.y<level+.001){uniforms.mirrorAmount.value=0;return}
@@ -209,7 +224,9 @@
       // lens independent of simulation time (including reduced motion).
       const moved=sourceLevel!==level||sourceScenic!==scenic||
         !sourceEye.equals(cam.matrixWorld)||!sourceLens.equals(cam.projectionMatrix);
-      const follow=!moved&&movingHull(level,w,h);
+      // A stationary camera still sees footsteps cross the puddles.
+      // Reuse the same live layer and depth copy as the moving boats.
+      const follow=!moved&&(pavement||movingHull(level,w,h));
       // In motion the boats and banks share one pass. Only spend the
       // extra depth copy on a stationary view that can reuse its banks.
       const interval=ctx.water.boatCount ? .24 : 1.25;
@@ -230,18 +247,18 @@
       try{
         if(refreshBanks){
           eye.layers.set(0);
-          if(!separate)eye.layers.enable(VESSELS);
+          if(!separate)eye.layers.enable(MOVERS);
           landscape.mesh.visible=!!terrain&&!offshore;
           landscape.mesh.geometry=bankGrid;
           scene.background=background.setHex(ctx.skyTone);
           // Distant rows of dwellings and trees behind an enclosed pond
           // cannot reach the foreground water. Keep landmark meshes and
           // the full range over open rivers, lakes and the sea.
-          const reach=pond&&!terrain&&!offshore?ctx.distance+Math.max(.6,view.width*1.35):Infinity;
+          const reach=(pond||pavement)&&!terrain&&!offshore?ctx.distance+Math.max(.6,view.width*1.35):Infinity;
           uniforms.mirrorRange.value=Math.min(scene.fog.far+.04,reach);
           buildings.light();
           scene.traverseVisible(o=>{
-            if(o.material===ctx.mat&&!o.layers.isEnabled(VESSELS)){
+            if(o.material===ctx.mat&&!o.layers.isEnabled(MOVERS)){
               swapped.push(o);o.material=buildings.material;
             }
           });
@@ -258,7 +275,7 @@
           live??=vesselPass(renderer,target);
           image=live.restore();
           scene.background=null;renderer.autoClear=false;
-          eye.layers.set(VESSELS);
+          eye.layers.set(MOVERS);
           renderer.render(scene,eye);
         }
       }finally{
@@ -301,7 +318,8 @@
       rays.set(e[0],e[4],e[8],e[1],e[5],e[9],e[3],e[7],e[11]);
       uniforms.mirrorHeight.value=cam.position.y-level;
     }
-    return {refresh,anchor,vessel(mesh){mesh.layers.set(VESSELS)},
+    function moving(mesh){mesh.layers.set(MOVERS)}
+    return {refresh,anchor,moving,vessel:moving,
       dispose(){live?.dispose();live=null;target.dispose();bankGrid.dispose();buildings.material.dispose()},
       invalidate(){last=-Infinity}};
   }

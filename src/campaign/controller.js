@@ -693,9 +693,18 @@ async function startCampaign(){
     // Use the same home pose in both modes so switching tools never pans.
     const compact=Math.max(0,Math.min(1,(475-h)/160));
     const short=Math.max(0,Math.min(1,(445-h)/48))+Math.max(0,(310-h)/70);
+    // On a roomy display frame the whole north suburb with a lower
+    // raking angle. Preserve the construction grid on short and narrow
+    // screens and the original overhead framing in plan view.
+    const room=flat?0:Math.min(1,Math.max(0,(aspect-1.06)*3),Math.max(0,(h-490)/148));
+    // At a shallow angle the two near corners spread past the toolbar
+    // and sidebar. Keep their clearance even at intermediate aspect ratios.
+    const span=Math.min(4.15,aspect*(1.035+compact*.23));
+    const width=Math.max(1.24+.16*room,span*(1.-.292*room));
     const pose=area==='overview'?
       {...cityLoc(0,town.d*(44+compact*41)),width:overviewWidth(),yaw:angle+.047,elevation:flat?1.56:1.09}:
-      {...loc(11,8.9+compact*.86+short*.84),width:Math.min(4.15,Math.max(1.24,aspect*(1.035+compact*.23))),yaw:angle+land.angle+.08,elevation:flat?1.56:.88};
+      {...loc(11,8.9+compact*.86+short*.84+room*1.94),width,
+        yaw:angle+land.angle+.08+room*.133,elevation:flat?1.56:.88-.267*room};
     terrain.glide(pose,duration);
   }
   function findVacancy(){
@@ -1024,7 +1033,9 @@ async function startCampaign(){
     }
     if(cmd==='top'){if(area==='map')scale(0);else{flat=!flat;home()}}
     if(cmd==='in'||cmd==='out'){
-      if(ctx)terrain.zoom(cmd==='in'?.73:1.37);
+      // Match the closer opening view with reciprocal button steps.
+      // Wheel and pinch keep their continuous sensitivity.
+      if(ctx)terrain.zoom(cmd==='in'?2/3:1.5);
       else if(area==='map')scale(cmd==='in'?1.5:-1.5);
       else{fallbackScale=cmd==='in'?Math.min(7,fallbackScale*1.35):Math.max(1,fallbackScale/1.35);if(fallbackScale===1)focusSite=null;draw()}
     }

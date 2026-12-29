@@ -1067,6 +1067,7 @@
     ${reliefShade}
     vec4 samples(vec2 q){return texture2D(grain,q*(1./256.));}
     ${HanWeatherRender.fragment}
+    ${HanArt.cloudLight}
     float hash2(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
     float cheby(vec2 p){return max(abs(p.x),abs(p.y));}
     // Average the water mask over a physical footprint, instead of
@@ -1186,7 +1187,7 @@
     if(mirrorPass>.5&&water>.02)discard;
     // On the open water the road halos, farms, cliffs and crown atlas
     // have zero contribution. Keep relief shadows and the beach gradient.
-    float slope=0.,rough=0.,lightGrade=0.,microHeight=0.;
+    float slope=0.,rough=0.,lightGrade=0.,microHeight=0.,paddy=0.;
     vec2 hn=vec2(0.);
     if(water<1.||(salt>.001&&tideD<365.)){
       // Multi-scale slope shading. A separate, gently exaggerated reference
@@ -1292,6 +1293,8 @@
       }
       // Three scales of alluvial fan, small-holding and field margins.
       float tillable=(1.-smoothstep(.025,.147,slope))*(1.-highland)*(1.-arid*.96);
+      float hedge=0.;
+      mat2 east=mat2(.934,.355,-.355,.934);
       float fieldwork=tillable*smoothstep(.312,.64,.24*n2.r+.38*n3.b+.19*wet+.23*(1.-canopy)+.09*n4.a-.12*net.r);
       // Indicative agricultural regions, in projected kilometres, not
       // cadastral boundaries. Keep the DEM and water exclusions in charge.
@@ -1309,7 +1312,6 @@
         float irrigated=(1.-smoothstep(.32,1.,oasis+.41*(n1.x-.51)))*(1.-smoothstep(.03,.092,slope));
         fieldwork=max(fieldwork,irrigated*districtFarm*.92);
       }
-      mat2 east=mat2(.934,.355,-.355,.934);
       vec2 basin=east*(q+(.67*n2.rb+.159*n3.xy+.014*n4.zy)*.59+.39*hn+.0017*n5.yw);
       vec2 group=floor(basin*vec2(2.7,2.35));
       float sw=hash2(group);
@@ -1325,42 +1327,87 @@
       vec2 fid=floor(farms);
       vec2 tile=fract(farms)-.5;
       float aa=max(fwidth(farms.x),fwidth(farms.y));
-      float hedge=smoothstep(.437-min(.072,aa*.45),.494,cheby(tile))*(1.-smoothstep(.12,.77,aa));
-      float cover=1.-smoothstep(.52,2.45,aa);
-      float crop=mix(n2.x,.58*hash2(fid)+.24*sw+.18*n2.b,cover);
-      vec3 fields=mix(vec3(.048,.101,.03),vec3(.281,.251,.094),crop);
-      fields=mix(fields,vec3(.245,.156,.085),.86*smoothstep(.72,.97,crop));
-      fields*=mix(vec3(1.),vec3(1.39,1.01,.69),autumn)*mix(vec3(1.),vec3(.72,1.,.82),summer);
-      float rice=wet*smoothstep(.54,.861,n2.g*.26+.37*n3.y+.53*hash2(fid+32.1));
-      rice=mix(rice,max(rice,.48+.43*hash2(fid+7.3)),minFan)*(1.-.92*ying);
-      rice*=(1.-smoothstep(.014,.073,slope))*(1.-smoothstep(390.,1750.,h))*(1.-autumn)*(1.-summer*.81);
-      rice*=1.-winter;
-      fields=mix(fields,vec3(.17,.238,.205)*(.87+n4.y*.23),rice*.82);
-      fields=mix(fields,vec3(.21,.158,.094)*(.83+.27*n4.r),.74*winter*max(minFan,ying));
-      fields*=1.-hedge*(.18+.372*n5.y);
-      if(width<23.){
-        // The ridge, the shaded side of the bund and its damp ditch are
-        // separate features, all confined to the existing cultivated plots.
-        float border=.5-cheby(tile);
-        float faceAA=clamp(aa*.63,.002,.13);
-        float ditch=1.-smoothstep(.004,.011+faceAA,abs(border-.031));
-        float dike=1.-smoothstep(.003,.016+faceAA,border);
-        float falloff=(1.-smoothstep(.023,.112,aa))*(1.-smoothstep(4.,23.,width));
-        float furrow=sin(farms.x*100.531+sw*4.+n5.r*.83)*(1.-smoothstep(.014,.044,aa));
-        float bedding=.1+.084*n4.x+.06*crop;
-        fields*=1.+falloff*(furrow*bedding*(1.-hedge)-ditch*(.19+.19*rice));
-        vec3 berm=mix(vec3(.218,.179,.075),vec3(.076,.114,.031),n4.g);
-        fields=mix(fields,berm,falloff*dike*.74);
-        float damp=smoothstep(.34,.86,n4.b+.21*(n5.x-.5));
-        fields=mix(fields,vec3(.238,.317,.306),rice*damp*falloff*(.14+.43*ditch));
+      // Evaluate derivatives on complete pixel quads before branching
+      // at a steep edge. Skip crop, ditch and flood shading on the rock.
+      if(tillable>.003&&mirrorPass<.5){
+        hedge=smoothstep(.437-min(.072,aa*.45),.494,cheby(tile))*(1.-smoothstep(.12,.77,aa));
+        float cover=1.-smoothstep(.52,2.45,aa);
+        float crop=mix(n2.x,.58*hash2(fid)+.24*sw+.18*n2.b,cover);
+        vec3 fields=mix(vec3(.048,.101,.03),vec3(.281,.251,.094),crop);
+        fields=mix(fields,vec3(.245,.156,.085),.86*smoothstep(.72,.97,crop));
+        fields*=mix(vec3(1.),vec3(1.39,1.01,.69),autumn)*mix(vec3(1.),vec3(.72,1.,.82),summer);
+        float rice=wet*smoothstep(.54,.861,n2.g*.26+.37*n3.y+.53*hash2(fid+32.1));
+        rice=mix(rice,max(rice,.48+.43*hash2(fid+7.3)),minFan)*(1.-.92*ying);
+        rice*=(1.-smoothstep(.014,.073,slope))*(1.-smoothstep(390.,1750.,h))*(1.-autumn)*(1.-summer*.81);
+        rice*=1.-winter;
+        fields=mix(fields,vec3(.17,.238,.205)*(.87+n4.y*.23),rice*.82);
+        fields=mix(fields,vec3(.21,.158,.094)*(.83+.27*n4.r),.74*winter*max(minFan,ying));
+        fields*=1.-hedge*(.18+.372*n5.y);
+        if(width<23.&&fieldwork>.01){
+          // The ridge, the shaded side of the bund and its damp ditch are
+          // separate features, all confined to the existing cultivated plots.
+          float border=.5-cheby(tile);
+          float faceAA=clamp(aa*.63,.002,.13);
+          float ditch=1.-smoothstep(.004,.011+faceAA,abs(border-.031));
+          float dike=1.-smoothstep(.003,.016+faceAA,border);
+          float falloff=(1.-smoothstep(.023,.112,aa))*(1.-smoothstep(4.,23.,width));
+          float furrow=sin(farms.x*100.531+sw*4.+n5.r*.83)*(1.-smoothstep(.014,.044,aa));
+          float bedding=.1+.084*n4.x+.06*crop;
+          fields*=1.+falloff*(furrow*bedding*(1.-hedge)-ditch*(.19+.19*rice));
+          vec3 berm=mix(vec3(.218,.179,.075),vec3(.076,.114,.031),n4.g);
+          fields=mix(fields,berm,falloff*dike*.74);
+          float damp=smoothstep(.34,.86,n4.b+.21*(n5.x-.5));
+          fields=mix(fields,vec3(.238,.317,.306),rice*damp*falloff*(.14+.43*ditch));
+        }
+        // Differentiate planted paddies, bare flooded soil and dry wheat
+        // strips inside the surveyed farming belts. Seed by plot, never by
+        // screen pixel, so two neighbouring farms can be at different stages.
+        if(width<28.&&tillable>.01){
+          float small=1.-smoothstep(4.,28.,width);
+          float tending=sat(.49+.65*max(minFan,ying));
+          float mature=hash2(fid+vec2(51.3,27.7));
+          float green=smoothstep(.16,.83,.62*mature+.27*n3.r+.11*n4.g);
+          float fallow=smoothstep(.66,.89,crop);
+          float standing=smoothstep(.14,.84,hash2(fid+12.08))*(1.-fallow);
+          float flood=rice*(1.-standing*.94)*smoothstep(.28,.81,mature);
+          vec3 young=mix(vec3(.135,.214,.039),vec3(.026,.079,.018),green);
+          vec3 grainCrop=mix(vec3(.216,.197,.063),vec3(.391,.291,.081),mature);
+          vec3 grown=mix(young,grainCrop,clamp(.18+.79*autumn+.12*ying-.18*summer,0.,1.));
+          vec3 soil=mix(vec3(.09,.077,.047),vec3(.268,.177,.081),green);
+          vec3 planting=mix(grown,soil,fallow);
+          planting=mix(planting,vec3(.065,.098,.063),flood);
+          planting*=.67+.43*n4.r+.24*n5.g+.26*(mature-.5);
+          float rows=cos((farms.x*18.+.19*n4.g)*6.283185);
+          float strips=(1.-smoothstep(.009,.035,aa))*standing;
+          planting*=1.+rows*strips*.16;
+          // The light lip, green verge and dark ditch should remain separate
+          // at street scale but reduce to a single line from the air.
+          float d=.5-cheby(tile);
+          float hedgeWidth=.009+.019*n5.r;
+          float line=1.-smoothstep(hedgeWidth,hedgeWidth+.015+aa*.51,d);
+          float lip=1.-smoothstep(.005,.014+aa*.44,abs(d-hedgeWidth*.55));
+          float bank=(1.-smoothstep(.025,.19,aa))*small;
+          vec3 margin=mix(vec3(.061,.096,.031),vec3(.274,.181,.081),lip*(.36+.49*n5.g));
+          planting=mix(planting,margin,line*bank);
+          float summerSoil=(1.-.91*winter)*small*tending;
+          float drainage=smoothstep(.43,.64,mature)*(1.-smoothstep(.68,.85,mature));
+          float trench=1.-smoothstep(.006,.022+aa*.49,abs(d-.044));
+          planting=mix(planting,vec3(.028,.059,.061),trench*bank*max(.12,drainage)*.86);
+          float straws=1.-smoothstep(.05,.24,abs(fract(farms.x*7.5)-.5));
+          planting*=1.+.13*(straws-.56)*standing*(1.-smoothstep(.027,.077,aa));
+          fields=mix(fields,planting,summerSoil*.967);
+          paddy=flood*fieldwork*(1.-line)*summerSoil*(1.-road)*(1.-settlement);
+          microHeight+=bank*fieldwork*(.24*lip+.043*strips*rows)*(1.-road);
+          fieldwork=max(fieldwork,.97*tillable*max(minFan,ying)*small*(1.-.43*canopy));
+        }
+        earth=mix(earth,fields,fieldwork*(.9-.73*farView));
+        // The old-map palette is carried by the seams between fields rather than
+        // by a uniform brown overlay. Broken loam at the bunds also softens the
+        // transition from cultivated squares to grass and bare soil.
+        float fieldRim=fieldwork*hedge*(1.-smoothstep(.42,.91,aa));
+        vec3 rimSoil=vec3(.254,.190,.112)*(.79+.34*n4.g+.18*n5.r);
+        earth=mix(earth,rimSoil,fieldRim*(.11+.08*(1.-farView)));
       }
-      earth=mix(earth,fields,fieldwork*(.9-.73*farView));
-      // The old-map palette is carried by the seams between fields rather than
-      // by a uniform brown overlay. Broken loam at the bunds also softens the
-      // transition from cultivated squares to grass and bare soil.
-      float fieldRim=fieldwork*hedge*(1.-smoothstep(.42,.91,aa));
-      vec3 rimSoil=vec3(.254,.190,.112)*(.79+.34*n4.g+.18*n5.r);
-      earth=mix(earth,rimSoil,fieldRim*(.11+.08*(1.-farView)));
       float exposedGround=(1.-canopy)*(1.-highland)*(.26+.66*arid+.16*rough);
       vec3 loamPatch=mix(vec3(.224,.188,.119),vec3(.365,.267,.153),
         smoothstep(.31,.77,.47*n0.r+.31*n2.b+.22*n4.g));
@@ -1372,7 +1419,7 @@
       earth=mix(earth,earth*mix(vec3(.92,.97,.82),vec3(1.08,1.01,.78),fan),atlasView*(1.-highland)*.16);
       float grainFactor=.65+n3.a*.29+n4.r*.245+n5.r*.091+n6.z*.079;
       earth*=grainFactor;
-      if(width<39.){
+      if(width<39.&&tillable>.003&&mirrorPass<.5){
         vec3 dirt=texture2D(grain,q*.0091).rgb;
         vec3 soil=texture2D(grain,q*.022+dirt.bg*.00386).rgb;
         vec2 site=q+.15*dirt.gb+.029*soil.xz+.0047*n4.xy;
@@ -1386,7 +1433,7 @@
         float blades=dot(turf,vec3(.21,.68,.11));
         float fade=1.-smoothstep(33.,79.,width);
         earth*=mix(1.,.53+blades*2.91,fade*(1.-cliffs));
-        if(strataSlope>.29&&rough>.01){
+        if(strataSlope>.29&&rough>.01&&mirrorPass<.5){
           // Coarse, dipping beds and smaller jointed rock share an axis but
           // not a repeat length. Project along the actual three face normals.
           vec3 weight=pow(abs(n),vec3(5.));
@@ -1429,7 +1476,7 @@
       }
       // Meadow, drying tussocks and patches of thin soil. Fade with the
       // actual pixel footprint, including at the horizon of a low camera.
-      if(width<7.&&waterPixel<3.8){
+      if(width<7.&&waterPixel<3.8&&mirrorPass<.5){
         float closeUp=(1.-smoothstep(1.8,7.,width))*(1.-smoothstep(.36,3.8,waterPixel));
         vec2 sod=mat2(5.,-3.,3.,5.)*(groundM/32.);
         vec3 lawn=texture2D(meadow,sod+.037*n5.gb).rgb;
@@ -1504,7 +1551,7 @@
       float cityEdge=smoothstep(.055,.53,settlementNear)*(1.-cityCore)*(1.-farView);
       vec3 cityDust=vec3(.281,.226,.157)*(.76+.25*n2.r+.16*n4.b);
       earth=mix(earth,cityDust,cityEdge*(.12+.09*detail));
-      if(width<3.7){
+      if(width<3.7&&mirrorPass<.5){
         vec2 u=(groundM+.45*n5.xy)*(1./16.);
         vec3 ground=texture2D(gravel,u).rgb;
         float coarse=dot(ground,vec3(.23,.66,.11));
@@ -1607,6 +1654,17 @@
     normal=normalize(mix(normal,viewMatrix[1].xyz,water));
   `;
   const lightWater=`
+    float sunPool=water<1.?cloudLight(q,localAir,width,night,clock):1.;
+    outgoingLight*=mix(vec3(.0,.054,.216),vec3(1.),sunPool);
+    if(paddy>.002){
+      // Shallow, broken patches of standing water reflect the sky. Keep
+      // them out of the river mask, which drives navigation and wakes.
+      float f=pow(1.-clamp(eye.y,0.,1.),3.);
+      float flash=pow(max(0.,dot(eye,vec3(-sunlight.x,sunlight.y,-sunlight.z))),122.);
+      vec3 sky=waterAir*vec3(.54,.69,.79)*(1.-.41*night);
+      outgoingLight=mix(outgoingLight,sky,(.12+.56*f)*paddy);
+      outgoingLight+=waterSun*(.16+.43*n5.b)*flash*paddy*(1.-night)*(1.-shade);
+    }
     if(coastD> -21.&&coastD<4.){
       float wet=smoothstep(-21.,-1.,coastD)*(1.-smoothstep(1.5,32.,waterPixel));
       vec3 sheen=mix(waterAir,vec3(.16,.241,.288),smoothstep(.04,.74,eye.y));
@@ -1784,14 +1842,8 @@
       float lift=clamp(.23*lightGrade-.084+.073*n2.y,-.18,.1);
       float tone=exp(-.275*optical)*high*veil;
       vec3 hazeColor=fogColor*mix(vec3(1.),vec3(.74,.8,.861)+lift,tone);
-      if(veil>.001&&width<167.){
-        // Continue the same solar aureole as the sky into distant spray.
-        // At sunset its strength varies noticeably across the horizon.
-        float glow=max(.0,dot(-eye,sunlight));
-        float reach=smoothstep(.04,.91,veil)*(1.-.73*high)*(1.-night)*(1.-localAir.x*.86);
-        vec3 hazeSun=pow(glow,8.)*vec3(.62,.41,.192)*(.13+waterGlow*.68);
-        hazeColor+=hazeSun*reach*(1.-smoothstep(36.,167.,width));
-      }
+      // The sky reaches the same fog colour at zero altitude. Forward
+      // scattering across the land/sky seam is integrated in HanFinish.
       gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeColor,veil);
     #endif
   `;

@@ -296,15 +296,15 @@ function chengduSimulation(send,options){
           }
         }
         const segments=[];
-        let total=0;
+        let total=0,metres=0;
         for(let j=1;j<road.length;j++){
           const p=road[j-1],q=road[j],dx=q.x-p.x,dz=q.z-p.z,len=Math.hypot(dx,dz);
           if(len<.01)continue;
           const dir=Math.atan2(dx,dz),factor=p.speed||1;
           // This cumulative coordinate measures elapsed travel time at
           // walking pace. Crossing a junction changes speed, never position.
-          segments.push({p,q,len,dir,at:total,factor,dx:dx/len,dz:dz/len});
-          total+=len/factor;
+          segments.push({p,q,len,dir,at:total,metres,factor,dx:dx/len,dz:dz/len});
+          total+=len/factor;metres+=len;
         }
         if(!total)continue;
         const n=k===3?6:k===2?3:2;
@@ -312,7 +312,9 @@ function chengduSimulation(send,options){
           const id=i*7+j,cart=j===0&&([6,13,15,20,24].includes(k)||k===4&&i%2===0);
           // Short trips keep the local alleys populated as well as the trunk road.
           const length=j===0?total:Math.min(total,24+48*(1+id%3));
-          travellers.push({segments,id,length,cart,gear:cart||k===4?1:k===5||tools[k].group==='military'?2:id%3,
+          const end=segments.find(s=>s.at+s.len/s.factor>=length)||segments.at(-1);
+          const trip=2*(end.metres+(length-end.at)*end.factor);
+          travellers.push({segments,id,length,trip,cart,gear:cart||k===4?1:k===5||tools[k].group==='military'?2:id%3,
             speed:cart?.94:.98+(id*13%41)*.014,phase:(id*.61803399)%1});
         }
       }
@@ -321,7 +323,7 @@ function chengduSimulation(send,options){
       const result=new Float32Array(travellers.length*works.poseSize);
       let j=0;
       const time=(24*realm.day+realm.hour)*hourMs/1000+clock/1000;
-      for(const {segments,id,length,cart,gear,speed,phase} of travellers){
+      for(const {segments,id,length,trip,cart,gear,speed,phase} of travellers){
         const t=(time*speed+phase*length*2)%(2*length);
         const back=t>length,pos=back?2*length-t:t;
         let n=0,hi=segments.length;
@@ -345,8 +347,13 @@ function chengduSimulation(send,options){
         result[j++]=p.z+dz*d-Math.sin(angle)*lane;
         result[j++]=p.h+(q.h-p.h)*d/len+.025;
         result[j++]=angle;
-        result[j++]=Math.sin((3.41+1.75*speed*factor)*time+phase*19);
+        // A fast road changes cadence, not stride. The renderer knows the
+        // actual height of each resident, the worker knows the road lengths.
+        const distance=segments[n].metres+d;
+        result[j++]=back?trip-distance:distance;
         result[j++]=gear;result[j++]=id;result[j++]=cart?1:0;
+        result[j++]=trip;
+        result[j++]=Math.max(-.28,Math.min(.28,(q.h-p.h)/len))*(back?-1:1);
       }
       return result;
     }

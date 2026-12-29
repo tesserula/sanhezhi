@@ -87,7 +87,7 @@ async function check(browser){
 
   // Check labels, the five-card group and the whole gate road in compact layouts.
   await page.emulateMedia({reducedMotion:'reduce'});
-  for(const [width,height] of [[1280,518],[1024,768],[960,577],[844,390],[720,375],[568,320],
+  for(const [width,height] of [[1280,518],[1024,768],[1280,800],[1366,768],[1536,875],[960,577],[844,390],[720,375],[568,320],
     [430,930],[390,844],[375,700],[320,568]]){
     await page.setViewportSize({width,height});
     await ctl('local').tap();

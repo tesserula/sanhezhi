@@ -42,6 +42,8 @@ function chengduRenderer(ctx,land){
         break;
       case 'store':store(b,0,0,10.63,5.82,0x977f4b);break;
       case 'cart':cart(b,0,0,0,rand);break;
+      case 'handcart':cart(b,0,0,0,rand,0,HanGait.handles.cart);break;
+      case 'wheels':HanQuarter.cartWheels(b);break;
       case 'well':well(b,0,0,style,roof);break;
       case 'hall':
         b.box(0,.04,0,23.77,1.28,13.42,0x9a8972,9,.95);
@@ -257,37 +259,65 @@ function chengduRenderer(ctx,land){
     }
     const geometry=b.geometry();cache.set(name,geometry);return geometry;
   }
-  let root,near,far,lights,traffic,carts,actors,poses,painted;
+  let root,near,far,lights,traffic,carts,wheels,actors,poses,painted,residents;
+  const lastCamera=new T.Matrix4(),lastLens=new T.Matrix4();
+  let lastHeight;
   const helper=new T.Object3D(),light=new T.Color();
   function population(data){
-    const counts=[0,0,0];
+    residents=[];
     let vehicles=0;
     for(let j=0;j<data.length;j+=land.poseSize){
-      counts[data[j+5]]++;vehicles+=data[j+7];
+      const id=data[j+6],cart=data[j+7];
+      vehicles+=cart;
+      const who=HanPeople.resident(id,data[j+5],id%10,.944+id%13*.009,cart?.94:.98+(id*13%41)*.014,cart?'cart':null);
+      const trip=data[j+8];
+      // Fit an integral number of strides to the loop, so even the last
+      // footfall joins continuously to the first.
+      who.stride=trip/(who.height*Math.ceil(trip/(who.height*who.stride)));
+      residents.push(who);
     }
     traffic=new T.Group();traffic.name='城郊行旅';
-    actors=HanTraffic.walkers(ctx,traffic,counts);
-    carts=new T.InstancedMesh(fixture('cart'),ctx.mat,Math.max(1,vehicles));
-    carts.userData.shared=true;carts.castShadow=true;carts.receiveShadow=true;carts.frustumCulled=false;
-    carts.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    traffic.add(carts);root.add(traffic);
+    actors=HanTraffic.walkers(ctx,traffic,residents.length);
+    function moving(name,label){
+      const mesh=new T.InstancedMesh(fixture(name),ctx.mat,Math.max(1,vehicles));
+      mesh.name=label;mesh.userData.shared=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      ctx.mirror.moving?.(mesh);
+      traffic.add(mesh);
+      return mesh;
+    }
+    carts=moving('handcart','粮车');wheels=moving('wheels','车轮');
+    root.add(traffic);
     poses=data;painted=null;
   }
   function walk(data){
     poses=data;
-    if(!traffic.visible||painted===data)return;
-    painted=data;actors.begin(true);carts.count=0;
+    if(!traffic.visible||painted===data&&lastHeight===ctx.canvas.height&&lastCamera.equals(ctx.cam.matrixWorldInverse)
+      &&lastLens.equals(ctx.cam.projectionMatrix))return;
+    lastHeight=ctx.canvas.height;lastLens.copy(ctx.cam.projectionMatrix);
+    lastCamera.copy(ctx.cam.matrixWorldInverse);
+    painted=data;actors.begin(true);carts.count=wheels.count=0;
     for(let j=0;j<data.length;j+=land.poseSize){
-      const x=data[j],z=data[j+1],y=data[j+2],a=data[j+3],step=data[j+4];
-      const outfit=data[j+5],id=data[j+6],cart=data[j+7];
-      actors.person(x,y,z,a,.91+id%13*.016,step,step*(cart?.27:.41),outfit,id%10);
+      const x=data[j],z=data[j+1],y=data[j+2],a=data[j+3];
+      const who=residents[j/land.poseSize],cart=data[j+7];
+      const phase=data[j+4]/(who.height*who.stride)+who.seed;
+      who.look.grade=data[j+9];
+      actors.person(who,x,y,z,a,phase,ctx.uniforms.clock.value);
       if(cart){
-        helper.position.set(x-Math.sin(a)*2.27,y-.264,z-Math.cos(a)*2.27);
-        helper.rotation.y=a;helper.scale.setScalar(1);helper.updateMatrix();
+        const {drawbar,axle}=HanQuarter;
+        helper.position.set(x,y,z);
+        helper.rotation.set(-Math.atan(who.look.grade),a,0,'YXZ');
+        helper.scale.setScalar(1);helper.translateZ(-drawbar);helper.updateMatrix();
         carts.setMatrixAt(carts.count++,helper.matrix);
+        // Match an integral number of spokes around the full round trip.
+        const spoke=Math.PI/6,trip=data[j+8];
+        helper.translateY(axle);
+        helper.rotateX(Math.round(trip/(axle*spoke))*spoke*data[j+4]/trip);
+        helper.updateMatrix();
+        wheels.setMatrixAt(wheels.count++,helper.matrix);
       }
     }
-    actors.finish();carts.instanceMatrix.needsUpdate=true;
+    actors.finish();carts.instanceMatrix.needsUpdate=wheels.instanceMatrix.needsUpdate=true;
   }
   function replace(data){
     if(root)clearGroup(root);
@@ -304,7 +334,7 @@ function chengduRenderer(ctx,land){
       const mesh=new T.InstancedMesh(fixture(name),ctx.mat,batch.length);
       mesh.name=name;mesh.userData.shared=true;mesh.castShadow=true;mesh.receiveShadow=true;
       batch.forEach(([x,y,z,angle,scale,v,height=scale],i)=>{
-        helper.position.set(x,y,z);helper.rotation.y=angle;helper.scale.set(scale,height,scale);helper.updateMatrix();
+        helper.position.set(x,y,z);helper.rotation.set(0,angle,0);helper.scale.set(scale,height,scale);helper.updateMatrix();
         mesh.setMatrixAt(i,helper.matrix);mesh.setColorAt(i,light.setRGB(v,v,v));
       });
       mesh.computeBoundingSphere();root.add(mesh);

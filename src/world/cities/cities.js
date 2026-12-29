@@ -85,6 +85,7 @@
         const window=(u,v,along,high,col)=>{
           const pt=(a,dh)=>front?[x+u+a,y+v+dh,z+side*(d/2+.08)]:[x+side*(w/2+.08),y+v+dh,z+u+a];
           b.quad(pt(-along/2,0),pt(along/2,0),pt(along/2,high),pt(-along/2,high),col,5);
+          b.ground?.light(...b.transform(...pt(0,high*.5)),4.9,.38);
         };
         for(let i=0;i<=count;i++){
           const dx=-span*.5+j*i;
@@ -130,11 +131,15 @@
     roof(b,x,y+h,z,w+.73,d+.84,Math.min(w*.24,1.35),palette,0);
   }
   function lantern(b,x,y,z,r=.21){
+    // Store the suspension point in town metres before the batch changes
+    // orientation. The contact atlas bakes the light, never the hour.
+    b.ground?.light(...b.transform(x,y,z),5.5+r*8,.74+r*.46);
     b.post(x,y+r,z,.023,r*1.57,0x372015,4);
-    b.post(x,y-r*.99,z,r*.57,r*.51,0x9b2513,7,r);
-    b.post(x,y-r*.5,z,r,r,0xc83a1b,7,r,8);
-    b.post(x,y+r*.5,z,r,r*.46,0xb53417,7,r*.65);
-    b.post(x,y-r*1.08,z,r*.54,.09,gold,6);
+    b.post(x,y-r*.99,z,r*.57,r*.51,0x8f1f13,8,r,8);
+    b.post(x,y-r*.5,z,r,r,0xc83a1b,8,r,8);
+    b.post(x,y+r*.5,z,r,r*.46,0x932313,8,r*.65,8);
+    b.post(x,y-r*1.12,z,r*.65,r*.18,gold,8);
+    b.post(x,y+r*.92,z,r*.68,r*.14,0x4c301c,8);
     b.post(x,y-r*1.75,z,.038,r*.78,ochre,4);
   }
   function market(b,x,z,w,rand){
@@ -339,7 +344,10 @@
 
 
   function surface(b,x,z,w,d,y,col,mat=10){
-    b.quad([x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2],col,mat);
+    // Only the open market has two lanes crossing at the centre. Give
+    // its ground signed metre coordinates measured from that junction.
+    b.quad([x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2],
+      col,mat,w,d,mat===18?-w/2:0,null,mat===18?-d/2:0);
   }
   function lowWall(b,x,z,w,d,h,col,top=0x514a43){
     b.box(x,.075,z,w+.18,.27,d+.18,tone(col,.72),1,.98);
@@ -443,7 +451,7 @@
     if(terrace)return HanHeritage.terraces(b,area,style,rand,plant,{pavilion,hall,staircase,lantern,roof,surface},flags);
     const size=Math.min(w,d),enclosure=royal?6.6:publicHall?4.3:2.4;
     const dy=kind==='market'?0x957e61:royal?0x90866f:0x9e8b6e;
-    surface(b,0,0,w,d,.273,dy,10);
+    surface(b,0,0,w,d,.273,dy,kind==='market'?18:10);
     const opening=Math.min(17,w*.13);
     for(const sign of [-1,1]){
       lowWall(b,sign*(w/2-.54),0,1.35,d,enclosure,style.plaster);
@@ -908,15 +916,17 @@
     geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
     const material=new T.ShaderMaterial({
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-      uniforms:{lamps:ctx.uniforms.lamps,clock:ctx.uniforms.clock},
+      uniforms:{lamps:ctx.uniforms.lamps,clock:ctx.uniforms.clock,visibility:{value:new T.Vector2()}},
       vertexShader:`
         uniform float lamps,clock;
+        uniform vec2 visibility;
         varying float power;
         void main(){
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
           float r=gl_Position.w;
           float phase=dot(position.xz,vec2(1.7,.3));
-          power=lamps*(.91+.09*sin(clock*2.1+phase))*(1.-smoothstep(3.,14.,r))*smoothstep(.10,.29,r);
+          power=lamps*(.77+.06*sin(clock*2.1+phase))*(1.-smoothstep(3.,14.,r))*smoothstep(.17,.42,r);
+          power*=1.-smoothstep(visibility.x,visibility.y,r);
           gl_PointSize=clamp(18./max(.04,r),4.,30.);
         }`,
       fragmentShader:`
@@ -929,6 +939,10 @@
         }`
     });
     const sparks=new T.Points(geometry,material);
+    sparks.onBeforeRender=()=>{
+      const {near,far}=ctx.scene.fog;
+      material.uniforms.visibility.value.set(near,far);
+    };
     sparks.name='檐下灯火';sparks.userData.privateMaterial=true;
     parent.add(sparks);
     return sparks;
@@ -969,6 +983,21 @@
   }
   // A single-channel map of the footprints below the canopy. The mip
   // chain gathers nearby occluders at two radii independently of pitch.
+  // The three channels share a single projection and mip chain. Red is
+  // occlusion, green is spill from low lamps, blue is from upper galleries.
+  // Reuse two small falloff profiles across all towns and building edits.
+  const falloff=[];
+  function pool(upper){
+    if(falloff[upper])return falloff[upper];
+    const stamp=document.createElement('canvas');
+    stamp.width=stamp.height=64;
+    const brush=stamp.getContext('2d'),fade=brush.createRadialGradient(32,32,0,32,32,32);
+    for(const [r,k] of [[0,1],[.125,.9],[.25,.66],[.5,.24],[.75,.065],[1,0]]){
+      fade.addColorStop(r,upper?'rgba(0,0,255,'+k+')':'rgba(0,255,0,'+k+')');
+    }
+    brush.fillStyle=fade;brush.fillRect(0,0,64,64);
+    return falloff[upper]=stamp;
+  }
   function contactMap(plan,land){
     const m=277,ex=land?(land.turn%2?land.height:land.width)*land.step/2+18:0;
     const ez=land?(land.turn%2?land.width:land.height)*land.step/2+18:0;
@@ -980,8 +1009,30 @@
     const canvas=document.createElement('canvas');
     canvas.width=Math.round(w*scale);canvas.height=Math.round(d*scale);
     const g=canvas.getContext('2d',{alpha:false});
-    g.fillStyle='#fff';
+    g.fillStyle='#f00';
     const ox=canvas.width*.5,oz=canvas.height*.5-centerZ*scale;
+    // Composite after the occluders so posts do not erase their own pool.
+    const lamps=[];
+    function light(x,y,z,r,power){lamps.push([x,y,z,r,power])}
+    function illuminate(homes){
+      g.save();g.setTransform(scale,0,0,scale,ox,oz);g.globalCompositeOperation='lighter';
+      for(const [x,y,z,r,power] of lamps){
+        if(y>17)continue;
+        g.globalAlpha=power;
+        g.drawImage(pool(+(y>6)),x-r,z-r,2*r,2*r);
+      }
+      lamps.length=0;
+      // Match the door axes, intensity and shutters in the instanced mesh.
+      // These elongated pools stop just past the walks on either side.
+      for(const h of homes){
+        if(h.type>=palette.length||h.light<.807)continue;
+        const c=Math.cos(h.angle),s=Math.sin(h.angle);
+        g.setTransform(scale*c,-scale*s,scale*s,scale*c,ox+h.x*scale,oz+h.z*scale);
+        g.globalAlpha=(h.type===4?.15:.39)*h.light;
+        for(const side of [-1,1])g.drawImage(pool(0),-h.w*.71,side*(h.d*.5+.35)-5,h.w*1.42,10);
+      }
+      g.restore();
+    }
     function rect(x,z,w,d,c,s,a){
       g.setTransform(scale*c,-scale*s,scale*s,scale*c,ox+x*scale,oz+z*scale);
       g.globalAlpha=a;
@@ -997,6 +1048,7 @@
     }
     function bake(homes,trees){
       mark(homes,trees);
+      illuminate(homes);
       const tex=new T.CanvasTexture(canvas);
       tex.flipY=false;
       const result={tex,w,d,centerZ,lod:Math.max(.125,Math.log2(scale*3.01))};
@@ -1013,12 +1065,13 @@
           g.resetTransform();g.globalAlpha=1;g.drawImage(base,0,0);
           mark(parcels.homes,parcels.trees);
           for(const r of parcels.feet)rect(...r);
+          illuminate(parcels.homes);
           tex.needsUpdate=true;
         };
       }
       return result;
     }
-    return {rect,bake};
+    return {rect,bake,light};
   }
   // Keep each seeded build in one iterator so yielding during launch never
   // changes the random sequence, the roads, or the order of building parts.

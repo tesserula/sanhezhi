@@ -15,9 +15,11 @@
     container.prepend(canvas);
     const textures=new AbortController();
     const {tex,ready}=HanArt.assets(renderer,launch,textures.signal);
+    const population=HanTownsfolk.load(T,launch,textures.signal);
     try{
       const [ctx]=await Promise.all([
-        world.then(()=>!textures.signal.aborted&&build(container,game,renderer,tex,launch)),ready
+        Promise.all([world,population]).then(([,models])=>
+          !textures.signal.aborted&&build(container,game,renderer,tex,launch,models)),ready
       ]);
       return ctx;
     }catch(error){
@@ -26,7 +28,7 @@
       throw error;
     }
   }
-  async function build(container,game,renderer,tex,launch){
+  async function build(container,game,renderer,tex,launch,models){
     const canvas=renderer.domElement,context=renderer.getContext();
     launch.put('world',.3);
     await launch.yieldTask();
@@ -39,11 +41,11 @@
     renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;
     renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.needsUpdate=true;
     const shadow=sun.shadow;sun.castShadow=true;
-    const shadowSize=Math.min(renderer.capabilities.maxTextureSize,1024);
+    const shadowSize=Math.min(renderer.capabilities.maxTextureSize,matchMedia('(pointer: coarse)').matches?1024:2048);
     shadow.mapSize.set(shadowSize,shadowSize);
      const uniforms={clock:{value:0},winter:{value:0},summer:{value:0},autumn:{value:0},political:{value:0},lamps:{value:0},night:{value:0}};
      const geo=HanWorld.create(),view={x:140,z:435,width:3,yaw:.36,elevation:.456};
-     const ctx={scene,cam,renderer,canvas,container,tex,mat:null,uniforms,geo,view,game,sky,sun};
+     const ctx={scene,cam,renderer,canvas,container,tex,models,mat:null,uniforms,geo,view,game,sky,sun};
      const weather=ctx.weather=HanWeatherRender.install(ctx);
      const water=ctx.water=HanWater.install(ctx);
      ctx.mat=HanArt.crafts(tex,uniforms);
@@ -81,7 +83,12 @@
       const a=ctx.history?.nearest(view.x,view.z,.08);
       return a?.study?1-smooth(a.radius,a.radius+.08,Math.hypot(view.x-a.x,view.z-a.z)):0;
     }
-    function closeFocus(){return Math.max(harborFocus(),.87*historicFocus())}
+    function cityFocus(){
+      if(!ctx.scenic||view.width>.26)return 0;
+      const t=geo.nearest(view.x,view.z);
+      return 1-smooth(.0,.096,geo.townDistance(t,view.x,view.z));
+    }
+    function closeFocus(){return Math.max(harborFocus(),.87*historicFocus(),cityFocus())}
     function bounds(){return HanFraming.constrain(view,aspect,geo.outer,ctx.game.follow,closeFocus())}
     function zoomWidth(width){
       const {min,max}=HanFraming.limits(view,aspect,ctx.game.follow,closeFocus());
@@ -103,7 +110,9 @@
       ctx.distance=depth;
       const sample=geo.surface;
       const bank=ctx.passes?.clearance(x,z,width)||ctx.history?.clearance(x,z,width);
-      const extra=.0068*(1-smooth(1.6,9,width))-.0045*historicFocus()*(1-smooth(.045,.09,width));
+      const street=cityFocus()*(1-harborFocus())*(1-smooth(.014,.034,width));
+      const closeLift=Math.max(.0045*historicFocus(),.00512*cityFocus()*(1-harborFocus())+.00111*street);
+      const extra=.0068*(1-smooth(1.6,9,width))-closeLift*(1-smooth(.045,.09,width));
       const floor=sample(x,z);
       aimY=(bank?bank(x,z,floor,true):floor)+extra;
       if(width<.136&&ctx.scenic){
@@ -127,7 +136,7 @@
       rightX=cy;rightZ=-sy;downX=sy*sine;downZ=cy*sine;
       cam.position.set(x+sy*cosine*depth,aimY+sine*depth,z+cy*cosine*depth);
       cam.lookAt(x,aimY,z);cam.updateProjectionMatrix();cam.updateMatrixWorld();
-      const horizon=Math.max(width*.58,hh*1.24);
+      const horizon=Math.max(width*.58,hh*1.24,.0198*street);
       const cityAir=(1-smooth(1,22,width));
       scene.fog.near=depth+horizon*.016;
       // Keep the continental camera clear enough to read the entire coast,
@@ -216,7 +225,7 @@
         if(node.userData.privateMaterial)resources.add(node.material);
       });
       for(const resource of resources)resource.dispose();
-      finish?.frame.dispose();mirror.dispose();mirror.invalidate(true);shadow.dispose();
+      finish?.dispose();finish=null;mirror.dispose();mirror.invalidate(true);shadow.dispose();
     });
     function updateScene(t){
       if(projectionDirty)compose();
@@ -228,13 +237,14 @@
       ctx.columns?.afloat(t);
       landscape.update();
     }
+    function useFinish(){return root.HanFinish?.visible(ctx)}
     function fitScene(){
       water.finish();
       lighting.fit();
-      if(ctx.scenic&&view.width<62)finish??=root.HanFinish?.create(ctx);
+      if(useFinish())finish??=root.HanFinish?.create(ctx);
     }
     function drawScene(){
-      if(ctx.scenic&&finish&&view.width<62)finish.render();else {renderer.render(scene,cam);ctx.lastScene=null}
+      if(finish&&useFinish())finish.render();else {renderer.render(scene,cam);ctx.lastScene=null}
     }
     function* objects(t){
       ctx.ports.update(t);

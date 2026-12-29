@@ -7,7 +7,9 @@ function createBattlefield(canvas){
   const T=typeof THREE!=='undefined'?THREE:null;
   if(!T||!T.WebGLRenderer||typeof battleMesh!=='function'||typeof battleTroops!=='function'||
     typeof battleMotion!=='function'||typeof battleRig!=='function'||typeof battleNature!=='function')return null;
-  const UP=new T.Vector3(0,1,0),SUN=new T.Vector3(68,99,-129).normalize();
+  const UP=new T.Vector3(0,1,0),SUN=new T.Vector3(-56,61,-139).normalize();
+  const shadowRight=new T.Vector3().crossVectors(UP,SUN).normalize();
+  const shadowAxes=[shadowRight,new T.Vector3().crossVectors(SUN,shadowRight)];
   let renderer,scene,camera,context,sky,sun,hemi,nature,troops,kit,post;
   let rain,dust,arrows,marks,skyUniforms,glints,deploying=false;
   let motion;
@@ -275,13 +277,17 @@ function createBattlefield(canvas){
     scene=new T.Scene();
     camera=new T.PerspectiveCamera(52,1,.35,1500);
     cam=battleCamera(T,camera,focus,heightAt);
-    hemi=new T.HemisphereLight(0xd0e0fe,0xa38472,1.17);
+    hemi=new T.HemisphereLight(0xc8defd,0xa78f7a,1.38);
+    // Broad cool bounce from the clear side of the sky, for the dark
+    // side of helmets and shields. Only the sun casts a shadow map.
+    const bounce=new T.DirectionalLight(0xc6e2ff,.89);
+    bounce.position.set(.98,.37,.46);scene.add(bounce);
     sun=new T.DirectionalLight(0xffdfae,3.12);sun.castShadow=true;
     sun.shadow.mapSize.set(4096,4096);sun.shadow.camera.near=20;sun.shadow.camera.far=760;
     sun.shadow.bias=-.00025;sun.shadow.normalBias=.04;sun.shadow.radius=1.35;
     scene.add(hemi,sun,sun.target);
     kit=battleMesh(T);troops=battleTroops(T,kit,asset('battle_faces'),asset('battle_gear'),models);
-    post=typeof battlePost==='function'?battlePost(T,renderer):null;
+    post=typeof battlePost==='function'?battlePost(T,renderer,sun):null;
     buildWorld();
   }catch(error){
     try{renderer?.dispose()}catch(_){}
@@ -384,6 +390,7 @@ function createBattlefield(canvas){
     sky=new T.Mesh(new T.SphereGeometry(1100,32,18),skyMaterial(false,!!post));sky.renderOrder=10;scene.add(sky);
 
     nature=battleNature(T,{scene,asset,heightAt,riverX,riverLevel,mesh:kit});
+    post?.useTerrain(nature.air);
     marks=new T.Group();scene.add(marks);
 
     const rainPos=[];
@@ -410,13 +417,43 @@ function createBattlefield(canvas){
     dgeo.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3).setUsage(T.DynamicDrawUsage));
     dgeo.setAttribute('alpha',new T.BufferAttribute(new Float32Array(N),1).setUsage(T.DynamicDrawUsage));
     dgeo.setAttribute('size',new T.BufferAttribute(new Float32Array(N),1).setUsage(T.DynamicDrawUsage));
+    dgeo.setAttribute('spray',new T.BufferAttribute(new Float32Array(N),1).setUsage(T.DynamicDrawUsage));
     dust=new T.Points(dgeo,new T.ShaderMaterial({
       transparent:true,depthWrite:false,
-      uniforms:{map:{value:dustTexture()},tint:{value:new T.Color(0xc9b38c)},scale:{value:400}},
-      vertexShader:'attribute float alpha;attribute float size;varying float vA;uniform float scale;void main(){vA=alpha;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(195.,size*scale/max(1.,-mv.z));gl_Position=projectionMatrix*mv;}',
-      fragmentShader:'uniform sampler2D map;uniform vec3 tint;varying float vA;void main(){float a=texture2D(map,gl_PointCoord).a*vA;if(a<.004)discard;gl_FragColor=vec4(tint,a);\n'+(post?'':'#include <colorspace_fragment>\n')+'}'
+      uniforms:{map:{value:dustTexture()},tint:{value:new T.Color(0xc8a270)},scale:{value:400},sun:{value:SUN}},
+      vertexShader:`attribute float alpha,size,spray;
+        varying float opacity,id,materialKind,forward;
+        uniform float scale;uniform vec3 sun;
+        void main(){
+          vec4 mv=modelViewMatrix*vec4(position,1.);
+          opacity=alpha*smoothstep(.47,1.55,-mv.z);
+          forward=max(0.,dot(mat3(viewMatrix)*sun,normalize(mv.xyz)));
+          id=fract(float(gl_VertexID)*.61803);
+          materialKind=spray;
+          gl_PointSize=clamp(size*scale/max(.4,-mv.z),1.,229.);
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader:`uniform sampler2D map;uniform vec3 tint;
+        varying float opacity,id,materialKind,forward;
+        void main(){
+          vec2 p=gl_PointCoord-.5;
+          float edge=texture2D(map,gl_PointCoord).a;
+          float a=edge*opacity;
+          if(a<.002)discard;
+          float phase=pow(forward,4.);
+          vec3 light=tint*(.64+.86*phase);
+          if(materialKind>.5){
+            // The inner bead catches the sun, its edge reflects the sky.
+            light=mix(vec3(.25,.423,.51),vec3(1.4,1.49,1.54),edge)+.43*phase;
+          }else{
+            float arc=atan(p.y,p.x)+id*6.28;
+            a*=clamp(.84+.23*sin(arc*3.+edge*7.)+.19*cos(arc*7.-edge*9.+id),.37,1.27);
+          }
+          gl_FragColor=vec4(light,a);
+          ${post?'':'#include <colorspace_fragment>'}
+        }`
     }));
-    dust.frustumCulled=false;scene.add(dust);
+    dust.renderOrder=2;dust.frustumCulled=false;scene.add(dust);
     dust.userData={n:N,pos:new Float32Array(N*3),vel:new Float32Array(N*3),life:new Float32Array(N),max:new Float32Array(N).fill(1),size:new Float32Array(N),next:0};
 
     glints=makeGlints();
@@ -474,11 +511,14 @@ function createBattlefield(canvas){
       shadowHalf=half;const c=sun.shadow.camera;
       c.left=-half;c.right=half;c.top=half;c.bottom=-half;c.updateProjectionMatrix();
     }
-    const texel=shadowHalf*2/4096;
+    const texel=shadowHalf*2/sun.shadow.mapSize.x;
     sun.shadow.normalBias=Math.min(.085,texel*.66);
-    const sx=Math.round(focus.x/texel)*texel,sz=Math.round(focus.z/texel)*texel;
-    sun.target.position.set(sx,focus.y,sz);
-    sun.position.set(sx+SUN.x*380,focus.y+SUN.y*380,sz+SUN.z*380);
+    const center=sun.target.position.copy(focus);
+    for(const axis of shadowAxes){
+      const s=center.dot(axis);
+      center.addScaledVector(axis,Math.round(s/texel)*texel-s);
+    }
+    sun.position.copy(center).addScaledVector(SUN,380);
   }
   function groundPoint(x,y){
     const hit=cam.pick(x,y);
@@ -890,7 +930,7 @@ function createBattlefield(canvas){
   }
 
   function emitDust(view,info,dt){
-    if(!dt||weather==='细雨'||!info.n||deploying)return;
+    if(!dt||!info.n||deploying)return;
     const d=dust.userData;
     for(const a of view.actors){
       const r=a.rig;
@@ -902,28 +942,53 @@ function createBattlefield(canvas){
       if(!a.leader&&key>(a.near?.64:view.cav?.097:.029))continue;
       const foot=31-Math.clz32(r.down),anchor=r.anchors[foot];
       const x=anchor.x,z=anchor.z;
-      if(terrain==='riverbank'&&Math.abs(x-riverX(z))<19)continue;
-      const i=d.next;d.next=(d.next+1)%d.n;
       const wind=hash(stride*4.73+a.index),power=Math.min(1,a.speed/(a.horse?10:5));
+      if(terrain==='riverbank'&&Math.abs(x-riverX(z))<19&&riverLevel(z)>heightAt(x,z)){
+        const distanceSq=(x-camera.position.x)**2+(z-camera.position.z)**2;
+        if(distanceSq<85*85){
+          nature.ford(x,z,fieldTime,(view.cav?1.:.64)*(.63+.37*power));
+          const drops=distanceSq<24*24?(view.cav?9:6):3;
+          for(let j=0;j<drops;j++){
+            const i=d.next;d.next=(d.next+1)%d.n;
+            const angle=(j*.618+wind)*Math.PI*2;
+            const force=(.4+.52*hash(i*1.12))*(.61+power);
+            d.pos[i*3]=x;d.pos[i*3+1]=riverLevel(z)+.039;d.pos[i*3+2]=z;
+            d.vel[i*3]=Math.cos(angle)*force-a.vx*.056;
+            d.vel[i*3+1]=1.16+force*(view.cav?1.48:1.12);
+            d.vel[i*3+2]=Math.sin(angle)*force-a.vz*.056;
+            d.life[i]=d.max[i]=2*d.vel[i*3+1]/9.81;
+            d.size[i]=j===0?.168:.03+.047*hash(i+1);
+            dust.geometry.attributes.spray.array[i]=1;
+          }
+        }
+        continue;
+      }
+      if(weather==='细雨')continue;
+      const i=d.next;d.next=(d.next+1)%d.n;
+      dust.geometry.attributes.spray.array[i]=0;
       d.pos[i*3]=x;d.pos[i*3+1]=heightAt(x,z)+.071;d.pos[i*3+2]=z;
       d.vel[i*3]=.38-a.vx*.044;
       d.vel[i*3+1]=.24+.38*power;
       d.vel[i*3+2]=(wind-.5)*.62-a.vz*.044;
-      d.life[i]=d.max[i]=.73+wind*.54+.4*power;
-      d.size[i]=(a.horse?.69:.411)*(.47+power)+wind*.31;
+      d.life[i]=d.max[i]=.91+wind*.64+.49*power;
+      d.size[i]=(view.cav?1.06:.49)*(.47+power)+wind*.32;
     }
   }
   function stepDust(dt){
     const d=dust.userData,pos=dust.geometry.attributes.position,alpha=dust.geometry.attributes.alpha,size=dust.geometry.attributes.size;
     for(let i=0;i<d.n;i++){
       if(d.life[i]<=0){alpha.array[i]=0;continue}
-      d.life[i]-=dt;const t=1-d.life[i]/d.max[i];
+      d.life[i]-=dt;const t=Math.min(1,1-d.life[i]/d.max[i]);
+      const drop=dust.geometry.attributes.spray.array[i];
+      if(drop)d.vel[i*3+1]-=4.905*dt;
       for(let k=0;k<3;k++)d.pos[i*3+k]+=d.vel[i*3+k]*dt;
-      d.vel[i*3+1]*=1-dt*.6;
+      if(drop)d.vel[i*3+1]-=4.905*dt;
+      else d.vel[i*3+1]*=1-dt*.6;
       pos.array[i*3]=d.pos[i*3];pos.array[i*3+1]=d.pos[i*3+1];pos.array[i*3+2]=d.pos[i*3+2];
-      alpha.array[i]=Math.sin(Math.min(1,Math.sqrt(t))*Math.PI)*.214;size.array[i]=d.size[i]*(.3+t*2.1);
+      alpha.array[i]=drop?(1-t*t)*.96:Math.sin(Math.sqrt(t)*Math.PI)*.296;
+      size.array[i]=d.size[i]*(drop?1.-.46*t:.3+t*2.1);
     }
-    pos.needsUpdate=alpha.needsUpdate=size.needsUpdate=true;
+    pos.needsUpdate=alpha.needsUpdate=size.needsUpdate=dust.geometry.attributes.spray.needsUpdate=true;
   }
 
   function frameUnits(groups){
@@ -1048,9 +1113,9 @@ function createBattlefield(canvas){
       scene.fog.near=(wet?16:84)+pullback;
       const rainRange=525+Math.min(255,Math.max(0,cam.dist-60));
       scene.fog.far=(wet?rainRange:1200)+pullback;
-      sun.color.setHex(wet?0xd2dfef:0xffdfae);sun.intensity=wet?1.0:3.12;
-      hemi.intensity=wet?1.42:1.17;
-      if(post){post.grade.uSat.value=wet?.8:.94;post.grade.uWarm.value=wet?.06:.48}
+      sun.color.setHex(wet?0xd2dfef:0xffd59a);sun.intensity=wet?.84:4.36;
+      hemi.intensity=wet?1.24:1.38;
+      if(post){post.grade.uSat.value=wet?.81:.96;post.grade.uWarm.value=wet?.06:.52}
       deploying=battle.phase==='deployment';
       nature.deployment(deploying&&!cam.clean&&cam.dist>22?(battle.playerSide==='a'?1:-1):0);
       const seen=new Set(),looks={a:sideLook(battle,'a'),d:sideLook(battle,'d')};

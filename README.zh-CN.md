@@ -46,6 +46,8 @@
 
 江陵大雨时，成都也许还晒着太阳。按 `M` 展开天下图，点城名，再点左上角的天气牌，查看当地风向和未来一天的预报。按 `H` 进入观景，还能在同一座城楼前试看雨、雪、雾和风沙。
 
+在成都观景时，选「西市」再点「走近西市」，就能走到摊棚之间。点「走入人群」，[跟着提篮的老丈赶集](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/白昼/晴)。换成[月夜大雨](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/月夜/大雨)，看看车辙里晃动的伞影和灯火。按 `P` 保存无界面截图，退出观景后恢复战役天气。
+
 从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/222)，**285 位武将与地方首领**分布在 **9 个剧本**中。你可以选择任一势力，沿 **610 条路线**调兵，攻下全部 **272 座城邑与关隘**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
 
 从玉门出关，经过疏勒，到巴克特拉向南翻山，探访[秣菟罗的红砂岩塔院](https://yorkiemakoto.github.io/sanhezhi/play.html#秣菟罗/红砂岩塔院)。也可以从木鹿一路西行，走入[泰西封王庭](https://yorkiemakoto.github.io/sanhezhi/play.html#泰西封/安息王庭)和[帕尔米拉大柱廊](https://yorkiemakoto.github.io/sanhezhi/play.html#帕尔米拉/绿洲大柱廊)。西域、中亚、印度及周边、中东的 31 座城邑分属六组可选势力。
@@ -79,7 +81,7 @@ npm start
 
 遇到走不通的官道、穿模的兵器，欢迎[提交问题](https://github.com/yorkiemakoto/sanhezhi/issues/new)，附上剧本、地点和复现步骤。想补一条城址考证，或是动手改代码，可以从[贡献指南](CONTRIBUTING.md)开始。
 
-战场模型使用 [Meshy](https://www.meshy.ai/) 制作，经[模型导入工具](tools/README.md)处理后用于游戏。
+战场模型和八位市井行人使用 [Meshy](https://www.meshy.ai/) 制作，经[模型导入工具](tools/README.md)处理后用于游戏。
 
 ## 开源协议
 

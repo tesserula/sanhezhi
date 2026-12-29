@@ -51,6 +51,8 @@ Press `K` to browse **50 ports** across 48 cities. Visit Jiangling’s cargo wha
 
 It can be raining in Jiangling while the sun shines over Chengdu. Press `M`, select a city and open the weather panel at the top left for local winds and a 24-hour forecast. Press `H` and choose 天气 to see the same city gate in rain, snow, fog or blowing sand.
 
+In Chengdu, select **西市** (West Market), then **走近西市** to step between the stalls. Choose **走入人群** to [join the shoppers at street level](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/白昼/晴). Visit [on a rainy night](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/月夜/大雨) and watch umbrellas and lanterns ripple in the wheel tracks. Press `P` to save a screenshot without the interface. Leaving the view restores campaign weather.
+
 Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/222). Recruit from a roster of 285 officers and regional leaders. March along **610 routes** connecting **272 cities, settlements and passes**. Take every stronghold to win.
 
 Follow the caravan routes west from the Jade Gate. Cross the Pamirs and turn south toward [Mathura](https://yorkiemakoto.github.io/sanhezhi/play.html#秣菟罗/红砂岩塔院), or take the western road to [Ctesiphon](https://yorkiemakoto.github.io/sanhezhi/play.html#泰西封/安息王庭) and [Palmyra](https://yorkiemakoto.github.io/sanhezhi/play.html#帕尔米拉/绿洲大柱廊). The 31 settlements along these routes form six playable groups in each scenario.
@@ -94,7 +96,7 @@ Saves stay in your browser. The hosted game, local server and offline file keep 
 
 [Report an issue](https://github.com/yorkiemakoto/sanhezhi/issues/new) with the scenario, location, browser and steps to reproduce it. The [contributor guide](CONTRIBUTING.md) explains the project structure and which tests to run.
 
-Battlefield models were created with [Meshy](https://www.meshy.ai/) and adapted using the project’s [import tools](tools/README.md). See the [art notes](docs/art-direction.md) for the terrain, lighting and water.
+The battlefield models and eight civilian characters were created with [Meshy](https://www.meshy.ai/) and adapted using the project’s [import tools](tools/README.md). The [art notes](docs/art-direction.md) cover character animation, terrain, lighting and water.
 
 ## License
 

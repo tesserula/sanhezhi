@@ -131,8 +131,13 @@
             transformed.xz+=localWind*.026*flutter*uv.y;
           }
         `);
-      shader.fragmentShader=`uniform float winter,summer,autumn,mirrorPass,mirrorHeight;
+      shader.fragmentShader=`uniform float winter,summer,autumn,mirrorPass,mirrorHeight,night;
+        uniform vec3 sunlight,waterSun;
+        uniform vec4 center;
+        uniform float clock;
+        uniform vec4 localAir;
         uniform sampler2D grain;
+        ${HanArt.cloudLight}
         varying float crownY, style, edge;
         `+shader.fragmentShader.replace('#include <map_fragment>',`
         vec4 leaf=texture2D(map,vMapUv);
@@ -169,7 +174,19 @@
           #include <normal_fragment_begin>
           if(vMapUv.x>=0.)normal=normalize(vNormal);
         `).replace('#include <opaque_fragment>',`
-          if(vMapUv.x>=0.)outgoingLight+=diffuseColor.rgb*.12;
+          if(vMapUv.x>=0.){
+            // Translucency is strongest at the fine outer crown. Suppress
+            // the diffuse lift at night so foliage does not self-illuminate.
+            vec3 L=mat3(viewMatrix)*sunlight;
+            float back=max(0.,dot(-normalize(vViewPosition),L));
+            float edgeGlow=.23+.77*smoothstep(.23,.93,crownY);
+            float phase=pow(back,5.)+.48*pow(back,16.);
+            float thin=(1.-.65*localAir.x)*(1.-.84*winter)*(1.-.93*night);
+            float transmit=(.084+.75*phase)*edgeGlow*thin;
+            outgoingLight+=diffuseColor.rgb*(.073*(1.-night*.89)+waterSun*vec3(1.28,1.27,.64)*transmit);
+          }
+          vec3 toEye=vViewPosition*mat3(viewMatrix);
+          outgoingLight*=cloudLight(cameraPosition.xz-toEye.xz,localAir,center.z,night,clock);
           #include <opaque_fragment>
         `).replace('#include <fog_fragment>',`
           #include <fog_fragment>

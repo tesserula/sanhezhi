@@ -166,9 +166,33 @@
           vec3 amber=mix(vec3(.127,.207,.336),vec3(.99,.642,.358),cloud);
           vec3 tint=mix(weather*vec3(1.09,1.12,1.),mix(amber,evening,.67),afterglow);
           tint=mix(tint,tint*vec3(.061,.105,.21),night);
-          vec3 sky=mix(air,tint,smoothstep(-.01,.137,d.y));
-          sky+=pow(glow,8.)*vec3(.62,.41,.192)*(1.-night)*(.13+afterglow*.68);
-          sky+=pow(glow,183.)*vec3(.96,.73,.42)*(1.-night);
+          // Thin streaks of high cloud are projected in sky space. Keep
+          // them stable under panning and share them with the mirror lens.
+          vec2 p=d.xz/(y+.072)*vec2(.033,.089)-clock*vec2(.00013,-.000065);
+          vec4 bands=texture2D(grain,p*.18);
+          vec4 plume=texture2D(grain,p+bands.rg*.024);
+          float cirrus=smoothstep(.45,.72,.48*plume.g+.32*bands.r+
+            .2*texture2D(grain,p*2.86+plume.rb*.023).a);
+          float sunset=afterglow*(1.-night);
+          float line=smoothstep(.0,.063,y)*(1.-smoothstep(.105,.294,y));
+          vec3 sky=mix(air,tint,smoothstep(.0,.215,d.y));
+          vec3 thread=mix(vec3(.92,.92,.89),vec3(.99,.51,.22),afterglow);
+          thread=mix(thread,vec3(.106,.17,.29),night);
+          float edge=smoothstep(.0,.03,y);
+          sky=mix(sky,thread,cirrus*line*(.08+.25*sunset+.09*night));
+          float angle=length(d-sun);
+          // Separate the angular disc and its warm aureole. A broad white
+          // lobe would clip the whole horizon in the normalised framebuffer.
+          float aureole=exp(-angle*7.7)*.28+exp(-angle*35.)*.32;
+          float veil=(1.-.49*cirrus*line)*(1.-.45*cloud*altitude);
+          vec3 gold=mix(vec3(.72,.41,.162),vec3(.044,.116,.32),night);
+          sky+=edge*veil*(aureole+.103*pow(glow,8.))*gold;
+          float radius=mix(.0105,.0145,night);
+          float blur=max(.0005,fwidth(angle));
+          float disc=1.-smoothstep(radius-blur,radius+blur,angle);
+          vec3 core=mix(vec3(1.,.988,.80),vec3(.83,.904,1.),night);
+          float ringing=exp(-max(0.,angle-radius)*129.)*.39;
+          sky=mix(sky,core,clamp((disc+ringing)*veil,0.,1.)*edge);
           if(night>.1){
             vec2 sp=vec2(atan(d.x,d.z),asin(y))*496.;
             sky+=night*smoothstep(.9987,1.,hash(floor(sp)))*(.05+.65*hash(floor(sp)+11.))*(1.-cloud)*altitude*(1.-smoothstep(.05,.48,length(fract(sp)-.5)));

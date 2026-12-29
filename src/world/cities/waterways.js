@@ -45,11 +45,16 @@
         b.beam([x,h+1.032,u],[x,h1+1.032,v],.085,wood,3);
       }
     }
-    if(s.outer&&s.width>7)for(const i of [-1,1])for(const j of [-1,1]){
-      const u=half*i,v=j*(length/2-2.8);
-      b.box(u,.15,v,.22,3.05,.22,dark,3);
-      b.box(u-i*.32,3.17,v,.967,.13,.146,wood,3);
-      lantern(b,u-i*.599,2.72,v,.251);
+    if(s.outer?s.width>7:s.width>3)for(const i of [-1,1])for(const j of [-1,1]){
+      // On a small crossing hang the light outside the rail so the poles
+      // don't shrink the walkable deck. Wide moat bridges use inward arms.
+      const u=half*i,v=j*(length/2-2.8),offset=s.outer?-i:i;
+      const y=bridgeY(s,v);
+      b.box(u,y-.16,v,.19,3.01,.19,dark,3);
+      b.box(u,y+.09,v,.36,.38,.36,0x796956,1,.82);
+      b.box(u+offset*.32,y+2.69,v,1.08,.13,.146,wood,3);
+      b.beam([u,y+2.08,v],[u+offset*.56,y+2.69,v],.048,plank,3);
+      lantern(b,u+offset*.697,y+2.17,v,.25);
     }
   }
   function build(b,p,t,style,plant,home,art){
@@ -155,6 +160,11 @@
             b.place(x,0,z,angle+(side<0?0:Math.PI));
             b.box(0,.54,1.2,4.21,.28,3,plank,3);
             for(const k of [-1,1])b.box(2*k,.13,2.49,.24,.99,.26,dark,3);
+            // A tie-off post, rope rail and oil light mark the landing.
+            b.box(-1.97,.75,.17,.155,2.53,.155,dark,3);
+            b.box(-1.77,3.13,.17,.86,.13,.13,wood,3);
+            lantern(b,-1.49,2.71,.17,.21);
+            for(const k of [1,2,3])b.post(1.97,.79+k*.074,2.49,.19,.055,0xb39264,7);
             if(verge()<.84){
               for(let i=0;i<1+3*verge();i++)b.post(i*.63-1.27,.819,1.36+verge()*.76,.297,
                 .48+.43*verge(),i%2?0x88542d:0xab8656,7,.213,4);
