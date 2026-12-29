@@ -48,6 +48,8 @@
 
 在成都观景时，选「西市」再点「走近西市」，就能走到摊棚之间。点「走入人群」，[跟着提篮的老丈赶集](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/白昼/晴)。换成[月夜大雨](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/月夜/大雨)，看看车辙里晃动的伞影和灯火。按 `P` 保存无界面截图，退出观景后恢复战役天气。
 
+点「街谈」，看[许昌街角的熟人见面行礼](https://yorkiemakoto.github.io/sanhezhi/play.html#许昌/街谈/白昼/晴)。点「摊前」，看[江陵晚市的顾客递钱、接货、收入提篮](https://yorkiemakoto.github.io/sanhezhi/play.html#江陵/摊前/夕照/晴)。多停一会儿，也会碰到问完价摇摇头就走的客人。
+
 从[黄巾起义](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/184)到[三足鼎立](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/222)，**285 位武将与地方首领**分布在 **9 个剧本**中。你可以选择任一势力，沿 **610 条路线**调兵，攻下全部 **272 座城邑与关隘**，一统天下。城址和古水道参考遗址与文献推演，开局后的战局由各方行动决定。
 
 从玉门出关，经过疏勒，到巴克特拉向南翻山，探访[秣菟罗的红砂岩塔院](https://yorkiemakoto.github.io/sanhezhi/play.html#秣菟罗/红砂岩塔院)。也可以从木鹿一路西行，走入[泰西封王庭](https://yorkiemakoto.github.io/sanhezhi/play.html#泰西封/安息王庭)和[帕尔米拉大柱廊](https://yorkiemakoto.github.io/sanhezhi/play.html#帕尔米拉/绿洲大柱廊)。西域、中亚、印度及周边、中东的 31 座城邑分属六组可选势力。
@@ -68,7 +70,9 @@ npm start
 
 打开[本地官网](http://127.0.0.1:4173/)或[直接进入游戏](http://127.0.0.1:4173/play.html)。建议开启浏览器硬件加速。没有 WebGL 2 时，仍可用二维舆图经营和调兵。
 
-首次点击或按键后会响起配乐。右上角「菜单」和战场的扬声器按钮都能分别调整配乐与音效。四首场景配乐、七种音效也随离线版一起提供。
+首次点击或按键后会响起配乐。白天进市集，笛声和鼓点就轻快起来。走近摊前，能听见脚步、交谈和铜钱轻碰。入夜后乐声转缓，下雨时还能听见雨打棚布。
+
+在「菜单」里可分别调整配乐和音效。观景时点相机旁的扬声器，战场上点右上角的扬声器。六首配乐和全部音效也随离线版一起提供。
 
 - `npm run build` 生成可双击游玩的离线文件 `山河志.html`。
 - `npm test` 运行模拟、地图、战斗与构建测试。

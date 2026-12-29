@@ -149,34 +149,66 @@
     }
     const gripsBySide=Object.fromEntries(Object.entries(grips).map(([name,p])=>[name,[grab(-1,p),grab(1,p)]]));
     const start=new T.Vector3(),axis=new T.Vector3(),pole=new T.Vector3(),direction=new T.Vector3();
-    const turnArm=new T.Quaternion(),down=new T.Vector3(0,-1,0);
+    const turnArm=new T.Quaternion(),free=new T.Quaternion(),down=new T.Vector3(0,-1,0);
     const forearms=[-1,1].map(s=>new T.Vector3(-.019*s,-lower-.081,.01));
     const forearm=forearms[0].length();
     for(const v of forearms)v.normalize();
-    function align(id,base,bind,from,end){
-      direction.subVectors(end,from).normalize();
-      const m=joints[id].makeRotationFromQuaternion(turnArm.setFromUnitVectors(bind,direction));
-      at.set(base.x,base.y,0).applyMatrix4(m);
+    function orient(id,x,y,from,k){
+      const m=joints[id];
+      m.makeRotationFromQuaternion(k<1?free.setFromRotationMatrix(m).slerp(turnArm,k):turnArm);
+      at.set(x,y,0).applyMatrix4(m);
       m.setPosition(at.subVectors(from,at));
     }
-    function handle(i,s,x,point,grade){
+    function align(id,x,y,bind,from,end,k){
+      direction.subVectors(end,from).normalize();
+      turnArm.setFromUnitVectors(bind,direction);
+      orient(id,x,y,from,k);
+    }
+    function reach(i,s,x,blend,k=1){
       start.set(x,shoulder,0).applyMatrix4(joints[bone.chest]);
-      const [w,h,z]=point,k=1/Math.sqrt(1+grade*grade);
-      hand.set(s*w,(h+grade*z)*k,(z-grade*h)*k);
       axis.subVectors(hand,start);
       const d=Math.max(.001,axis.length());
       axis.multiplyScalar(1/d);
       // The elbow bends behind and slightly out from the shoulder.
-      pole.set(s*.41,-.26,-1);
+      if(blend===undefined)pole.set(s*.41,-.26,-1);
+      else{
+        // Relax the elbow beside the waist. As the hand crosses the body
+        // (stowing a purchase or clasping hands), bring the elbow forward
+        // to keep the sleeve clear of the ribs and ease out of the swing.
+        const cross=smooth((.276-s*hand.x)/.213);
+        pole.subVectors(elbow,start).normalize().lerp(
+          to.set(s*(.453+.337*cross),-1,-.399+.902*cross),blend);
+      }
       pole.addScaledVector(axis,-axis.dot(pole)).normalize();
       const b=Math.min(upper,Math.max(-upper,(d*d+upper*upper-forearm*forearm)/(2*d)));
       elbow.copy(start).addScaledVector(axis,b).addScaledVector(pole,Math.sqrt(upper*upper-b*b));
-      align(bone.arm+i,to.set(x,shoulder,0),down,start,elbow);
-      align(bone.sleeve+i,to.set(x,shoulder-upper,0),forearms[i],elbow,hand);
-      joints[bone.hand+i].copy(joints[bone.sleeve+i]);
+      // The first bit of a reach also blends out the free wrist's twist.
+      // Reattach the next segment to the blended joint at each step.
+      align(bone.arm+i,x,shoulder,down,start,elbow,k);
+      if(k<1)elbow.set(x,shoulder-upper,0).applyMatrix4(joints[bone.arm+i]);
+      align(bone.sleeve+i,x,shoulder-upper,forearms[i],elbow,hand,k);
+      if(k<1){
+        const sleeve=joints[bone.sleeve+i];
+        direction.set(x,shoulder-upper-lower,0).applyMatrix4(sleeve);
+        turnArm.setFromRotationMatrix(sleeve);
+        orient(bone.hand+i,x,shoulder-upper-lower,direction,k);
+      }else joints[bone.hand+i].copy(joints[bone.sleeve+i]);
+    }
+    // Traders have no pack or shoulder pole. Borrow their unused palette
+    // entries for the parcel and coins without widening every pose texture.
+    function prop(id,p){
+      joints[id].makeScale(p.sign*p.width,p.height,p.sign*p.height);
+      at.set(p.x,p.y,p.z);
+      if(p.stowed){
+        // The base sits inside the rim even on a short person's stride.
+        to.set(.121,-.376,0).applyMatrix4(joints[bone.bag]);
+        to.y+=.163*p.height;
+        at.lerp(to,p.stowed);
+      }
+      joints[id].setPosition(at);
     }
     function pose(look,phase,stride,time,seed,covered,activity=1,contact){
-      const {porter,elder,female,yoke,market,key,grade=0,bend=0,steer=0}=look;
+      const {porter,elder,female,yoke,market,key,grade=0,bend=0,steer=0,social}=look;
       const rad=phase*TAU,breath=Math.sin(time*1.92+seed*.49);
       const pause=Math.sin(time*.91+seed*2.1);
       const drive=activity*stride,weight=Math.min(1.12,drive);
@@ -191,7 +223,7 @@
       const track=load?Math.max(.081,gait.track):gait.track;
       const spacing=.114+activity*smooth(stride/.6)*(track-.114);
       const lean=(porter?.144:yoke?.088:look.handle?.123:gait.lean)
-        +.012*Math.sin(2*rad-.1)*weight-.008*breath+.01*style+.33*grade;
+        +.012*Math.sin(2*rad-.1)*weight-.008*breath+.01*style+.33*grade+(social?.lean||0);
       const pelvis=place(bone.hips,0,hip,0,sway,hip,0,0,twist,bank);
       let drop=gait.flexion+gait.bounce*drive*drive*(1+Math.cos(2*rad-gait.lag));
       for(let i=0;i<2;i++){
@@ -219,15 +251,18 @@
       pelvis.elements[13]-=drop;
       // Counter-rotate the shoulders, damping the motion for a carrier.
       // Let the neck absorb most of the roll rather than tilting the gaze.
-      const turn=-(yoke?.032:load?.054:gait.turn)*step+.038*pause*(1-activity);
+      const attention=social?.focus||0;
+      const turn=-(yoke?.032:load?.054:gait.turn)*step+.038*pause*(1-activity)
+        +(social?(load?.085:.239)*social.yaw-.056*social.side*social.gesture:0);
       const roll=(load?.019:elder?.025:.034)*Math.sin(rad+.52)*weight+.004*breath-.022*bend-.061*steer;
       place(bone.chest,0,.98,0,sway,.98-drop+.0035*breath,0,
         lean,turn,roll);
       const gaze=Math.sin(time*(elder?.62:.85)+seed*.13),side=Math.sin(time*.411+seed*1.617);
-      const glance=side**5*(market?.55:elder?.246:.37)*(1-.7*Math.abs(steer))+.126*bend-.51*steer;
+      const glance=(side**5*(market?.55:elder?.246:.37)*(1-.7*Math.abs(steer))+.126*bend-.51*steer)
+        *(1-attention)+(social?.yaw||0);
       place(bone.head,0,1.463,.015,0,1.445+.005*beat-.31*gait.neck,.022+gait.neck,
-        -lean*.63+.96*gait.neck+.009*beat+.026*gaze+.037*(covered?1:0),
-        glance-.78*turn+.032*gaze,.012*pause-.74*roll,bone.chest);
+        -lean*.63+.96*gait.neck+.009*beat+.026*gaze+.037*(covered?1:0)+(social?.pitch||0),
+        glance-(.78+.22*attention)*turn+.032*gaze,.012*pause-.74*roll+(social?.tilt||0),bone.chest);
       // Aim each knee towards its toes by rotating the bend plane around
       // the hip-to-ankle line. On an ascent, guide the lifted knee forward
       // under the hem. Neither operation displaces a planted shoe.
@@ -267,7 +302,9 @@
       for(let i=0;i<2;i++){
         const s=i*2-1,x=s*.2,umbrella=covered&&s===1;
         if(look.handle){
-          handle(i,s,x,look.handle,grade);
+          const [w,h,z]=look.handle,k=1/Math.sqrt(1+grade*grade);
+          hand.set(s*w,(h+grade*z)*k,(z-grade*h)*k);
+          reach(i,s,x);
           continue;
         }
         const grip=porter?'porter':look.bundle?'bundle':yoke&&s===1?'yoke':null;
@@ -282,11 +319,11 @@
         // The upper arm leads. The elbow opens behind the body and folds
         // on the way forward. Let the loose hand finish each swing last.
         const bias=Math.cos(seed*.714)*s;
-        const reach=(load?.192:gait.swing)*(1+.119*style+.085*bias+.06*s*pause);
+        const amplitude=(load?.192:gait.swing)*(1+.119*style+.085*bias+.06*s*pause);
         const swing=s*Math.cos(rad-lag+.26)*drive;
         const follow=s*Math.cos(rad-lag-.232)*drive;
         const flex=gait.elbow+(elder?.097:.141)*follow+.047*breath+.034*bias;
-        let a=gait.rest-reach*swing+.039*pause+.024*bias;
+        let a=gait.rest-amplitude*swing+.039*pause+.024*bias;
         let b=a-flex+(.111+.136*gait.lag)*(swing-follow);
         // Keep the relaxed hand clear of a full sleeve, hip and moving hem.
         // Let it fall slightly closer to the body at the ends of the swing.
@@ -300,20 +337,19 @@
         if(!umbrella&&!basket&&market){
           b-=.135+.39*(1-activity)*(.5+.5*breath);
         }
-        if(!umbrella&&(look.task==='sell'||(look.task==='shop'&&!basket))){
-          // Slightly different timing on the two sides, with a longer pause
-          // between a seller's offers and a shopper's answering gesture.
-          const beat=.5+.5*Math.sin((look.task==='sell'?1.29:.94)*time+seed+s*1.4);
-          const reach=beat**4*(i?.63:1);
-          a=.018-.56*reach;
-          b=-.41-(look.task==='sell'?.77:.45)-.96*reach;
-          out=s*(spread+.012+.074*beat);
+        const loose=!umbrella&&!basket;
+        if(loose&&social){
+          const wave=s===social.side?social.greet:0;
+          const offer=social.gesture*(s===social.side?1:.21)*(elder?.79:1);
+          const ask=Math.min(1,offer+wave);
+          a+=ask*(-.43-a)-.262*wave;
+          b+=ask*(-1.86-b)-.894*wave;
+          out+=s*(.109*wave+.052*offer);
         }
         // The two sleeves rotate independently. Folded elbows allow the
         // hands to wrap around a strap or a shaft instead of swinging through it.
         const arm=pivot(bone.arm+i,bone.chest,x,shoulder,0,a,0,out);
         elbow.set(x,shoulder-upper,0).applyMatrix4(arm);
-        const loose=!umbrella&&!basket;
         // Come in towards the belt only once the hand has cleared the
         // moving pleats. The elbow can lead by a different amount per arm.
         const ahead=elbow.z-.36*Math.sin(b+lean)-Math.max(0,grade);
@@ -323,9 +359,21 @@
           b+lean,0,cross);
         hand.set(x,shoulder-upper-lower,0).applyMatrix4(cuff);
         const flick=loose?.078*s*Math.sin(rad-lag-.28)*drive:0;
-        const pitch=(b+lean)*(loose?.79:1)-flick;
+        const signal=loose&&social?.side===s?social.greet:0;
+        const pitch=(b+lean)*(loose?.79+.205*signal:1)-flick;
         const wrist=place(bone.hand+i,x,shoulder-upper-lower,0,hand.x,hand.y,hand.z,pitch,
           s*(umbrella?.08:basket?-.086:-.302-.159*follow),cross+(umbrella?0:-s*.018));
+        // Blend a free swing into a precise palm target in model space.
+        // Re-solve the elbow, never stretch the sleeve to meet the object.
+        const target=social&&(i?social.right:social.left);
+        if(target?.weight&&!umbrella){
+          // Blend orientation during the first quarter of the reach.
+          // Compensate the position so the palm doesn't ease in twice.
+          const k=smooth(2*Math.sqrt(target.weight));
+          hand.set(s*.181,shoulder-upper-lower-.081,.01).applyMatrix4(wrist);
+          hand.lerp(to.set(target.x,target.y,target.z),target.weight/k);
+          reach(i,s,x,target.weight,k);
+        }
         if(umbrella||basket){
           to.set(x-.017*s,shoulder-upper-lower-.082,.01).applyMatrix4(wrist);
           if(umbrella)place(bone.cover,0,0,0,to.x,to.y,to.z,
@@ -335,6 +383,8 @@
         }
       }
       if(porter)pivot(bone.load,bone.chest,0,1.32,-.119,.017*beat,.016*pause,.023*step);
+      if(social?.goods)prop(bone.load,social.goods);
+      if(social?.cash)prop(bone.panier,social.cash);
       if(yoke)for(let i=0;i<2;i++){
         // A hanging basket stays vertical as the carrier leans, with a
         // short delay after each footfall. Keep the suspension knot fixed.

@@ -535,7 +535,7 @@
   }
 
   function hands(ctx,p,group,y,piers){
-    const people=HanTraffic.walkers(ctx,group,24),workers=[],walker={};
+    const people=HanTraffic.walkers(ctx,group,24,true),workers=[],walker={};
     return (t,visible)=>{
       people.begin(visible);
       if(!visible)return;
@@ -551,7 +551,7 @@
         // Sign reverses on the trip back up the ramp. Blend into the
         // horizontal quay over the length of one stance.
         who.look.grade=typeof height==='function'?(height(v+.29)-height(v-.29))/.58*Math.cos(yaw):0;
-        people.person(who,u,h,v,yaw,t*speed/(who.height*who.stride)+i*.29,t,activity);
+        people.person(who,u,h,v,yaw,t*speed/(who.height*who.stride)+i*.29,t,activity,false,i<9);
       }
       for(const [i,a] of piers.entries()){
         const d=a.edge-a.d;
@@ -646,6 +646,7 @@
           cache.delete(p.id);dirty=true;
         }
         if(!visible)continue;
+        if(ctx.streetSound.active)ctx.streetSound.quay(d*1000);
         if(!cache.has(p.id)){
           cache.set(p.id,build(ctx,p,!!detail));dirty=true;
         }

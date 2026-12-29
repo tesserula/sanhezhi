@@ -131,11 +131,14 @@ function viewBar(){
   const focus=!outdoors&&kind.includes('/')?HanSurvey.detailPose(terrain.ctx,index,kind).label:'';
   const plan=cities.plans[index];
   const bazaar=HanSurvey.market(plan);
-  const inMarket=!outdoors&&bazaar?.kind==='market'&&!plan.builders&&
-    (kind==='street'||kind==='district/'+bazaar.id||kind==='lane'||kind==='people');
+  const closeStreet=['lane','people','counter','talk'].includes(kind);
+  const inMarket=!outdoors&&bazaar?.kind==='market'&&
+    (kind==='street'||kind==='district/'+bazaar.id||closeStreet);
   const streetViews=()=>'<div class="at-spot street-views framed">'+
     (kind==='people'?btn('view:lane','退至街口'):btn('view:people','走入人群','','平视街市行人'))+
-    (kind==='lane'||kind==='people'?btn('view:street','街市全景'):btn('view:lane','走近'+bazaar.title))+'</div>';
+    (HanMarket.hasCorner(bazaar)?btn('view:talk','街谈',kind==='talk'?'active':'','看行人相逢、问候与寒暄')+
+      btn('view:counter','摊前',kind==='counter'?'active':'','走近摊位，看顾客选购与交接钱货'):'')+
+    (closeStreet?btn('view:street','街市全景'):btn('view:lane','走近'+bazaar.title))+'</div>';
   const label=(k,n)=>{
     if(k==='river'){
       if(t.kind==='chengdu')return '郫江';
@@ -163,11 +166,13 @@ function viewBar(){
     btn('season',`<i class="almanac season-${lighting.season}"></i>${lighting.season}`,'preview-season','预览下一季，不改变战役进度')+
     btn('light',lighting.states[lighting.light].title,'change-light','切换白昼、晨曦、夕照、月夜')+
     btn('weather',HanWeather.kinds[weather.preview]||'天气','change-weather','预览天气，当前'+(HanWeather.kinds[weather.preview]||'跟随当地'))+
+    btn('sound',icon('sound'),'view-sound','配乐与音效','aria-haspopup="dialog"')+
     btn('photo',icon('photo'),'save-photo','保存无界面实景 · P')+
     `<div class="lookouts framed${port?' port-strip':historic?' historic-strip':''}">${lookouts}</div>`+
     (spot===26?btn('relic:1','近看湔堋','at-spot framed'):pass?btn('passView',sightseeing.overview?(spot===35?'近看栈道':spot===16?'近看遗迹':'近看关道'):'远观地势','at-spot framed'):
       inMarket?streetViews():
       focus?btn('gazetteer',atlasTitle()+' · '+focus,'at-spot framed','打开城图 · C'):'');
+  HanAudio.paint();
 }
 function tour(dir,instant=false){
   const water=HanSurvey.waters.indexOf(sightseeing.spot);
@@ -494,6 +499,7 @@ document.addEventListener('click',e=>{
  switch(act){
  case 'goto':dlg.close();window.liveSelect(v);break;
  case 'sight':sight();break;
+ case 'sound':modal('声音设置',HanAudio.controls(),'','view-audio');HanAudio.paint();break;
  case 'view':if(sightseeing){sightseeing.kind=arg;sightseeing.spot=null;tour(0)}break;
  case 'landmarks':landmarks();break;
  case 'ports':portDirectory();break;
@@ -655,7 +661,8 @@ function visitBookmark(command){
   const p=c.cities.plans[place.id];
   const all=[
     ...Object.entries(lookoutNames).map(([key,label])=>[label,key]),
-    ['市井','lane'],['街头','people'],['水巷','river'],['郫江','river'],['临水','river'],['州郡','region'],
+    ['市井','lane'],['街头','people'],['街谈','talk'],['摊前','counter'],
+    ['水巷','river'],['郫江','river'],['临水','river'],['州郡','region'],
     ...visitPoints(p)
   ];
   Object.assign(sightseeing,{index:place.id,spot:null,kind:all.find(a=>a[0]===detail)?.[1]||'city'});

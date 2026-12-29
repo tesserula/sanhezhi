@@ -202,19 +202,13 @@
     const n=Math.ceil(length/1.43);
     for(let i=0;i<=n;i++)b.box(x+length*(i/n-.5),.09,z,.21,2.12,.22,log,3);
   }
-  function market(b,t){
-    const iron=t.name==='狗邪';
+  function market(b){
     for(let i=-1;i<=1;i++)for(const side of [-1,1]){
       const x=i*8.71,z=side*6.74;
       for(const u of [-1,1])for(const v of [-1,1])b.post(x+u*3.13,.17,z+v*1.92,.137,3.7,oak,6,.136,3);
       for(const s of [-1,1]){
         const fabric=[0x9f472f,0xc0a46a,0x526964][i+1];
         b.quad([x-3.82,3.62,z+s*2.61],[x+3.82,3.62,z+s*2.61],[x+3.82,4.78,z],[x-3.82,4.78,z],fabric,4);
-      }
-      b.box(x,.18,z-side*1.35,6.08,1.03,1.47,log,3);
-      for(let j=-2;j<=2;j++){
-        if(iron)for(let k=0;k<4;k++)b.box(x+j*1.1,1.21+k*.12,z-side*1.35,.8,.1,.49,k%2?0x474444:0x363339,1);
-        else b.post(x+j*1.1,1.21,z-side*1.35,.382,.675,[0x925034,0xad8152,0x67432e][i+1],9,.27,4);
       }
     }
   }
@@ -300,7 +294,10 @@
           flag(b,-17.1,10.38,7.41,2.8,4.1);
         }
       }else if(role==='tower')tower(b);
-      else if(role==='market')market(b,t);
+      else if(role==='market'){
+        market(b);
+        HanQuarter.rowCounters(b,a,t,p);
+      }
       else if(role!=='store')workshop(b,t,role,smoke);
       // Perimeter storehouses and a clear path from the entrance.
       const nx=Math.max(1,Math.floor((half-6)/17)),nz=Math.max(1,Math.floor((deep-5)/15));

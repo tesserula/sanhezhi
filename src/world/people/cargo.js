@@ -48,7 +48,7 @@ function hanCargo(B,F,grips){
       [y+.049,p+.018,p+.018,z,x],[y+height*.63,r,r,z,x],[y+height,r,r,z,x,.92]];
     d.lathe(d.hi?profile:[profile[0],profile[1],profile[4]],n,b,cane,null,TAU*r);
     d.lathe([[y+height-.026,r+.003,r+.003,z,x],[y+height,r+.009,r+.009,z,x],[y+height+.008,r-.007,r-.007,z,x],
-      [y+height-.047,r-.026,r-.026,z,x,.6],[y+height-.061,.003,.003,z,x,.39]],n,b,rim,null,TAU*r);
+      [y+height-.047,r-.026,r-.026,z,x,.6],[greens===null?y+.02:y+height-.061,.003,.003,z,x,.39]],n,b,rim,null,TAU*r);
     if(d.hi){
       for(let i=0;i<19;i++){
         const t=i*TAU/19,s=sin(t),f=cos(t);
@@ -64,6 +64,7 @@ function hanCargo(B,F,grips){
           n,b,rim,null,TAU*r);
       }
     }
+    if(greens===null)return;
     if(greens)produce(d,b,x,y+height,z,r);
     else{
       d.oval([x,y+height-.05,z],[r*.87,.112,r*.85],b,F.lining,d.cuts(14,8,5),d.hi?7:4);
@@ -90,15 +91,77 @@ function hanCargo(B,F,grips){
       if(d.hi)for(const e of [-1,1])d.cord(path.map(([p,u])=>p.map((a,j)=>a+e*u[j]*.93)),.0035,B.chest,F.string,5);
     }
   }
-  function market(d){
+  function market(d,empty){
     const b=B.bag;
-    basket(d,b,-.042,-.397,0,.152,.197,true);
+    const x=empty?.121:-.042;
+    basket(d,b,x,-.397,0,empty?.166:.152,.197,empty?null:true);
     const p=[];
     for(let i=0;i<11;i++){
       const t=i*PI/10;
-      p.push([-.042+.042*sin(t),-.199+.206*sin(t),.147*cos(t)]);
+      p.push([x*(1-sin(t)),-.199+.206*sin(t),.147*cos(t)]);
     }
     d.cord(p,d.hi?.011:.015,b,rim);
+  }
+  // All three wares sit on the same base and share two carrying loops.
+  // The ends of the loops meet the two palms during the handover.
+  function parcel(d,kind){
+    const b=B.load,n=d.cuts(24,12,7);
+    if(kind==='jug'){
+      d.lathe([[-.163,.001],[-.163,.047],[-.155,.049],[-.138,.062],[-.098,.074],
+        [-.069,.071],[-.041,.048],[-.036,.031],[-.026,.028],[-.021,.034]],n,b,0x8d5136);
+      d.lathe([[-.031,.036],[-.014,.039],[-.008,.029],[-.007,.001]],n,b,F.coat);
+      if(d.hi||d.mid){
+        for(const y of [-.102,-.095,-.088])d.lathe([[y,.075],[y+.003,.075]],n,b,0x432b24);
+        for(const s of [-1,1])d.cord([[s*.051,-.049,0],[s*.075,-.039,0],
+          [s*.088,-.064,0],[s*.067,-.079,0]],.008,b,0x6d4127);
+      }
+    }else if(kind==='silk'){
+      for(const y of [-.124,-.049]){
+        // The first segment sets the cross-section normal. Give the
+        // folded edges a small bevel instead of coincident endpoints.
+        const row=[-.094,-.093,-.091,.091,.093,.094].map(z=>[0,y,z]);
+        d.cord(row,[.001,.031,.039,.039,.031,.001],b,y<-.1?F.coat:F.lining,n);
+        if(d.hi)for(const s of [-1,1]){
+          const edge=[];
+          for(let i=0;i<38;i++){
+            const r=.003+.00077*i;
+            edge.push([r*sin(i*.56),y+r*cos(i*.56),s*.095]);
+          }
+          d.cord(edge,.0017,b,0x8b573d,4);
+        }
+      }
+      for(const z of [-.046,.046]){
+        d.cord([[0,-.019,z],[-.032,-.026,z],[-.042,-.053,z],[-.042,-.123,z],
+          [-.03,-.148,z],[0,-.158,z],[.03,-.148,z],[.042,-.123,z],
+          [.042,-.053,z],[.032,-.026,z],[0,-.019,z]],.006,b,0x9d3921);
+      }
+    }else d.lathe([[-.163,.002],[-.163,.055],[-.142,.08],[-.084,.086],[-.043,.064],
+      [-.019,.029],[-.009,.022],[.014,.046],[.018,.011]],n,b,F.coat,(p,j,u,t)=>{
+      const fold=cos(8*t+j*.21)*.104+.064*sin(3*t);
+      p[0]*=1+fold;p[2]*=1+fold;
+      p[1]+=(j>4?.005:.001)*sin(5*t);
+      return {shade:.92+fold};
+    },.555);
+    if(d.hi||d.mid){
+      d.lathe([[-.022,.035],[-.01,.031]],n,b,F.string);
+      for(const s of [-1,1]){
+        d.cord([[.023,-.012,0],[.02,.007,s*.058],[0,.01,s*.083],[-.025,0,s*.063],[-.022,-.01,0]],
+          .008,b,F.string);
+        d.cord([[.022,-.009,0],[.045,-.02,s*.035],[.068,-.068,s*.063]],.004,b,F.lining);
+      }
+    }
+  }
+  function coins(d){
+    const b=B.panier;
+    const red=0x942d1a;
+    d.cord([[0,0,-.075],[0,-.004,-.058],[0,-.025,0],[0,-.004,.058],[0,0,.075]],.0046,b,red);
+    d.cord([[0,-.021,-.008],[0,-.03,0],[0,-.098,.003],[.006,-.112,.019]],.004,b,red);
+    const n=d.cuts(14,8,5),count=d.hi?15:6;
+    for(let i=0;i<count;i++){
+      const y=-.097+i*.065/count,r=.0185+.001*cos(i),w=.058/count;
+      d.lathe([[y,.005],[y,r],[y+w,r],[y+w,.005]],n,b,i%3?0xb37f39:0xdbaa5a);
+    }
+    if(d.hi)d.oval([0,-.099,0],[.008,.007,.009],b,red,8,5);
   }
   function yoke(d){
     const p=[[.155,1.429,0],grips.yoke,[.157,1.393,.53],[.158,1.355,1.001]];
@@ -167,7 +230,9 @@ function hanCargo(B,F,grips){
   }
   function props(d,style){
     if(style.porter)sack(d);
-    if(style.market)market(d);
+    if(style.market)market(d,style.empty);
+    if(style.goods)parcel(d,style.goods);
+    if(style.cash)coins(d);
     if(style.bundle)bundle(d);
     if(style.yoke)yoke(d);
   }

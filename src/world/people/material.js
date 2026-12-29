@@ -15,6 +15,13 @@ function hanDyes(T,ctx){
     matron:[-.0345,1.6295,.037,1.6295,0xd1a08a],
     silk:[-.0245,1.5925,.038,1.592,0xe1b1a7]
   };
+  // Centre of the lip seam and half-width on each registered face.
+  const mouths={
+    commoner:[.012,1.513,.019],weaver:[0,1.523,.018],
+    porter:[0,1.5165,.022],merchant:[0,1.5355,.021],
+    vendor:[.0135,1.526,.021],elder:[-.0005,1.511,.02],
+    matron:[.001,1.5555,.024],silk:[.0075,1.522,.018]
+  };
   // Only the tagged areas of tunics and skirts take dye. Keep the colour
   // changes local so skin, shoes, belts and embroidery remain recognisable.
   const colors=[
@@ -44,6 +51,8 @@ function hanDyes(T,ctx){
         attribute vec4 pigment;
       #else
         varying vec4 skin;
+        varying float speech;
+        uniform vec3 mouth;
       #endif
     #endif
     uniform highp sampler2D poses,dyes;
@@ -92,11 +101,12 @@ function hanDyes(T,ctx){
         float blend=mod(joint.w,128.)/127.;
         fabricTone=vec4(tone/max(gray,.035)*(.74+gray*.98),blend*(lower?.64:.83));
       }
-      if(instanceColor.b>=4.)vColor*=1.-.24*smoothstep(1.16,1.64,position.y);
+      if(instanceColor.b>=1024.)vColor*=1.-.24*smoothstep(1.16,1.64,position.y);
       #ifdef DISTANT
         vColor*=pow(pigment.rgb*.948+.052,vec3(2.4));
       #else
         skin=vec4(position,fract(instanceColor.g)*2.);
+        speech=fract(instanceColor.b)*2.;
       #endif
     #endif
   `;
@@ -104,15 +114,23 @@ function hanDyes(T,ctx){
     vec3 bindPoint=position;
     vec3 bindNormal=normal;
     #ifndef CARGO
+      #ifndef DISTANT
+        if(speech>.001&&position.z>.0&&position.y>1.44){
+          vec2 d=position.xy-mouth.xy;
+          float jaw=smoothstep(-.009,.007,-d.y)*(1.-smoothstep(.021,.074,abs(d.x)));
+          jaw*=smoothstep(1.44,1.489,position.y)*smoothstep(.0,.049,position.z);
+          bindPoint.yz-=vec2(.0074,.0024)*jaw*speech;
+        }
+      #endif
       if(joint.y==15.||joint.y==16.){
-        bool grasp=(int(instanceColor.b)&(joint.y==15.?1:2))!=0;
+        float grasp=float((int(instanceColor.b)>>(joint.y==15.?0:5))&31)/31.;
         // Bend by arc length rather than translating the fingertips. The
         // inner and outer surfaces remain separated even at a closed grip.
         float s=sign(position.x);
         float thumb=smoothstep(.039,.066,position.z)*smoothstep(.677,.721,position.y);
         float start=.732+.13*position.z;
         float along=max(.0,start-position.y);
-        float bend=(grasp?34.:14.)*(1.-.77*thumb);
+        float bend=mix(14.,34.,grasp)*(1.-.77*thumb);
         float radius=1./bend;
         float angle=min(3.47,bend*along);
         float c=cos(angle),sn=sin(angle);
@@ -120,8 +138,8 @@ function hanDyes(T,ctx){
         bindPoint.x=s*(.201-radius+r*c);
         bindPoint.y+=along-r*sn-max(.0,along-3.47*radius)*c;
         bindNormal.xy=mat2(c,-s*sn,s*sn,c)*bindNormal.xy;
-        if(grasp){
-          float reach=smoothstep(.0,.067,.805-position.y)*thumb;
+        if(grasp>0.){
+          float reach=smoothstep(.0,.067,.805-position.y)*thumb*grasp;
           bindPoint+=reach*vec3(-s*.033,.014,-.02);
         }
       }
@@ -177,6 +195,8 @@ function hanDyes(T,ctx){
       uniform vec4 eyes;
       uniform vec3 lid;
       varying vec4 skin;
+      varying float speech;
+      uniform vec3 mouth;
     #endif
   `;
   const colorFragment=`
@@ -206,6 +226,14 @@ function hanDyes(T,ctx){
       diffuseColor.rgb=mix(diffuseColor.rgb,fabricTone.rgb*value,take);
     #endif
     #if !defined(DISTANT) && !defined(CARGO)
+      if(speech>.001&&skin.z>.026){
+        vec2 d=skin.xy-mouth.xy;
+        float span=max(0.,1.-pow(abs(d.x)/mouth.z,2.));
+        float edge=abs(d.y+.0012*(1.-span)+.00045);
+        float gap=.0028*speech*span;
+        float aperture=1.-smoothstep(gap*.55,gap+.00063,edge);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.009,.008)*vColor,aperture*min(span*3.,speech*1.74));
+      }
       if(skin.w>.001&&skin.z>.012&&skin.y>1.55){
         vec2 d=skin.xy-(skin.x<(eyes.x+eyes.z)*.5?eyes.xy:eyes.zw);
         float edge=1.-dot(d*vec2(51.,101.),d*vec2(51.,101.));
@@ -271,6 +299,7 @@ function hanDyes(T,ctx){
         const measure=eyes[mode];
         shader.uniforms.eyes={value:new T.Vector4().fromArray(measure)};
         shader.uniforms.lid={value:new T.Color(measure[4])};
+        shader.uniforms.mouth={value:new T.Vector3().fromArray(mouths[mode])};
       }
       shader.vertexShader=vs+shader.vertexShader
         .replace('#include <color_vertex>',colorVertex)

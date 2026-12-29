@@ -10,7 +10,13 @@ const {pathToFileURL}=require('node:url');
 const offline=pathToFileURL(path.resolve(__dirname,'../山河志.html')).href;
 
 function listen(){
-  const audio=window.probe={music:[],oneShots:[],live:new Set()};
+  const audio=window.probe={music:[],oneShots:[],live:new Set(),decoded:[]};
+  const decode=BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData=function(...args){
+    const job=decode.call(this,...args);
+    job.then(buffer=>audio.decoded.push(buffer.duration),()=>{});
+    return job;
+  };
   const start=AudioBufferSourceNode.prototype.start,connect=AudioNode.prototype.connect;
   AudioNode.prototype.connect=function(target,...args){
     if(target===this.context.destination&&this.context instanceof AudioContext){
@@ -31,7 +37,7 @@ function listen(){
       audio.music.push({duration,offset});
       audio.live.add(this);
       this.addEventListener('ended',()=>audio.live.delete(this));
-    }else audio.oneShots.push({duration,at:this.context.currentTime});
+    }else audio.oneShots.push({duration,at:this.context.currentTime,offset,span:args[0]});
     return start.call(this,at,offset,...args);
   };
 }
@@ -110,6 +116,99 @@ async function check(browser,url){
   console.log(url===offline?'离线版':'站点','战场音量、战鼓、骑兵、齐射和入场后无音频请求通过');
   await page.close();
 }
+async function marketAudio(browser,url){
+  const page=await browser.newPage({viewport:{width:1380,height:828},reducedMotion:'reduce'});
+  const errors=[],requests=[];
+  await page.addInitScript(listen);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(r.url().includes('/audio/'))requests.push(r.url())});
+  const enter=async hash=>{
+    await page.goto(url+'#'+hash);
+    await page.waitForSelector('body.playing.scenic:not(.launching) #world.is3d');
+    await page.waitForFunction(()=>sightseeing&&!terrain.moving);
+  };
+  // Identify the actual loop sources by decoded length, including leaks
+  // from a previous shot. Read the output after the master volume.
+  const mix=(...lengths)=>page.waitForFunction(expected=>{
+    const live=[...probe.live].map(s=>s.buffer.duration);
+    return live.length===expected.length&&expected.every(n=>live.some(d=>Math.abs(d-n)<.08))
+      &&(expected.length?probe.peak()>.0001:probe.peak()<.00001);
+  },lengths);
+  await enter('成都/街市/白昼/晴');
+  assert.equal(await page.evaluate(()=>!!probe.context),false);
+  assert.ok(!requests.some(path=>/\/(crowd|vendors|market|awning|quay)/.test(path)));
+  await page.keyboard.press('Shift');
+  await mix(76,34.87,38.3);
+  assert.ok(!requests.some(path=>path.endsWith('/market-fx.mp3')));
+  await enter('江陵/摊前/夕照/晴');
+  await page.waitForFunction(()=>probe.decoded.some(d=>Math.abs(d-11.52)<.04));
+  await page.evaluate(()=>{
+    for(let i=56;i<=90;i++)terrain.ctx.render(i/20);
+  });
+  await page.waitForFunction(()=>probe.oneShots.some(s=>Math.abs(s.duration-11.52)<.04&&s.span===.72&&s.offset<2.16));
+  const speaker=page.locator('#sight [data-act=sound]');
+  const volume=k=>page.locator('#dialog [data-volume='+k+']');
+  const mute=page.locator('#dialog [data-mute]');
+  await speaker.click();
+  assert.equal(await page.locator('#dialog [data-track]').innerText(),'《市井争春》');
+  assert.equal(await page.evaluate(()=>probe.music.filter(t=>t.duration>60).length),1);
+  await volume('music').press('Home');await mix(34.87,38.3);
+  await volume('music').press('End');await mix(76,34.87,38.3);
+  await volume('effects').press('Home');await mix(76);
+  await volume('effects').press('End');await mix(76,34.87,38.3);
+  await mute.click();await mix();
+  await mute.click();await mix(76,34.87,38.3);
+  await page.keyboard.press('Escape');
+  await enter('许昌/街谈/月夜/大雨');await mix(79.13,34.87,38.3,22);
+  await enter('港口/江陵港/栈桥/晨曦');await mix(79.13,34.87,38.3,27.68);
+  await enter('太湖');await mix(68.6);
+  await page.setViewportSize({width:390,height:844});
+  await enter('房陵/市井/白昼/晴');await mix(76,34.87,38.3);
+  await page.keyboard.press('Escape');await mix(60.06);
+  // Campaign zoom can visit another faction's market without entering
+  // sightseeing or changing which town the player manages.
+  await page.setViewportSize({width:1380,height:820});
+  await page.evaluate(()=>{
+    const ctx=terrain.ctx,town=ctx.geo.towns.find(t=>t.name==='洛阳');
+    terrain.glide({...HanSurvey.pose(ctx,town.id,'street'),width:.115},0);
+  });
+  await mix(76,34.87,38.3);
+  await page.keyboard.press('m');await mix(88.42);
+  if(url===offline)assert.deepEqual(requests,[]);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log(url===offline?'离线版':'站点','市集配乐、交易、分轨音量、雨夜、栈桥、他城与返回天下通过');
+}
+async function delayedMarket(browser){
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  await page.addInitScript(listen);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  let release;
+  const held=new Promise(done=>release=done);
+  await page.route(/\/audio\/(market|crowd|vendors)\.mp3$/,async route=>{
+    await held;
+    await route.continue();
+  });
+  await page.route('**/audio/street.mp3',route=>route.fulfill({body:'broken'}));
+  await page.goto(gameURL+'#成都/街头/白昼/晴');
+  await page.waitForSelector('body.playing.scenic:not(.launching) #world.is3d');
+  const pending=page.waitForRequest('**/audio/market.mp3');
+  await page.keyboard.press('Shift');await pending;
+  await page.goto(gameURL+'#太湖');
+  await page.waitForFunction(()=>probe.live.size===1&&Math.abs(probe.music.at(-1).duration-68.6)<.08);
+  release();
+  await page.waitForFunction(()=>[76,34.87,38.3].every(n=>probe.decoded.some(d=>Math.abs(d-n)<.08)));
+  assert.equal(await page.evaluate(()=>probe.music.length),1,'已离开市集，迟到的曲目和环境声都不能开播');
+  const warning=page.waitForEvent('console',{predicate:m=>m.text().includes('音频暂不可用')});
+  await page.goto(gameURL+'#许昌/街谈/月夜/晴');await warning;
+  await page.locator('#sight [data-act=sound]').click();
+  await page.waitForFunction(()=>probe.live.size===3);
+  assert.equal(await page.locator('#dialog [data-track]').innerText(),'《烟水行舟》');
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log('快速离开街市丢弃迟到的音轨，配乐损坏时保留观景曲和人声通过');
+}
 async function delayedAudio(browser){
   const page=await browser.newPage({reducedMotion:'reduce'});
   await page.addInitScript(listen);
@@ -143,6 +242,9 @@ async function delayedAudio(browser){
   try{
     await check(browser,gameURL);
     await check(browser,offline);
+    await marketAudio(browser,gameURL);
+    await marketAudio(browser,offline);
+    await delayedMarket(browser);
     await delayedAudio(browser);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

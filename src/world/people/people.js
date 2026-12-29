@@ -3,7 +3,9 @@
   'use strict';
   const {cast,extras}=HanTownsfolk;
   const B=HanGait.bone,columns=HanGait.count*3;
-  const pack=cast.length,umbrella=pack+4;
+  const pack=cast.length,umbrella=pack+4,cash=pack+7;
+  const wares={};
+  extras.forEach((prop,i)=>{if(prop.goods)wares[prop.goods]=pack+i});
   function fit(who){
     const {look,width,height,speed,seed}=who,{task}=look;
     if(task==='cart'||task==='plough'){
@@ -34,7 +36,7 @@
     const t=new T.DataTexture(new Float32Array(columns*4*rows),columns,rows,T.RGBAFormat,T.FloatType);
     t.name='行人关节';t.needsUpdate=true;return t;
   }
-  function walkers(ctx,group,capacity){
+  function walkers(ctx,group,capacity,street=false){
     const kit=ctx.townsfolk??=wardrobe(ctx);
     const actors=new Map(),poses={value:null};
     const materials=new Map();
@@ -84,8 +86,10 @@
       }
       mesh.setMatrixAt(mesh.count,dummy.matrix);
       // One per-instance triplet is enough for the animation row, fabric
-      // swatch, eye closure and left/right grip bits, including a parasol.
-      data.r=row;data.g=who.dye+who.blink*.5;data.b=who.grip;
+      // swatch, eye closure, jaw motion and grip bits, including a parasol.
+      const dye=id>=pack&&extras[id-pack].goods?who.look.ware.dye:who.dye;
+      data.r=row;data.g=dye+who.blink*.5;
+      data.b=who.grip+(level===0?(who.look.social?.speak||0)*.5:0);
       mesh.setColorAt(mesh.count++,data);
     }
     function begin(visible){
@@ -101,13 +105,15 @@
       ratioX=1.22/p[0];ratioY=1.44/p[5];
       focal=.5*ctx.canvas.height*p[5]*1.73*vertical;
     }
-    function person(who,x,y,z,yaw,cycle,time,activity=1,covered=false){
+    function person(who,x,y,z,yaw,cycle,time,activity=1,covered=false,boards=false){
       if(!enabled)return;
       v.set(x,y+.86*who.height,z).applyMatrix4(eye);
       // Include the puddle reflection's guard band and the height of a pole.
       const depth=-v.z,pad=vertical*1.95;
       if(depth+pad<ctx.cam.near||depth-pad>ctx.scene.fog.far||
         Math.abs(v.x)>depth*ratioX+pad||Math.abs(v.y)>depth*ratioY+pad*2)return;
+      if(street&&ctx.streetSound.active)ctx.streetSound.person(who,cycle,activity,
+        v.x/vertical,v.y/vertical,depth/vertical,boards);
       const px=focal*who.height/Math.max(depth,.0001);
       const level=px>232?0:px>88?1:px>34?2:px>11?3:4;
       if(!poses.value||rows>=poses.value.image.height){
@@ -116,7 +122,12 @@
         if(old){poses.value.image.data.set(old.image.data);old.dispose()}
       }
       who.blink=level===0?HanGait.blink(time,who.seed):0;
-      who.grip=who.look.porter||who.look.handle?3:(who.look.market?1:0)+(covered?6:who.look.yoke?2:0);
+      // Five bits per hand allow the fingers to close around a cord over
+      // several frames. Reserve the next bit for shade under a parasol.
+      const look=who.look,both=look.porter||look.handle;
+      const left=both||look.market?31:Math.round(31*(look.social?.left.curl||0));
+      const right=both||covered||look.yoke?31:Math.round(31*(look.social?.right.curl||0));
+      who.grip=left+(right<<5)+(covered?1024:0);
       kit.rig.pose(who.look,cycle,who.stride,time,who.seed,covered,activity,ctx.models[who.kind].contact);
       kit.rig.pack(poses.value.image.data,rows*columns*4);
       // The step length is measured in body heights. Vary only the lateral
@@ -126,6 +137,8 @@
       draw(who.kind,level,who,rows);
       if(who.gear!=null&&px>7)draw(who.gear,Math.min(3,level),who,rows);
       if(covered)draw(umbrella,Math.min(3,level),who,rows);
+      if(px>44&&who.look.social?.goods)draw(wares[who.look.ware.item],level,who,rows);
+      if(px>70&&who.look.social?.cash)draw(cash,level,who,rows);
       if(px>21){
         if(!shadow){
           const patch=hanFootfall(T,ctx,poses);
@@ -135,7 +148,7 @@
         shadow.setMatrixAt(shadow.count,dummy.matrix);
         data.r=rows;
         data.g=(who.look.female||who.look.long?1.5:.5)+(who.look.grade||0);
-        data.b=(covered?1:0)+(who.gear==null?0:2<<(who.gear-pack));
+        data.b=(covered?1:0)+(who.look.market?4:who.gear==null?0:2<<(who.gear-pack));
         shadow.setColorAt(shadow.count++,data);
       }
       rows++;

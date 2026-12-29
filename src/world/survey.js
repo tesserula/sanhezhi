@@ -172,10 +172,31 @@
       const a=p.districts[0];
       return local(t,a.x*.001,(a.z-a.d*.111)*.001,(a.kind==='palace'?.228:.163)*ratio,.59,.268);
     }
+    case 'counter':
+    case 'talk':
     case 'people':
     case 'lane':
     case 'street':{
       const a=market(p);
+      const row=a?.kind==='market'?HanMarket.rows(a,p):null;
+      if((kind==='talk'||kind==='counter')&&a?.kind==='market'&&HanMarket.hasCorner(a)){
+        // Share the physical corner with the fair, even on a direct link
+        // before the city's meshes and residents have finished streaming.
+        const trade=kind==='counter';
+        const spot=trade?(row||HanMarket.counterView):HanStreet.view(a,id,ctx.uniforms.clock.value,row);
+        const x=a.x+spot.x,z=a.z+spot.z;
+        const yaw=trade?spot.angle+.981:row?(spot.reverse?Math.PI:0):spot.angle+(spot.reverse?1.473:-1.669);
+        const w=.0129*clamp(aspect/1.62,.224,1);
+        const distance=w/(.75*Math.min(aspect,1.62));
+        const back=distance*Math.cos(.128)-(trade?.00326:.00371)*clamp(.81/aspect,1,2);
+        return local(t,x*.001-back*Math.sin(yaw),z*.001-back*Math.cos(yaw),w,yaw,.128);
+      }
+      if(row&&(kind==='lane'||kind==='people')){
+        const close=kind==='people',yaw=-Math.PI*.5;
+        const w=close?.0129*clamp(aspect/1.62,.35,1):.043*clamp(aspect/1.78,.76,1.5);
+        const distance=w/(.75*Math.min(aspect,1.62));
+        return local(t,a.x*.001+distance*Math.cos(.128)-(close?.006:.024),a.z*.001,w,yaw,close?.128:.157);
+      }
       if(kind==='people'&&a?.kind==='market'&&!p.builders){
         // Look across both lanes from the edge of the market crossing.
         const w=.0129*clamp(aspect/1.62,.56,1);

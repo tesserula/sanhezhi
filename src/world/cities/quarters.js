@@ -165,6 +165,85 @@
       if(!stock){b.place(x-8,0,z+sz*.839);market(b,0,0,3.84,rand)}
     }
   }
+  // Place both participants relative to the same handover point, never
+  // scale their reach with the building. A corner has a second customer.
+  function station(b,goods,corner,browser,top=HanMarket.counterTop){
+    const {reach}=HanMarket.counterTop;
+    const counter={goods,corner},a=Math.atan2(b.b,b.a);
+    function walk(u,v,length,facing,task){
+      const [x,y,z]=b.transform(u,0,v);
+      (b.footpaths??=[]).push({x,z,length,angle:a+facing,floor:y-.001,
+        stall:a+(task==='sell'?0:Math.PI),task,counter});
+    }
+    walk(top.x,top.z-reach,2.24,Math.PI/2,'sell');
+    walk(top.x,top.z+reach,6.8,-Math.PI/2,'buy');
+    if(browser)walk(-1.015,2.017,3.27,Math.PI/2,'shop');
+  }
+  // Fit staffed tables under the regional market's existing
+  // awnings. Leave the middle of the table clear for hands and goods.
+  function rowCounters(b,area,t,plan){
+    const row=HanMarket.rows(area,plan);
+    const silk=/[锦布棉]市$/.test(area.title),iron=t.name==='狗邪';
+    const colors=[0x914331,0x325560,0xc88f43,0x873334,0x4e6858,0xd5af72];
+    const main=silk?1:/香|果|玉/.test(area.title)?5:plan.western?3:4;
+    const bays=plan.western?2:1;
+    for(let j=-bays;j<=bays;j++)for(const front of [true,false]){
+      // Set the secondary tables back far enough for a customer to leave
+      // without cutting through either conversation along the aisle.
+      const corner=j===-1&&front,depth=corner?-row.z:Math.max(8.21,-row.z);
+      b.place(area.x+j*row.pitch,row.floor+.001,area.z+(front?-depth:depth),front?0:Math.PI);
+      const id=t.id+j+3+(front?0:3);
+      const goods=corner?main:[3,1,5,4,1,0][id%6];
+      station(b,goods,corner,!corner&&id%3===0,{x:0,z:0});
+      const w=4.96;
+      b.box(0,.088,0,w-.23,.705,.696,0x855331,3);
+      b.box(0,.793,0,w,.092,.772,bark,3);
+      for(let i=-2;i<=2;i++)b.box(0,.884,i*.151,w-.05,.006,.146,tone(timber,1.14+i*.07),3);
+      for(const s of [-1,1]){
+        b.box(s*2.3,0,0,.107,.79,.71,bark,3);
+        b.box(0,.166,s*.347,w-.202,.095,.052,bark,3);
+        for(let i=0;i<3;i++){
+          const x=s*(.804+i*.632),n=i+(s>0?3:0);
+          if(iron&&(corner||goods===4)){
+            for(let j=0;j<=i+1;j++)b.box(x,.89+j*.064,0,.467,.062,.288,j%2?0x474444:0x383538,1,.84);
+          }else if(goods===1){
+            for(let j=0;j<2+(n%3);j++){
+              const y=.89+.087*j;
+              b.box(x,y,0,.567,.085,.525,colors[(n+j+t.id)%6],17,.955);
+              b.box(x,y-.001,0,.046,.09,.529,0xe1ca8d,17);
+            }
+          }else if(goods>3){
+            const heap=[0xa84d27,0xc68b43,0x74482a,0x968148,0xceb979,0xe3d9ba][(n+id)%6];
+            b.post(x,.89,0,.17,.159,0x975934,12,.251,3);
+            b.post(x,1.027,0,.261,.028,0xcc924b,12,.259,3);
+            b.post(x,1.055,0,.234,.075+n*.008,heap,12,.111,10);
+            b.post(x,1.127+n*.008,0,.111,.03,heap,12,0,10);
+          }else{
+            // Low pots nearest the seller leave the handover visible.
+            const r=.106+.033*i+.012*((id+n)%4),c=[0xb57548,0x77482e,0x884431][(n+id)%3];
+            b.post(x,.89,0,.6*r,.89*r,c,12,r,4);
+            b.post(x,.89+.89*r,0,r,.48*r,c,12,.94*r,4);
+            b.post(x,.89+1.37*r,0,.94*r,.53*r,c,12,.45*r,4);
+            b.post(x,.89+1.9*r,0,.45*r,r*.43,c,12,r*.39,4);
+            b.post(x,.89+2.33*r,0,r*.51,.027,0x4a2f22,12,r*.54,3);
+          }
+        }
+      }
+      // A pole and hanging lengths of cloth frame the trader, with a
+      // gap in the middle to let the street show through the awning.
+      for(const s of [-1,1]){
+        b.post(s*2.38,0,-1.563,.054,2.71,bark,6,.048,3);
+        for(let i=0;i<2;i++){
+          const x=s*(1.073+.746*i),h=1.59+.29*Math.sin(id*3.7+i+s);
+          const tint=colors[(id+2*s+i)%6];
+          const p=(u,v)=>[x+u,2.57-h*v,-1.55+.063*Math.sin(v*5+u*5)];
+          for(let j=0;j<10;j++)b.quad(p(-.349,j/10),p(.349,j/10),p(.349,(j+1)/10),p(-.349,(j+1)/10),
+            j===1||j===8?0xd7ae67:tint,17);
+        }
+      }
+      b.box(0,2.57,-1.55,5.16,.087,.093,timber,3);
+    }
+  }
   // The centre lanes of a market stay open. The same positions used by
   // shop fronts are passed to the pedestrian and lettering systems.
   function fair(b,area,t,art,plant){
@@ -178,17 +257,61 @@
       const [x,y,z]=b.transform(u,h,v);
       (b.shopSigns??=[]).push({x,y,z,title,red,angle:Math.atan2(b.b,b.a)});
     };
-    const walk=(u,v,len,facing,task)=>{
-      const [x,,z]=b.transform(u,0,v);
-      const a=Math.atan2(b.b,b.a);
-      (b.footpaths??=[]).push({x,z,length:len,angle:a+facing,floor:.279,
-        stall:task?a+(task==='sell'?0:Math.PI):null,task});
-    };
     function jar(u,y,v,r,color){
       b.post(u,y,v,.61*r,r*1.17,color,8,r,4);
       b.post(u,y+r*1.17,v,r,r*.83,color,8,.57*r,4);
       b.post(u,y+2*r,v,.61*r,r*.2,bark,8,.63*r);
       b.post(u,y+2.19*r,v,r*.49,.022,0x251c13,7);
+    }
+    // The corner shop is seen at arm's length. Build its split bamboo
+    // measures and loose millet into the same static batch as the canopy.
+    function grain(u,j){
+      const seed=random(t.id*3133+j*741+51979);
+      const col=[0xb86432,0xd49c50,0,0xe0be79,0x91693e][j+2];
+      const z=.81,r=.236,n=20;
+      b.post(u,.885,z,.185,.138,0x9b6738,n,r,3);
+      for(let i=0;i<n;i++){
+        const t=i*tau/n,s=Math.sin(t),c=Math.cos(t);
+        b.beam([u+.183*s,.891,z+.183*c],[u+r*s,1.025,z+r*c],.009,
+          tone(0xc18846,.71+.41*seed()),3);
+      }
+      for(const k of [.12,.71,1]){
+        const w=.197+.051*k;
+        b.post(u,.877+.137*k,z,w,.014,k===1?0xc59354:0x714223,n,w,3);
+      }
+      const height=.068+seed()*.057;
+      const level=d=>1.021+height*(1-(d/.227)**1.33);
+      for(let k=0;k<5;k++){
+        const p=.227*(1-k*.2),q=Math.max(0,p-.0454);
+        b.post(u,level(p),z,p,level(q)-level(p),tone(col,.8+k*.063),n,Math.max(.001,q),4);
+      }
+      for(let i=0;i<177;i++){
+        const a=seed()*tau,d=.223*Math.sqrt(seed());
+        const x=u+d*Math.sin(a),y=level(d)+.001,v=z+d*Math.cos(a);
+        b.tri([x-.008,y,v-.004],[x+.001,y+.008,v+.006],[x+.008,y,v-.004],tone(col,.4+seed()*1.51));
+      }
+      if(j===1){
+        b.post(u,1.065,z,.056,.071,0x9f6332,10,.079,3);
+        b.post(u,1.136,z,.068,.003,0x532e18,10);
+        b.beam([u+.061,1.119,z],[u+.29,1.212,z],.017,0xb88349,3,.023);
+      }
+    }
+    function shelves(w){
+      for(const s of [-1,1]){
+        const x=s*(w*.5-.529);
+        for(const dx of [-.436,.436])b.box(x+dx,0,-.951,.076,1.82,.098,bark,3);
+        for(const h of [.38,.908,1.433]){
+          b.box(x,h,-.88,.946,.057,.398,timber,3);
+          for(const j of [-1,0,1]){
+            const u=x+j*.291,r=.117+.027*Math.cos(h*13+j);
+            jar(u,h+.057,-.88,r,j===0?0x93542d:0x58321d);
+            b.post(u,h+.06+2.16*r,-.88,r*.56,.036,j===1?0xa14a31:0xc79652,9,r*.69,17);
+          }
+        }
+      }
+      for(let i=0;i<5;i++)
+        b.box(0,.884,.502+i*.154,w-.178,.006,.15,tone(0x895630,.91+.085*Math.sin(5*i)),3);
+      for(let i=-1;i<=1;i++)b.box(0,.422+.224*i,1.163,w-.337,.048,.051,bark,3);
     }
     // Hanging strips of dyed cloth mark the trade along the lane. The
     // little poles face down the street, at right angles to the stall.
@@ -208,7 +331,7 @@
           mark?tone(0xe8c993,j===1||j===7?.89:.68):dyes[goods],17);
       }
     }
-    function booth(goods,shade){
+    function booth(goods,shade,corner=false){
       const h=2.22+rand()*.96,w=3.52+rand()*1.38;
       const r=w*.5;
       const cloth=covers[shade],store=goods===0||goods===3;
@@ -233,11 +356,17 @@
         b.quad(a,c,drop(c),drop(a),col,17);
         b.beam(drop(a),drop(c),.024,k%3===0?0xc9a866:0x764d31);
       }
-      b.box(0,.23,.811,w-.33,.562,.836,0x8c613a,3);
-      b.box(0,.791,.811,w-.162,.094,.91,0x70411e,3);
+      const top=HanMarket.counterTop;
+      b.box(0,.23,top.z,w-.33,.562,.691,0x8c613a,3);
+      b.box(0,.791,top.z,w-.162,.094,.772,0x70411e,3);
+      if(corner)shelves(w);
       for(let j=-2;j<=2;j++){
         const u=j*(w-.35)/5.08;
-        if(store){
+        // Leave the middle bay clear for the exchange. Advance the same
+        // stream as a fully stocked counter to preserve the rest of the fair.
+        if(!j){rand();if(!store)rand();continue}
+        if(corner)grain(u,j);
+        else if(store){
           jar(u,.88,.791,.194+rand()*.132,goods===0?0x513425:0x7d5d43);
         }else if(goods===1){
           for(let k=0;k<2;k++)b.box(u,.88+k*.211,.809,.61,.195,.59,covers[Math.floor(rand()*covers.length)],4);
@@ -264,9 +393,7 @@
           b.beam([dx-.41,base,-.728],[dx+.41,base,-.728],.138,dyes[(goods+q)%6],17);
         }
       }
-      walk(.11,-.041,2.24,pi/2,'sell');
-      walk(-.32,2.08,2.58,-pi/2,'shop');
-      if(rand()<.45)walk(.91,2.48,3.27,pi/2,'shop');
+      station(b,goods,corner,rand()<.45&&!corner);
       if(rand()<.44){
         for(const k of [-1,1])b.box(k*1.38,h-.23,-.24,.127,1.81,.128,bark,3);
         b.box(0,h+1.53,-.23,3.52,.127,.51,darkWood,3);
@@ -307,6 +434,11 @@
         }
       }
     }
+    if(HanMarket.hasCorner(area)){
+      const {x:u,z:v,angle}=HanMarket.corner;
+      b.place(x+u,.28,z+v,angle);
+      booth(2,0,true);
+    }
     if(Math.min(w,d)>55){
       for(const s of [-1,1])for(const k of [-1,1]){
         const u=x+s*9.77,v=z+k*9.77;
@@ -334,6 +466,6 @@
     }
   }
   function woodTone(q){return q%2?0x715233:0x624934}
-  root.HanQuarter={draw,kinds,cart,cartWheels,axle,drawbar,well,store,fair};
+  root.HanQuarter={draw,kinds,cart,cartWheels,axle,drawbar,well,store,fair,rowCounters};
 
 })(window);

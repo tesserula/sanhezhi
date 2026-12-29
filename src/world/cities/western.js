@@ -363,6 +363,7 @@
         b.box(x,3.78,z+v*3.4,8.26,.57,.11,tint,4);
         if(!store)for(let j=-4;j<=4;j++)b.box(x+j*.94,3.73,z+v*3.43,.29,.62,.13,ivory,4);
       }
+      if(role==='market')continue; // Staffed tables below.
       if(dye)b.box(x,1.03,z+2.54*s,6.9,3.17,.11,tint,4);
       else b.box(x,.28,z,6.67,.81,3.9,wood,3);
       for(let j=-2;j<=2;j++){
@@ -413,7 +414,10 @@
       if(role==='stupa')stupa(b,t);
       else if(['portico','wood','rock'].includes(role))portico(b,t,role);
       else if(primary)court(b,t,role);
-      else market(b,t,role);
+      else{
+        market(b,t,role);
+        if(role==='market')HanQuarter.rowCounters(b,a,t,p);
+      }
       // Keep a clear axial approach. Beyond the central plaza, yards and
       // trees fill the varying lot sizes without scaling up domestic doors.
       const dx=primary?29:27,dz=primary?31:22;

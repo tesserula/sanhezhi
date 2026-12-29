@@ -166,12 +166,14 @@ async function createTerrain(container,initial,launch){
       const step=dt*.00056*ctx.size().w;
       pan((+moves.has('a')-moves.has('d'))*step,(+moves.has('w')-moves.has('s'))*step);
     }
-    // Water and moving hulls share one display cadence, including the
-    // scenic camera. Keep slower distant views and reduced motion intact.
+    // A close street needs a fresh pose on every frame, even in an
+    // inland city with no water pass. Keep reduced motion and distant
+    // views on their existing schedules.
     const closeWater=view.width<12&&(uniforms.mirrorAmount.value>0||
       ctx.water.boatCount||ctx.landscape.coastDistance(view.x,view.z)<.12);
+    const closeStreet=ctx.scenic&&view.width<.072&&ctx.cities.houseCount>0;
     const distant=ctx.weather.transitioning?76:140;
-    const delay=dialog?250:view.width>=280?distant:closeWater?0:ctx.scenic?48:15;
+    const delay=dialog?250:view.width>=280?distant:closeWater||closeStreet?0:ctx.scenic?48:15;
     if(dirty||now-lastFrame>=delay){
       ctx.columns.update();ctx.render(time);dirty=false;lastFrame=now;
     }
@@ -191,6 +193,7 @@ async function createTerrain(container,initial,launch){
   document.addEventListener('keyup',e=>moves.delete(e.key.toLowerCase()));
   reduced.addEventListener?.('change',request);
   function unavailable(err){
+    HanAudio.street(null);
     console.warn('切换至兼容舆图',err);ready=false;active=false;container.classList.remove('is3d');
     motion=null;cruise=null;moves.clear();
     cancelAnimationFrame(raf);raf=0;

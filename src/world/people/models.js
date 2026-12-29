@@ -17,15 +17,24 @@
     ];
     const extras=[
       {name:'背篓',porter:true},{name:'菜篮',market:true},{name:'肩挑',yoke:true},
-      {name:'布匹',bundle:true},{name:'竹伞',umbrella:true}
+      {name:'布匹',bundle:true},{name:'竹伞',umbrella:true},
+      {name:'提篮',market:true,empty:true},{name:'布囊',goods:'bag'},{name:'钱串',cash:true},
+      {name:'陶壶',goods:'jug'},{name:'绢卷',goods:'silk'}
     ];
     const pack=cast.length,basket=pack+1,yoke=pack+2,rolls=pack+3;
-    function resident(id,outfit,shade,size,speed,task){
+    function resident(id,outfit,shade,size,speed,task,partner,companion){
       let state=3713+id*4571+shade*251;
       const rng=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
       const pick=ids=>ids[Math.floor(rng()*ids.length)];
+      const other=ids=>pick(partner==null?ids:ids.filter(i=>i!==partner&&i!==companion));
       let kind,gear=null;
-      if(task==='sell')kind=pick([4,3,0,4,5,6,1]);
+      if(task==='talk'){
+        kind=other([0,1,2,3,4,5,6,7]);
+        if(rng()<.23)gear=basket;
+      }else if(task==='buy'){
+        kind=other([0,1,3,4,5,6,7]);
+        gear=pack+5;
+      }else if(task==='sell')kind=pick([4,3,0,4,5,6,1]);
       else if(task==='shop'){
         kind=pick([0,1,3,4,5,6,7]);
         if(rng()<.42)gear=basket;

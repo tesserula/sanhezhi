@@ -73,6 +73,56 @@ async function check(browser,touch){
       assert.ok(loads.includes('town_mesh.bin')&&!loads.includes('town_faces.webp'));
     }
     const received=loads.length;
+    const change=async kind=>{
+      await page.locator('#sight .street-views [data-act="view:'+kind+'"]').click();
+      await page.waitForFunction(k=>sightseeing.kind===k&&!terrain.moving,kind);
+    };
+    // Return from the walking probes to the actual reduced-motion clock
+    // before choosing which conversation the camera will frame.
+    await page.evaluate(()=>terrain.ctx.render(0));
+    await change('talk');
+    const speaking=await page.evaluate(()=>{
+      const c=terrain.ctx;
+      for(const t of [0,.58,1.37,2.28]){
+        c.render(t);
+        let active=false;
+        c.scene.traverseVisible(m=>{
+          if(!m.isInstancedMesh||!c.models.some(o=>o.meshes[0]===m.geometry))return;
+          for(let i=0;i<m.count;i++)if(m.instanceColor.getZ(i)%1>.02)active=true;
+        });
+        if(active)return true;
+      }
+      return false;
+    });
+    assert.ok(speaking,'街谈近景应有开口说话的行人');
+    await change('counter');
+    const checkout=()=>page.evaluate(()=>{
+      const c=terrain.ctx;
+      return [3.1,7.3].map(time=>{
+        c.render(time);
+        const rows={};
+        c.scene.traverseVisible(m=>{
+          if(!m.isInstancedMesh||m.material.name!=='市井 · prop'||!m.geometry.name.endsWith(' · 0'))return;
+          const name=m.geometry.name.split(' · ')[0];
+          for(let i=0;i<m.count;i++)(rows[name]??=[]).push(m.instanceColor.getX(i));
+        });
+        return rows;
+      });
+    });
+    async function trade(item){
+      const [pay,collect]=await checkout();
+      assert.ok(pay['钱串']?.some(row=>pay['提篮']?.includes(row)),JSON.stringify(pay));
+      assert.ok(collect[item]?.some(row=>collect['提篮']?.includes(row)),JSON.stringify(collect));
+    }
+    await trade('布囊');
+    await change('street');
+    for(const [town,item] of [['吉野里','布囊'],['楼兰','陶壶'],['秣菟罗','绢卷']]){
+      const bazaar=await visit(town+'/街谈/白昼/晴');
+      assert.ok(bazaar.valid&&bazaar.people>2&&bazaar.changing,JSON.stringify(bazaar));
+      await change('counter');
+      await trade(item);
+      await change('people');
+    }
     const rain=await visit('成都/街头/白昼/大雨');
     assert.ok(rain.valid&&rain.wet>.6&&rain.umbrellas>0,JSON.stringify(rain));
     const quay=await visit('港口/江陵港/栈桥/晨曦');
@@ -82,7 +132,7 @@ async function check(browser,touch){
     assert.equal(received,loads.length);
     assert.deepEqual(errors,[]);
     console.log(touch?'触屏':'桌面','街头 '+first.cast+' 种人物，贴图 '+first.sizes.slice(0,2).join(' / ')+
-      '，晴雨切换、码头持物与返回时资源复用通过');
+      '，街谈、四地摊前钱货交接、晴雨切换、码头持物与返回时资源复用通过');
   }finally{await page.close()}
 }
 (async()=>{

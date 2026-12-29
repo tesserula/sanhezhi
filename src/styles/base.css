@@ -565,6 +565,10 @@ button.vista{position:relative;isolation:isolate;overflow:hidden;padding:0;displ
 #sight .street-views{display:flex;align-items:center;padding:2px 4px;height:36px}
 #sight .street-views button{font:inherit;color:inherit;height:30px;padding:2px 13px;border:0}
 #sight .street-views button+button{border-left:1px solid #b4965c6e}
+#sight .street-views button.active{background:#a374363d;color:#fff2c6}
+@media(max-width:420px){
+ #sight .street-views button{font-size:14px;padding-inline:8px}
+}
 #sight .lookouts{max-width:calc(100vw - 10px)}
 @media(max-width:510px){
  #sight .lookouts{width:max-content}

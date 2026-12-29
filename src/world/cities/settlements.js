@@ -69,7 +69,8 @@
         b.box(-side*w*.5,.15,1,.34,1.28,11,0x998265,9);
       }else if(shop&&rand()<.37){
         market(b,side*2.57,2.67,4.03,rand);
-        plan.stalls.push({x:a,z:c,y,angle});
+        const [sx,,sz]=b.transform(side*2.57,0,2.67);
+        plan.stalls.push({x:sx,z:sz,y,angle});
       }else{
         b.box(0,.19,-7,w+.8,1.47,.43,tone(0x998467,.82+rand()*.366),9);
         if(rand()<.5){

@@ -66,6 +66,8 @@ test('Pages 站点支持项目子路径，只包含浏览器资源、图录和�
     'src/world/raster.js', 'src/wasm.js', 'assets/atlas.wasm', 'docs/城邑图录.html', 'docs/江河湖海对照.html',
     'src/audio.js', 'src/styles/audio.css', 'assets/audio/realm.mp3', 'assets/audio/city.mp3',
     'assets/audio/scenic.mp3', 'assets/audio/battle.mp3', 'assets/audio/piece.mp3', 'assets/audio/build.mp3',
+    'src/world/people/sound.js', 'assets/audio/market.mp3', 'assets/audio/street.mp3', 'assets/audio/crowd.mp3',
+    'assets/audio/vendors.mp3', 'assets/audio/awning.mp3', 'assets/audio/quay.mp3', 'assets/audio/market-fx.mp3',
     'assets/audio/drums.mp3', 'assets/audio/volley.mp3', 'assets/audio/hooves.mp3', 'assets/audio/steel.mp3', 'assets/audio/gong.mp3',
     'src/world/antiquities.js','src/world/render/antiquities.js','src/world/render/relay.js',
     'src/world/render/tuntian.js','src/world/render/dujiang.js','src/styles/antiquities.css','assets/antiquities.webp',

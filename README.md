@@ -53,6 +53,8 @@ It can be raining in Jiangling while the sun shines over Chengdu. Press `M`, sel
 
 In Chengdu, select **西市** (West Market), then **走近西市** to step between the stalls. Choose **走入人群** to [join the shoppers at street level](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/白昼/晴). Visit [on a rainy night](https://yorkiemakoto.github.io/sanhezhi/play.html#成都/街头/月夜/大雨) and watch umbrellas and lanterns ripple in the wheel tracks. Press `P` to save a screenshot without the interface. Leaving the view restores campaign weather.
 
+Choose [**街谈** in Xuchang](https://yorkiemakoto.github.io/sanhezhi/play.html#许昌/街谈/白昼/晴) to watch neighbours exchange greetings, or [**摊前** in Jiangling](https://yorkiemakoto.github.io/sanhezhi/play.html#江陵/摊前/夕照/晴) to see coins and goods change hands. Stay for the next customer. Some walk away after hearing the price.
+
 Choose any faction in **nine scenarios** spanning [184](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/184) to [222 CE](https://yorkiemakoto.github.io/sanhezhi/play.html#战役/222). Recruit from a roster of 285 officers and regional leaders. March along **610 routes** connecting **272 cities, settlements and passes**. Take every stronghold to win.
 
 Follow the caravan routes west from the Jade Gate. Cross the Pamirs and turn south toward [Mathura](https://yorkiemakoto.github.io/sanhezhi/play.html#秣菟罗/红砂岩塔院), or take the western road to [Ctesiphon](https://yorkiemakoto.github.io/sanhezhi/play.html#泰西封/安息王庭) and [Palmyra](https://yorkiemakoto.github.io/sanhezhi/play.html#帕尔米拉/绿洲大柱廊). The 31 settlements along these routes form six playable groups in each scenario.
@@ -83,7 +85,9 @@ npm start
 
 Open the [homepage](http://127.0.0.1:4173/) or [play directly](http://127.0.0.1:4173/play.html). Enable hardware acceleration for 3D. Without WebGL 2, you can still manage cities and move troops on the 2D map.
 
-Click or press a key to start the soundtrack. Adjust music and effects separately in **菜单** (Menu) or use the speaker button in battle. The four instrumental themes and seven sound effects also work offline.
+Click or press a key to start the soundtrack. Follow the flute and drums into the daytime market. Move closer to a stall to hear footsteps, voices and coins changing hands. At night the music softens, and in wet weather rain patters on the awnings.
+
+Adjust music and effects separately in **菜单** (Menu). In sightseeing mode, use the speaker next to the camera. In battle, the speaker is in the upper right. All six themes and the sound effects also work offline.
 
 - `npm run build` creates a standalone offline copy named `山河志.html`.
 - `npm test` runs the simulation, map, combat and build tests.

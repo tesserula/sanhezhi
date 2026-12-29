@@ -13,7 +13,10 @@
       const r=Math.max(Math.abs(view.x-t.x),Math.abs(view.z-t.z));
       outside=Math.min(outside,r-74);
     }
-    const local=clamp(aspect*.051,.051,.091)*(1-closeUp*.862);
+    // In portrait, let a close street view keep the same vertical span
+    // and eye height. A width floor for a square screen lifts the camera
+    // up into the awnings as the screen gets narrower.
+    const local=clamp(aspect*.051,.051-.031*closeUp,.091)*(1-closeUp*.862);
     const max=MAX_SPAN*Math.min(1,aspect);
     // Ease back to regional scale away from all surveyed locations.
     const min=following?local:Math.min(max,local+(480-local)*smooth(-64,160,outside));

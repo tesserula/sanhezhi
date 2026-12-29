@@ -2,14 +2,23 @@
 // The website and the single-file build use this same list of recordings.
 (function(root){
   'use strict';
-  const tracks={city:'锦城春晓',realm:'山河入望',scenic:'烟水行舟',battle:'铁骑破阵'};
+  const tracks={city:'锦城春晓',realm:'山河入望',scenic:'烟水行舟',battle:'铁骑破阵',
+    market:'市井争春',street:'巷陌闲行'};
   // Level, minimum interval in real seconds and slight pitch variation.
   // These limits apply to the whole army, regardless of simulation speed.
   const cues={
     piece:[.66,.085,.055],build:[.78,.45,.045],drums:[.76,1.2,.02],gong:[.83,2,0],
     volley:[.86,.86,.07],hooves:[.66,2.84,.045],steel:[.36,.19,.13]
   };
-  const files=Object.fromEntries([...Object.keys(tracks),...Object.keys(cues)].map(k=>[k,'assets/audio/'+k+'.mp3']));
+  // One mono reel of 720 ms slots. Level, cooldown, detune, first slot, count.
+  const reel='market-fx',slot=.72;
+  const samples={
+    coins:[.91,.49,.047,0,3],cloth:[.74,.42,.079,3,2],pot:[.82,.39,.064,5,2],
+    basket:[.75,.37,.052,7,2],earth:[.46,.13,.093,9,4],boards:[.54,.13,.084,13,3]
+  };
+  const beds=['crowd','vendors','awning','quay'];
+  const files=Object.fromEntries([...Object.keys(tracks),...Object.keys(cues),...beds,reel]
+    .map(k=>[k,'assets/audio/'+k+'.mp3']));
   if(typeof module!=='undefined'){module.exports={files};return}
 
   const doc=root.document,clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
@@ -27,6 +36,8 @@
   for(const key of Object.keys(level))level[key]=volume(key,level[key]);
   let muted=read('sound')==='0',ctx,decoder,music,effects,master;
   let area=null,field=null,track=null,playing=null,transition=0,changeTimer=0;
+  let district=null,reelRequested=false,evictTimer=0;
+  const layers=new Map();
   const buffers=new Map(),loading=new Map(),recent=new Map(),voices=new Set();
   const offsets=new Map();
   function adjust(param,value,seconds){
@@ -81,6 +92,79 @@
     return Promise.all(work);
   }
 
+  // A close-up of a foreign town still belongs to the realm UI. Use
+  // camera proximity there too, but never underneath a battle.
+  function neighborhood(){
+    return !field&&area&&district?.scenic===(area==='scenic')?district:null;
+  }
+  async function startLayer(name,layer){
+    const buffer=await load(name);
+    if(!buffer||layers.get(name)!==layer)return;
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    const stereo=name==='vendors'&&ctx.createStereoPanner?ctx.createStereoPanner():null;
+    source.buffer=buffer;source.loop=true;
+    source.connect(gain);
+    if(stereo){
+      gain.connect(stereo).connect(effects);
+      stereo.pan.value=layer.pan;
+    }else gain.connect(effects);
+    source.onended=()=>{source.disconnect();gain.disconnect();stereo?.disconnect()};
+    gain.gain.value=0;
+    adjust(gain.gain,layer.level,.24);
+    source.start(0,Math.random()*buffer.duration);
+    Object.assign(layer,{source,gain,stereo});
+  }
+  function ambience(){
+    if(!ctx)return;
+    const scene=!muted&&level.effects&&neighborhood();
+    // Keep a short return visit warm. Give the decoded stereo beds back
+    // after leaving town instead of retaining them for a whole campaign.
+    if(scene&&evictTimer){clearTimeout(evictTimer);evictTimer=0}
+    if(!scene&&layers.size&&!evictTimer){
+      evictTimer=setTimeout(()=>{
+        for(const key of beds)buffers.delete(key);
+        buffers.delete(reel);
+        evictTimer=0;
+      },20000);
+    }
+    for(const name of beds){
+      const level=scene?.[name]||0,layer=layers.get(name);
+      if(level<.008){
+        if(!layer)continue;
+        layers.delete(name);
+        if(layer.source){
+          adjust(layer.gain.gain,0,.125);
+          layer.source.stop(ctx.currentTime+.7);
+        }
+        continue;
+      }
+      const pan=name==='vendors'?clamp(scene.pan,-.48,.48):0;
+      if(!layer){
+        const fresh={level,pan};
+        layers.set(name,fresh);
+        startLayer(name,fresh);
+        continue;
+      }
+      if(Math.abs(layer.level-level)>.012){
+        layer.level=level;
+        if(layer.gain)adjust(layer.gain.gain,level,.19);
+      }
+      if(Math.abs(layer.pan-pan)>.045){
+        layer.pan=pan;
+        if(layer.stereo)adjust(layer.stereo.pan,pan,.22);
+      }
+    }
+    if(!scene)reelRequested=false;
+    else if(!reelRequested&&scene.nearby){reelRequested=true;load(reel)}
+  }
+  function street(scene){
+    const before=neighborhood()?.theme||null;
+    district=scene;
+    const next=neighborhood()?.theme||null;
+    if(before!==next)select(playing?(next?230:680):0);
+    else if(!field)ambience();
+  }
+
   // Loop boundaries were crossfaded in the source recordings. Fade only
   // when switching scenes, preserving the previous position on return.
   function fadeOut(seconds){
@@ -98,10 +182,15 @@
   }
   async function startMusic(id){
     if(!ctx||muted||!level.music||!track||doc.hidden||playing?.name===track)return;
-    const name=track,buffer=await load(name);
+    let name=track,buffer=await load(name);
+    if(!buffer&&id===transition&&(name==='market'||name==='street')){
+      name=track=area;
+      paint();
+      buffer=await load(name);
+    }
     if(id!==transition||doc.hidden||muted||!level.music||playing?.name===name)return;
     if(!buffer){fadeOut(.4);return}
-    // Keep the common city/map pair warm, without pinning all four
+    // Keep the last pair warm, without pinning all six
     // decoded stereo recordings in memory on a phone.
     for(const key of Object.keys(tracks)){
       if(key!==name&&key!==playing?.name)buffers.delete(key);
@@ -120,7 +209,8 @@
   function select(delay=0){
     const id=++transition;
     clearTimeout(changeTimer);
-    track=field?(field==='loading'?null:'battle'):area;
+    track=field?(field==='loading'?null:'battle'):(neighborhood()?.theme||area);
+    ambience();
     paint();
     if(!track||muted||!level.music){fadeOut(.25);return}
     // A quick scroll through the town threshold should not restart a song.
@@ -160,11 +250,13 @@
   }
   function play(name,levelAtSource=1,pan=0){
     const spatial=name==='volley'||name==='hooves'||name==='steel';
-    if(!ctx||doc.hidden||muted||!level.effects||(spatial&&field!=='active'))return;
-    const now=ctx.currentTime,buffer=buffers.get(name);
-    if(!buffer||voices.size>=10||now<(recent.get(name)||0))return;
-    const [amount,interval,variation]=cues[name];
-    recent.set(name,now+interval);
+    const sample=samples[name];
+    if(!ctx||doc.hidden||muted||!level.effects||(spatial&&field!=='active')||(sample&&!neighborhood()))return;
+    const now=ctx.currentTime,buffer=buffers.get(sample?reel:name);
+    const key=name==='earth'||name==='boards'?'step':name;
+    if(!buffer||voices.size>=10||now<(recent.get(key)||0))return;
+    const [amount,interval,variation]=sample||cues[name];
+    recent.set(key,now+interval);
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=buffer;
     source.playbackRate.value=1+variation*(2*Math.random()-1);
@@ -180,7 +272,8 @@
     source.onended=()=>{
       source.disconnect();gain.disconnect();stereo?.disconnect();voices.delete(voice);
     };
-    source.start();
+    if(sample)source.start(now,(sample[3]+Math.floor(Math.random()*sample[4]))*slot,slot);
+    else source.start();
   }
 
   function visibility(){
@@ -192,7 +285,7 @@
   doc.addEventListener('visibilitychange',visibility);
   root.addEventListener('pagehide',()=>ctx?.suspend().catch(()=>{}));
   root.addEventListener('pageshow',()=>{if(ctx)visibility()});
-  // The same two sliders appear in the campaign menu and battle toolbar.
+  // Campaign, sightseeing and battle all share the same two sliders.
   function controls(){
     const slider=(key,label)=>'<label><span>'+label+'</span><input type="range" min="0" max="100" step="1" data-volume="'+key+'" aria-label="'+label+'音量" value="'+level[key]+'"><output>'+level[key]+'%</output></label>';
     return '<section class="sound-panel" aria-label="声音设置"><div><strong>乐声</strong><span data-track></span>'+
@@ -212,6 +305,7 @@
       }
     }
     doc.querySelector('[data-battle-command=audio]')?.classList.toggle('muted',muted);
+    doc.querySelector('#sight .view-sound')?.classList.toggle('muted',muted);
   }
   doc.addEventListener('click',e=>{
     if(!e.target.closest('[data-mute]'))return;
@@ -228,8 +322,11 @@
     mix();
     if(key==='music'&&(!previous||!level[key]))select();
     else paint();
-    if(key==='effects'&&!previous&&level[key])warmEffects();
+    if(key==='effects'&&(!previous||!level[key])){
+      ambience();
+      if(level[key])warmEffects();
+    }
   });
   doc.addEventListener('change',e=>{if(e.target.dataset?.volume==='effects')play('piece')});
-  root.HanAudio={campaign,battle,prepareBattle,play,controls,paint};
+  root.HanAudio={campaign,street,battle,prepareBattle,play,controls,paint};
 })(globalThis);

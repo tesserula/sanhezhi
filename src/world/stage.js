@@ -46,6 +46,7 @@
      const uniforms={clock:{value:0},winter:{value:0},summer:{value:0},autumn:{value:0},political:{value:0},lamps:{value:0},night:{value:0}};
      const geo=HanWorld.create(),view={x:140,z:435,width:3,yaw:.36,elevation:.456};
      const ctx={scene,cam,renderer,canvas,container,tex,models,mat:null,uniforms,geo,view,game,sky,sun};
+     const street=ctx.streetSound=HanStreetSound.create(ctx,HanAudio);
      const weather=ctx.weather=HanWeatherRender.install(ctx);
      const water=ctx.water=HanWater.install(ctx);
      ctx.mat=HanArt.crafts(tex,uniforms);
@@ -248,9 +249,12 @@
     }
     function* objects(t){
       ctx.parcelTraffic?.(t);
+      street.begin(t);
       ctx.ports.update(t);
       yield* ctx.cities.update(t);
-      ctx.history.update(t);ctx.passes.update(t);ctx.atmosphere.update(t);ctx.grass.tick();
+      ctx.history.update(t);ctx.passes.update(t);
+      street.finish();
+      ctx.atmosphere.update(t);ctx.grass.tick();
     }
     function render(t=0){
       if(context.isContextLost())return;

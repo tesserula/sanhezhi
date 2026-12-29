@@ -20,6 +20,10 @@
 .sound-panel input::-moz-range-thumb{width:11px;height:11px;border:2px solid #f9e0a4;
   border-radius:50%;background:#956627;box-shadow:0 1px 5px #0009}
 .battle-view [data-battle-command=audio] span{display:none}
+dialog.view-audio{width:min(380px,95vw)}
+.view-audio .dlg-body .sound-panel{margin:0;padding:0;border:0}
+#sight .view-sound{border-left:1px solid #b4965c6e}
+#sight .view-sound.muted .ico{color:#ffb385}
 @media(max-width:1640px){
   .battle-view [data-battle-command=clean] span,.battle-view [data-battle-command=home] span{display:none}
 }

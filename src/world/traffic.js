@@ -105,7 +105,8 @@
   }
   const walkers=HanPeople.walkers;
   function crowd(ctx,t,plan,group,footpaths=[]){
-    const rand=random(t.id*32531+247),citizens=[];
+    const rand=random(t.id*32531+247),citizens=[],circuits=[];
+    const markets=plan.districts.filter(d=>d.kind==='market');
     function add(x,z,angle,length=0,phase=rand()){
       citizens.push({x,z,angle,length,phase,speed:.74+rand()*.7,height:.951+.115*rand(),color:Math.floor(rand()*10)});
     }
@@ -119,7 +120,15 @@
     }
     for(const d of plan.districts){
       if(d.kind==='market'){
-        for(let k=0;k<Math.min(275,d.w*.69);k++){
+        const row=HanMarket.rows(d,plan);
+        if(row){
+          const start=citizens.length;
+          for(let k=0;k<row.length*.63;k++){
+            add(d.x,d.z,Math.PI*.5,row.length);
+            citizens.at(-1).floor=row.floor;
+          }
+          circuits.push(citizens.slice(start));
+        }else for(let k=0;k<Math.min(275,d.w*.69);k++){
           const vertical=rand()>.45;
           const angle=(vertical?0:Math.PI*.5)+(rand()>.5?Math.PI:0);
           const dx=vertical?rand()*8-4:0,dz=vertical?0:rand()*6-3;
@@ -159,51 +168,104 @@
       }
     }
     for(const o of plan.stalls){
+      const counter={small:true};
       for(let i=0;i<2;i++){
-        const a=o.angle,u=(i===0?1:-1)*(1+rand());
-        add(o.x+Math.sin(a)*5.19+Math.cos(a)*u,o.z+Math.cos(a)*5.19-Math.sin(a)*u,
+        const a=o.angle,u=(i===0?1:-1)*(.12+.19*rand()),v=i===0?-.86:1.19;
+        add(o.x+Math.sin(a)*v+Math.cos(a)*u,o.z+Math.cos(a)*v-Math.sin(a)*u,
           a+(i===0?1:-1)*Math.PI*.5,2.72);
-        citizens.at(-1).floor=o.y+.228;
-        citizens.at(-1).stall=a+Math.PI;
-        citizens.at(-1).task='shop';
+        const p=counter[i?'buy':'sell']=citizens.at(-1);
+        Object.assign(p,{floor:o.y+.228,stall:a+(i?Math.PI:0),task:i?'shop':'sell',counter});
       }
     }
     for(const o of footpaths){
       add(o.x,o.z,o.angle,o.length);
-      citizens.at(-1).floor=o.floor;
-      if(o.stall!=null)Object.assign(citizens.at(-1),{stall:o.stall,task:o.task});
-      if(o.length<4)citizens.at(-1).speed*=.31;
+      const p=citizens.at(-1);
+      p.floor=o.floor;
+      if(o.stall!=null)Object.assign(p,{stall:o.stall,task:o.task,counter:o.counter});
+      if(o.counter)o.counter[o.task]=p;
+      if(o.length<4)p.speed*=.31;
+      if(o.task==='buy')p.speed=.935+p.phase*.169;
     }
     const outfit=random(5531+t.id*263);
     for(const [i,o] of citizens.entries()){
       o.outfit=Math.floor(outfit()*3);
-      o.who=HanPeople.resident(i+t.id*5131,o.outfit,o.color,o.height,o.speed,o.task);
+      const partner=o.counter?.sell.who?.kind;
+      o.who=HanPeople.resident(i+t.id*5131,o.outfit,o.color,o.height,o.speed,o.task,partner);
       o.speed=o.who.speed;
     }
-    const actors=walkers(ctx,group,citizens.length);
+    for(const group of circuits)HanFootpaths.circuit(group);
+    // Add friends after the regular traffic. A change to their number
+    // should not reseed a town's existing outfits or routes.
+    for(const area of plan.districts)if(area.kind==='market'){
+      const row=HanMarket.rows(area,plan);
+      for(const spot of HanStreet.corners(area,t.id,row)){
+        for(const angle of [spot.angle,spot.angle+Math.PI]){
+          add(area.x+spot.x,area.z+spot.z,angle,spot.length);
+          const o=citizens.at(-1);
+          o.floor=row?.floor??.276;
+          const id=citizens.length-1+t.id*5131;
+          const partner=angle===spot.angle?null:citizens.at(-2).who.kind;
+          o.who=HanPeople.resident(id,0,o.color,o.height,1.04+.27*rand(),'talk',partner);
+          o.speed=o.who.speed;
+        }
+        const a=citizens.at(-2),b=citizens.at(-1);
+        HanStreet.pair(a,b,spot);
+        for(const o of [a,b]){
+          o.emphasis=.69+.44*rand();
+          o.who.stride=HanGait.stride(o.pace,o.who.height,o.who.look,o.who.seed);
+        }
+      }
+    }
+    for(const o of citizens)if(o.task==='sell'){
+      const c=o.counter;
+      if(c.corner){
+        const {x,z,angle,length,floor,stall}=c.buy;
+        add(x,z,angle,length);
+        const p=c.next=citizens.at(-1);
+        Object.assign(p,{floor,stall,task:'buy',counter:c});
+        const id=citizens.length-1+t.id*5131;
+        p.who=HanPeople.resident(id,0,p.color,p.height,1.02,'buy',o.who.kind,c.buy.who.kind);
+        p.speed=p.who.speed;
+      }
+      HanMarket.open(c);
+    }
+    const arrange=HanStreet.greetings(citizens);
+    const actors=walkers(ctx,group,citizens.length,true);
     const available=HanFootpaths.lanes(),visible=[];
     return (time,x,z,width)=>{
       actors.begin(width<1.75);
       if(width>=1.75)return;
+      if(ctx.streetSound.active)for(const d of markets){
+        ctx.streetSound.market(d,x*1000,z*1000,ctx.view.yaw-t.angle);
+      }
       const {y:wet,w:snow}=ctx.uniforms.localAir.value;
       const rain=wet-snow;
       const radius=Math.max(width*1900,Math.min(160,1000*(ctx.scene.fog.far+ctx.distance)));
       visible.length=0;
+      if(width<.22)arrange(time);
       for(const o of citizens){
         if(!o.path&&Math.max(Math.abs(o.x-x*1000),Math.abs(o.z-z*1000))>radius+o.length*.5+4)continue;
         HanFootpaths.stroll(o,time,rain);
+        if(o.peer)HanStreet.visit(o,time);
+        if(o.counter)HanMarket.browse(o,time);
         if((o.px-x*1000)**2+(o.pz-z*1000)**2>(radius+4)**2)continue;
         visible.push(o);
       }
+      const count=visible.length;
+      for(let i=0;i<count;i++)if(visible[i].space?.solid)visible.push(visible[i].space);
       available(visible);
+      visible.length=count;
       for(const o of visible){
+        if(o.peer)HanStreet.talk(o);
+        else if(o.counter)HanMarket.trade(o);
+        else if(width<.22&&o.neighbour)HanStreet.passing(o,time);
         const y=o.level??ground(o.px,o.pz);
         if(o.level==null&&(plan.ground||plan.spans.length&&y>.21)){
           const u=.29*Math.sin(o.yaw),v=.29*Math.cos(o.yaw);
           const grade=(ground(o.px+u,o.pz+v)-ground(o.px-u,o.pz-v))/.58;
           o.who.look.grade=Math.max(-.28,Math.min(.28,grade));
         }
-        actors.person(o.who,o.px,y,o.pz,o.yaw,o.cycle,time,o.activity,o.cover);
+        actors.person(o.who,o.px,y,o.pz,o.yaw,o.cycle,time,o.activity,o.cover,!!o.path);
       }
       actors.finish();
     };
