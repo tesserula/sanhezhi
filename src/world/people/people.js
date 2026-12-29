@@ -1,48 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 (function(root,T){
   'use strict';
-  const {random}=HanWorld;
-  const {cast}=HanTownsfolk;
+  const {cast,extras}=HanTownsfolk;
   const B=HanGait.bone,columns=HanGait.count*3;
-  const extras=[
-    {name:'背篓',porter:true},{name:'菜篮',market:true},{name:'肩挑',yoke:true},
-    {name:'布匹',bundle:true},{name:'竹伞',umbrella:true}
-  ];
-  const pack=cast.length,basket=pack+1,yoke=pack+2,rolls=pack+3,umbrella=pack+4;
-  // A person's appearance is independent of the lens, weather, frame rate
-  // and position in the visible list. Cargo shares the body's animation row.
-  function resident(id,outfit,shade,size,speed,task){
-    const rng=random(3713+id*4571+shade*251);
-    const pick=ids=>ids[Math.floor(rng()*ids.length)];
-    let kind,gear=null;
-    if(task==='sell')kind=pick([4,3,0,4,5,6,1]);
-    else if(task==='shop'){
-      kind=pick([0,1,3,4,5,6,7]);
-      if(rng()<.42)gear=basket;
-    }else if(task==='yoke'||task==='plough'||task==='cart'||task==='dyke'){
-      kind=pick([0,2,2]);
-      if(task==='yoke')gear=yoke;
-    }else if(outfit===1){
-      gear=pick([pack,pack,rolls,basket,null]);
-      if(gear===pack)kind=pick([0,2,2]);
-      else if(gear===rolls)kind=pick([0,1,2,3,4]);
-      else kind=pick([0,1,2,4,5,6]);
-    }else{
-      kind=pick(outfit===2?[0,1,3,3,5,6,7,7]:[0,0,1,1,2,3,4,5,6,7]);
-      if(rng()<(cast[kind].female?.39:.08))gear=basket;
-    }
-    const carried=gear==null?null:extras[gear-pack];
-    const look={...carried,...cast[kind],task};
-    const height=size*(look.female?.938:1)*(look.elder?.956:1)*(kind===2?1.027:1);
-    const width=height*(.944+.112*rng());
+  const pack=cast.length,umbrella=pack+4;
+  function fit(who){
+    const {look,width,height,speed,seed}=who,{task}=look;
     if(task==='cart'||task==='plough'){
       const [x,y,z]=HanGait.handles[task];
       look.handle=[x/width,y/height,z/height];
     }
-    return {id,kind,gear,look,width,height,seed:rng()*500,
-      dye:(Math.floor(rng()*16)+shade)%16,
-      stride:HanGait.stride(speed,height)*(look.elder?.9:1)};
+    who.stride=HanGait.stride(speed,height,look,seed);
+    return who;
   }
+  function resident(...args){return fit(HanTownsfolk.resident(...args))}
+  function traveller(...args){return fit(HanTownsfolk.traveller(...args))}
   function wardrobe(ctx){
     const {fabric,Accessory}=hanBaskets(T);
     const gear=hanCargo(B,fabric,HanGait.grips),cache=new Map();
@@ -179,5 +151,5 @@
     }
     return {begin,person,finish};
   }
-  root.HanPeople={resident,walkers};
+  root.HanPeople={resident,traveller,walkers};
 })(window,THREE);

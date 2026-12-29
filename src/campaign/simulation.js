@@ -10,6 +10,7 @@ function chengduSimulation(send,options){
   const makeArmies=typeof module==='undefined'?liveArmies:require('./armies.js').liveArmies;
   const makeRivals=typeof module==='undefined'?campaignRivals:require('./rivals.js').campaignRivals;
   const makeBattle=typeof module==='undefined'?liveBattle:require('../battle/simulation.js').liveBattle;
+  const roster=(typeof module==='undefined'?townRoster:require('../world/people/models.js').townRoster)();
   const works=makeWorks(),{width:W,height:H,size:N,gate}=works;
   const book=typeof module==='undefined'?chengduCatalog():require('../city/catalog.js').chengduCatalog();
   const council=(typeof module==='undefined'?cityGovernance:require('../city/governance.js').cityGovernance)(book);
@@ -314,8 +315,9 @@ function chengduSimulation(send,options){
           const length=j===0?total:Math.min(total,24+48*(1+id%3));
           const end=segments.find(s=>s.at+s.len/s.factor>=length)||segments.at(-1);
           const trip=2*(end.metres+(length-end.at)*end.factor);
-          travellers.push({segments,id,length,trip,cart,gear:cart||k===4?1:k===5||tools[k].group==='military'?2:id%3,
-            speed:cart?.94:.98+(id*13%41)*.014,phase:(id*.61803399)%1});
+          const gear=cart||k===4?1:k===5||tools[k].group==='military'?2:id%3;
+          const {speed}=roster.traveller(id,gear,cart);
+          travellers.push({segments,id,length,trip,cart,gear,speed,phase:(id*.61803399)%1});
         }
       }
     }

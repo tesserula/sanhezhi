@@ -2,16 +2,63 @@
 // The offline importer, page manifest and renderer all use this order.
 (function(root){
   'use strict';
-  const cast=[
-    {key:'commoner',name:'短褐布衣',short:true},
-    {key:'weaver',name:'青襦织妇',female:true},
-    {key:'porter',name:'码头脚夫',short:true},
-    {key:'merchant',name:'绛袍行商',long:true},
-    {key:'vendor',name:'包巾市贩',female:true},
-    {key:'elder',name:'乡里老丈',elder:true},
-    {key:'matron',name:'黛裙老妇',female:true,elder:true},
-    {key:'silk',name:'藕色绢衣',female:true}
-  ];
+  // The road worker and the renderer need the same residents on a route.
+  // Send only this deterministic factory to the worker, without meshes.
+  function townRoster(){
+    const cast=[
+      {key:'commoner',name:'短褐布衣',short:true,pace:1.095},
+      {key:'weaver',name:'青襦织妇',female:true,pace:1.042},
+      {key:'porter',name:'码头脚夫',short:true,pace:1.015},
+      {key:'merchant',name:'绛袍行商',long:true,pace:.95},
+      {key:'vendor',name:'包巾市贩',female:true,pace:.995},
+      {key:'elder',name:'乡里老丈',elder:true,pace:.737},
+      {key:'matron',name:'黛裙老妇',female:true,elder:true,pace:.697},
+      {key:'silk',name:'藕色绢衣',female:true,pace:.969}
+    ];
+    const extras=[
+      {name:'背篓',porter:true},{name:'菜篮',market:true},{name:'肩挑',yoke:true},
+      {name:'布匹',bundle:true},{name:'竹伞',umbrella:true}
+    ];
+    const pack=cast.length,basket=pack+1,yoke=pack+2,rolls=pack+3;
+    function resident(id,outfit,shade,size,speed,task){
+      let state=3713+id*4571+shade*251;
+      const rng=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+      const pick=ids=>ids[Math.floor(rng()*ids.length)];
+      let kind,gear=null;
+      if(task==='sell')kind=pick([4,3,0,4,5,6,1]);
+      else if(task==='shop'){
+        kind=pick([0,1,3,4,5,6,7]);
+        if(rng()<.42)gear=basket;
+      }else if(task==='yoke'||task==='plough'||task==='cart'||task==='dyke'){
+        kind=pick([0,2,2]);
+        if(task==='yoke')gear=yoke;
+      }else if(outfit===1){
+        gear=pick([pack,pack,rolls,basket,null]);
+        if(gear===pack)kind=pick([0,2,2]);
+        else if(gear===rolls)kind=pick([0,1,2,3,4]);
+        else kind=pick([0,1,2,4,5,6]);
+      }else{
+        kind=pick(outfit===2?[0,1,3,3,5,6,7,7]:[0,0,1,1,2,3,4,5,6,7]);
+        if(rng()<(cast[kind].female?.39:.08))gear=basket;
+      }
+      const carried=gear==null?null:extras[gear-pack];
+      const look={...carried,...cast[kind],task};
+      const height=size*(look.female?.938:1)*(look.elder?.956:1)*(kind===2?1.027:1);
+      const width=height*(.944+.112*rng());
+      const seed=rng()*500,dye=(Math.floor(rng()*16)+shade)%16;
+      // A vehicle or fixed work cycle sets the pace. On foot, apply the
+      // walking speed before choosing a stride, including on a return trip.
+      if(task!=='cart'&&task!=='plough'&&task!=='dyke'){
+        speed*=look.pace*(look.porter||look.yoke?.94:look.bundle?.97:1);
+      }
+      return {id,kind,gear,look,width,height,seed,dye,speed};
+    }
+    function traveller(id,outfit,cart){
+      return resident(id,outfit,id%10,.944+id%13*.009,cart?.94:.98+(id*13%41)*.014,cart?'cart':null);
+    }
+    return {cast,extras,resident,traveller};
+  }
+  const roster=townRoster(),{cast}=roster;
   const maps=cast.flatMap(({key})=>['town_'+key,'town_'+key+'_surface']);
   const key='town_mesh';
   // All levels share the same rig. The two closest levels keep the original
@@ -62,7 +109,7 @@
     signal.throwIfAborted?.();
     return decode(bytes,T);
   }
-  const api={cast,maps,key,decode,load};
+  const api={...roster,townRoster,maps,key,decode,load};
   if(typeof module!=='undefined')module.exports=api;
   else root.HanTownsfolk=api;
 })(globalThis);

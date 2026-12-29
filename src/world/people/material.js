@@ -64,8 +64,10 @@ function hanDyes(T,ctx){
       float top=(knee.z-hip.z)/max(.18,hip.y-knee.y);
       float base=(foot.z-knee.z)/max(.18,knee.y-foot.y);
       float u=knee.y-p.y;
-      float transition=.5*(u+sqrt(u*u+.029));
-      return knee.z+top*u+(base-top)*transition;
+      float transition=.5*(u+sqrt(u*u+.012));
+      // When climbing, the thigh pushes the tunic out above the knee.
+      float fold=.087*smoothstep(.65,1.06,top)*smoothstep(.37,.673,p.y);
+      return knee.z+top*u+(base-top)*transition+fold;
     }
   `;
   const colorVertex=`
@@ -110,7 +112,7 @@ function hanDyes(T,ctx){
         float thumb=smoothstep(.039,.066,position.z)*smoothstep(.677,.721,position.y);
         float start=.732+.13*position.z;
         float along=max(.0,start-position.y);
-        float bend=(grasp?34.:4.65)*(1.-.77*thumb);
+        float bend=(grasp?34.:14.)*(1.-.77*thumb);
         float radius=1./bend;
         float angle=min(3.47,bend*along);
         float c=cos(angle),sn=sin(angle);
@@ -132,17 +134,25 @@ function hanDyes(T,ctx){
       if(joint.x==0.&&(joint.y==3.||joint.y==4.)){
         float side=position.z>0.?1.:-1.;
         vec3 base=vec4(position,1.)*primaryJoint;
+        base.y=transformed.y;
         float left=side*support(base,-.092,row,7,primaryJoint);
         float right=side*support(base,.092,row,8,primaryJoint);
         float crossSection=smoothstep(-.17,.17,position.x);
         float nearLeg=mix(left,right,crossSection);
-        float reach=max(0.,max(left,right));
-        float freeEdge=1.-smoothstep(.792,.927,position.y);
+        float spread=left-right;
+        float reach=max(0.,.5*(left+right+sqrt(spread*spread+.0016)));
+        float freeEdge=1.-smoothstep(.843,.96,position.y);
         float t=smoothstep(0.,.105,abs(position.z));
-        float shift=(.91*reach+.19*nearLeg)*(.695+.305*smoothstep(.18,.49,position.y));
+        // Cloth spanning both legs is taut over a knee and falls away
+        // from it towards the belt. Round the lifted edge of short coats.
+        float high=smoothstep(.45,.73,position.y);
+        float taper=1.-.105*high*(1.-smoothstep(.62,.741,position.y));
+        float shift=(.91*reach+.23*nearLeg)*(.825+.175*smoothstep(.18,.49,position.y))*taper;
+        // Gathered folds have room before the cloth pulls taut.
+        shift*=1.-.265*smoothstep(.093,.182,abs(position.z))*(1.-smoothstep(.246,.412,reach));
         float flutter=(transformed.z-base.z)*.38;
         transformed.z=base.z+side*shift*t*freeEdge+flutter;
-        transformed.y+=reach*.046*t*freeEdge;
+        transformed.y+=max(0.,shift)*(.065+.144*high)*t*freeEdge;
       }
     #endif
     vec4 point=modelMatrix*instanceMatrix*vec4(transformed,1.);

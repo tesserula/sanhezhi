@@ -535,23 +535,23 @@
   }
 
   function hands(ctx,p,group,y,piers){
-    const people=HanTraffic.walkers(ctx,group,24),workers=[];
+    const people=HanTraffic.walkers(ctx,group,24),workers=[],walker={};
     return (t,visible)=>{
       people.begin(visible);
       if(!visible)return;
       function lane(i,x,z,length,angle,speed,height){
-        const step=(.761*i+t*speed/length)%2;
-        const turn=smooth(.965,1,step)+smooth(1.965,2,step);
-        const f=Math.min(step,2-step),q=(f-.5)*length;
-        const u=x+Math.sin(angle)*q,v=z+Math.cos(angle)*q;
-        const h=typeof height==='function'?height(v):height;
-        const size=.94+.037*(i%4),yaw=angle+turn*Math.PI;
+        const size=.94+.037*(i%4);
         const task=i<3||i>=9&&i%2?'yoke':undefined;
         const who=workers[i]??=HanPeople.resident(i+p.id*71,i%3,(i*7+p.id)%10,size,speed,task);
+        speed=who.speed;
+        walker.x=x;walker.z=z;walker.angle=angle;walker.who=who;
+        HanFootpaths.patrol(walker,.761*i+t*speed/length,speed,length);
+        const {px:u,pz:v,yaw,activity}=walker;
+        const h=typeof height==='function'?height(v):height;
         // Sign reverses on the trip back up the ramp. Blend into the
         // horizontal quay over the length of one stance.
         who.look.grade=typeof height==='function'?(height(v+.29)-height(v-.29))/.58*Math.cos(yaw):0;
-        people.person(who,u,h,v,yaw,t*speed/(who.height*who.stride)+i*.29,t);
+        people.person(who,u,h,v,yaw,t*speed/(who.height*who.stride)+i*.29,t,activity);
       }
       for(const [i,a] of piers.entries()){
         const d=a.edge-a.d;

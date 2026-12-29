@@ -11,7 +11,7 @@ async function startCampaign(){
     if(old?.v===2&&s.cities[old.cityId])opening=old.cityId;
     if(old?.v===1&&!read('shanhe.chengdu.legacy'))write('shanhe.chengdu.legacy',previous);
   }catch{}
-  const source=[chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,campaignRivals,liveCurves,liveRoads,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
+  const source=[chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,campaignRivals,liveCurves,liveRoads,HanTownsfolk.townRoster,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   const worker=new Worker(url);
   URL.revokeObjectURL(url);

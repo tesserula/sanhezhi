@@ -259,7 +259,7 @@ function chengduRenderer(ctx,land){
     }
     const geometry=b.geometry();cache.set(name,geometry);return geometry;
   }
-  let root,near,far,lights,traffic,carts,wheels,actors,poses,painted,residents;
+  let root,near,far,lights,traffic,carts,wheels,actors,poses,painted,residents,journeys;
   const lastCamera=new T.Matrix4(),lastLens=new T.Matrix4();
   let lastHeight;
   const helper=new T.Object3D(),light=new T.Color();
@@ -269,7 +269,7 @@ function chengduRenderer(ctx,land){
     for(let j=0;j<data.length;j+=land.poseSize){
       const id=data[j+6],cart=data[j+7];
       vehicles+=cart;
-      const who=HanPeople.resident(id,data[j+5],id%10,.944+id%13*.009,cart?.94:.98+(id*13%41)*.014,cart?'cart':null);
+      const who=HanPeople.traveller(id,data[j+5],cart);
       const trip=data[j+8];
       // Fit an integral number of strides to the loop, so even the last
       // footfall joins continuously to the first.
@@ -288,11 +288,18 @@ function chengduRenderer(ctx,land){
     }
     carts=moving('handcart','粮车');wheels=moving('wheels','车轮');
     root.add(traffic);
-    poses=data;painted=null;
+    journeys=HanFootpaths.journeys(land.poseSize);
+    painted=null;walk(data);
+    ctx.parcelTraffic=paint;
   }
   function walk(data){
     poses=data;
-    if(!traffic.visible||painted===data&&lastHeight===ctx.canvas.height&&lastCamera.equals(ctx.cam.matrixWorldInverse)
+    journeys.push(data,performance.now()*.001);
+  }
+  function paint(time){
+    if(!traffic.visible)return;
+    const data=journeys.sample(ctx.game.speed?time:0);
+    if(data===poses&&painted===data&&lastHeight===ctx.canvas.height&&lastCamera.equals(ctx.cam.matrixWorldInverse)
       &&lastLens.equals(ctx.cam.projectionMatrix))return;
     lastHeight=ctx.canvas.height;lastLens.copy(ctx.cam.projectionMatrix);
     lastCamera.copy(ctx.cam.matrixWorldInverse);
@@ -377,14 +384,13 @@ function chengduRenderer(ctx,land){
       land.contains(a,b,r)||land.clearance?.bounds.some(({p,q})=>
         Math.min(p.x,q.x)<x*1000+r&&Math.max(p.x,q.x)>x*1000-r&&
         Math.min(p.z,q.z)<z*1000+r&&Math.max(p.z,q.z)>z*1000-r));
-    if(traffic.visible)walk(poses);
     return traffic.visible;
   }
   function dispose(){
     if(root)clearGroup(root);
     for(const geo of cache.values())geo.dispose();
     cache.clear();root=null;poses=null;
-    ctx.parcelMasks=ctx.parcelShadows=null;
+    ctx.parcelMasks=ctx.parcelShadows=ctx.parcelTraffic=null;
     ctx.renderer.shadowMap.needsUpdate=true;
   }
   return {replace,update,walk,dispose};

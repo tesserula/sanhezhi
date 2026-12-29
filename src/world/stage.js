@@ -247,6 +247,7 @@
       if(finish&&useFinish())finish.render();else {renderer.render(scene,cam);ctx.lastScene=null}
     }
     function* objects(t){
+      ctx.parcelTraffic?.(t);
       ctx.ports.update(t);
       yield* ctx.cities.update(t);
       ctx.history.update(t);ctx.passes.update(t);ctx.atmosphere.update(t);ctx.grass.tick();

@@ -178,7 +178,7 @@
     for(const [i,o] of citizens.entries()){
       o.outfit=Math.floor(outfit()*3);
       o.who=HanPeople.resident(i+t.id*5131,o.outfit,o.color,o.height,o.speed,o.task);
-      if(o.who.look.elder)o.speed*=.81;
+      o.speed=o.who.speed;
     }
     const actors=walkers(ctx,group,citizens.length);
     const available=HanFootpaths.lanes(),visible=[];
