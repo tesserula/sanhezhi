@@ -140,6 +140,7 @@ node tests/website.cjs
 node tests/play.cjs
 node tests/audio.cjs
 node tests/realm.cjs
+node tests/command.cjs
 node tests/realm-map.cjs
 node tests/weather.cjs
 node tests/ports.cjs
@@ -164,6 +165,7 @@ node tests/catalog.cjs
 - `website.cjs` 核对官网首屏加载、窄屏导航、影音播放、史料链接、进入和返回游戏、旧书签。
 - `play.cjs` 测试离线和本机服务的地图操作、观景、无界面截图、旧链接、存档保护和 WebGL 恢复。
 - `realm.cjs` 测试跨城营造、汉中出征、攻取并接管天水、太守与外交、换势力和在途读档。可用 `MODE=desktop`、`touch`、`flat` 或 `packed` 分别运行键鼠、模拟触屏、二维兼容或离线单文件测试。
+- `command.cjs` 从汉中向天水发兵，检查主将和留守人选、在途读档、临阵胜算、部署与战中结算、撤回后的任职。覆盖桌面与模拟触屏，可设置 `COMMAND_SHOTS` 保存截图。
 - `lighting.cjs` 从成都夜雨书签冷启动，检查灯火像素、近看街市、雨地倒影、切换晴昼及离开观景后的天气恢复。也会经过吴郡、长安和太湖。
 - `battle-ford.cjs` 用演武骑兵走过河滩，逐次检查落蹄水花是否在实际水面范围内，确认暂停后水花数量保持不变。
 - `weather.cjs` 对比云层开关、雨雪和风沙实际渲染的像素，核对城市预报、跨日存读档、观景预览、窄屏布局及二维舆图。`npm test` 中的 `weather.test.js` 覆盖战役历、天气场连续性、海拔、风向和不同区域的季节差异。

@@ -1073,7 +1073,8 @@ function battleNature(T,ctx){
     },
     frame(time,camera,focus,sunDir,wet){
       ringCount.value=water&&rings.some(hit=>time-hit.z<1.38)?1:0;
-      U.uTime.value=time;U.uWet.value+=(wet-U.uWet.value)*.02;
+      // Weather is fixed at deployment. A frame-based fade keeps changing paused scenes.
+      U.uTime.value=time;U.uWet.value=wet;
       U.uSunView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
       const cx=camera.position.x,cz=camera.position.z;
       tmp.set(focus.x-cx,0,focus.z-cz);const len=tmp.length()||1;

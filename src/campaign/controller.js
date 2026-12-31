@@ -11,7 +11,7 @@ async function startCampaign(){
     if(old?.v===2&&s.cities[old.cityId])opening=old.cityId;
     if(old?.v===1&&!read('shanhe.chengdu.legacy'))write('shanhe.chengdu.legacy',previous);
   }catch{}
-  const source=[chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,liveArmies,campaignRivals,liveCurves,liveRoads,HanTownsfolk.townRoster,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
+  const source=[battleRules,chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,campaignOfficers,liveArmies,campaignRivals,liveCurves,liveRoads,HanTownsfolk.townRoster,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   const worker=new Worker(url);
   URL.revokeObjectURL(url);
@@ -278,7 +278,7 @@ async function startCampaign(){
     const place=c.id===town.id?(area==='overview'?(town.id===8?'大城与少城':'城内街坊'):state.village?villageName:gateName+'外'):
       c.f===s.player?'我军辖地':'敌军据点';
     const portrait='<div class="portrait f'+c.f+'">'+face(c.hero)+'<div class="place"><div>'+emblem(c.f)+c.region+' · '+
-      G.general(c).name+'</div><h1>'+c.name+'<i class="l-season">'+('春夏秋冬'[season])+'</i></h1><small>'+place+'</small></div></div>';
+      (G.officers[c.hero]?.name||'太守缺位')+'</div><h1>'+c.name+'<i class="l-season">'+('春夏秋冬'[season])+'</i></h1><small>'+place+'</small></div></div>';
     const ledgerButton=button('ledger',art(11)+'经营簿','l-ledger l-bookmark');
     const village=state.village?villageName+'已立':'<span id="l-streak" data-clock></span> / '+st.villageDays+' 日';
     let content='';
@@ -794,7 +794,7 @@ async function startCampaign(){
   function marchInfo(){
     const army=state.armies.find(a=>a.mid===s.tracked);
     if(!army){releaseColumn();return}
-    const name=G.officers[army.hero]?.name||F[army.f].lord;
+    const name=G.officers[army.hero]?.name||'随军校尉';
     const lead=s.cities[army.from].name+' → '+s.cities[army.to].name;
     convoy.hidden=false;
     fill(convoy,emblem(army.f)+'<div><b>'+lead+'</b><small>'+name+' · '+fmt(army.n)+'人 · '+G.remaining(s,army)+'</small></div>'+
@@ -1059,7 +1059,9 @@ async function startCampaign(){
     if(cmd==='help')modal('天下战役 · 经营指南',
       '<h3>调度天下</h3><p>点左上角城名或按 G 打开城邑簿。用 [ 和 ] 轮换己方城邑。按 M 俯瞰天下，点城名查看军情，再点己方城名进入经营。攻下敌城后可接管其产业。可从菜单新开战役或手动存读档。</p>'+
       '<h3>各地天气</h3><p>天下图上，城名旁的图标表示当地天气。选中城池，点左上角天气牌看风向、风速和未来一天的预报，也可收起云层与天气图标。按 H 观景后，点「天气」试看雨雪和风沙，退出即恢复。</p>'+
+      '<h3>选将与留守</h3><p>可派本城太守、驻将或校尉领兵。太守离城后职位空缺，由统率最高的驻将守城，无驻将时由校尉留守。武将在途不能调任或领第二支军。进驻友城或攻下敌城后可在「武将」中任命太守。</p>'+
       '<h3>随军行进</h3><p>出兵后镜头会展开路线。点军旗或「随军」跟着队伍走，点「全程」看沿途进度。在「天下」点行军可追踪任意队伍。暂停时可点「继续行军」恢复时间。</p>'+
+      '<p>出征时的自动胜算按当前守军估算，抵达后按实际军情重算。部署时可选择开战、自动结算或撤退。亲自指挥时，包抄、阵型与战法都会影响战果。</p>'+
       '<h3>开局与时令</h3><p>从菜单进入「新开战役」，先选年代，再选独立势力。各军自行出兵，可分别议和。</p><p>常速每 2 秒推进 1 小时，零点结算每日收支。点日期查看剧本、收税、募兵和换季时间。点府库、民粮、人口或驻军可查明细，时间继续推进。按空格暂停或继续，点倍速切换流速。</p>'+
       '<h3>先颁城令，再看旬报</h3><p>在己方城池按 V，选方略、用地、工费、粮令和兵役。选「官吏择地」可让太守自行寻地。选「依图营造」只审办你划出的地块。选择「颁令并推至旬报」，到下个旬末会自动暂停，途中仍可改速或暂停。</p>'+
       '<p>城令可以颁给本城、同州或全部辖城。「辖城总览」汇总最近一旬账本，点「待解」查缺粮、断路和工费不足等问题。选择城名就能单独改令。</p>'+
@@ -1398,10 +1400,10 @@ async function startCampaign(){
     const watched=arrived&&s.follow;
     if(s.tracked)marchInfo();
     let changed=!workerReady||fresh||yearChanged;
-    state.cities.forEach(([troops,stock,f,morale,tax,wall,hero,appointed],i)=>{
+    state.cities.forEach(([troops,stock,f,morale,tax,wall,hero,appointed,stationed],i)=>{
       const c=s.cities[i];
-      if(c.f!==f||c.troops!==troops)changed=true;
-      Object.assign(c,{troops,stock,f,morale,tax,wall,hero,appointed});
+      if(c.f!==f||c.troops!==troops||c.hero!==hero)changed=true;
+      Object.assign(c,{troops,stock,f,morale,tax,wall,hero,appointed,stationed});
     });
     hud.update(state);council.works(state);
     if(geometry){

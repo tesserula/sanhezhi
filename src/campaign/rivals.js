@@ -11,7 +11,7 @@ function campaignRivals(world,links,book,rules,officers,districts,army,report,fa
   const port=c=>['port','canal','bank','wu','jianye','samhan','yayoi'].includes(c.kind);
   const rank=(c)=>c.rank||1;
   const round=n=>Math.max(0,Math.floor(n/100)*100);
-  const general=c=>officers[c.hero]||{war:65,wit:60,gov:60};
+  const general=c=>officers[book.combat.leader(c)]||book.combat.deputy;
   const fresh=c=>c.taken!=null&&world.day-c.taken<30;
   const fronts=c=>links[c.id].filter(i=>enemy(c.f,cities[i]));
   const activeGoal=(f,g)=>g&&Number.isInteger(g.from)&&Number.isInteger(g.to)&&Number.isInteger(g.enemy)&&

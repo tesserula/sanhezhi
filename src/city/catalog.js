@@ -67,25 +67,16 @@ function chengduCatalog(place){
     {title:'锦官',hint:'每匹'+product+'多售 6 金',cost:60},
     {title:'军司马',hint:'每批多训 20 人，训练缩短 2 日',cost:60}
   ];
-  const tactics=[
-    {name:'稳进',factor:1,cost:1,loss:.83,desc:'结阵推进，减少伤亡'},
-    {name:'强攻',factor:1.19,cost:1.35,loss:1.17,desc:'消耗更多军粮，强行破城'},
-    {name:'奇袭',factor:1,cost:1.1,loss:.97,desc:'以双方主将的智略差决定战力'}
-  ];
+  const combat=(typeof module==='undefined'?battleRules:require('../battle/rules.js').battleRules)();
+  const {tactics,strength}=combat;
   // A dispatch can only use services operating at its actual point of origin.
   function march(a,b,n,source,tid=0){
     const local=source?.id===a.id,ops=source?.ops;
     const days=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/20)-(local?ops[22]:0));
-    const cost=Math.ceil(n*(days+2)*(5-(local?ops[24]:0))*(a.f===b.f?1:tactics[tid].cost)/50);
+    const percent=a.f===b.f?100:Math.round(tactics[tid].cost*100);
+    const cost=Math.ceil(n*(days+2)*(5-(local?ops[24]:0))*percent/5000);
     return {days,cost};
   }
-  function strength(a,b,n,tid,officers,factions){
-    const atk=officers[a.hero]||{war:65,wit:60},def=officers[b.hero]||{war:65,wit:60};
-    const factor=tid===2?Math.max(.74,Math.min(1.4,1.06+(atk.wit-def.wit)*.009)):tactics[tid].factor;
-    const attack=n*(.54+atk.war*.004+a.morale*.0026)*factor;
-    const defense=b.troops*(.51+def.war*.003+b.morale*.002+b.wall*.0028)*(factions[b.f].fort?1.12:1);
-    return {attack,defense,chance:Math.max(0,Math.min(100,Math.round((1.16-defense/Math.max(1,attack))/.32*100)))};
-  }
-  return {tools,groups,policies,advisors,march,tactics,strength};
+  return {tools,groups,policies,advisors,march,tactics,strength,combat};
 }
 if(typeof module!=='undefined')module.exports={chengduCatalog};

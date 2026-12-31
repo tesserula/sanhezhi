@@ -10,6 +10,8 @@ function liveRealm(helpers){
   const front=c=>G.neighbors[c.id].some(i=>s.cities[i].f!==c.f);
   const ownCities=f=>s.cities.filter(c=>c.f===f);
   const current=()=>s.cities[getState().cityId];
+  const general=(id,other='守城校尉')=>G.officers[id]?.name||other;
+  const guard=(city,except=-1)=>general(book.combat.leader(city,except));
   const heading=c=>emblem(c.f)+'<b>'+c.name+'</b>';
   const home=id=>button('enter:'+id,art(8)+'经营'+s.cities[id].name,'march r-enter');
   const tab=(cmd,name,active)=>'<button data-live="'+cmd+'" aria-pressed="'+active+'">'+name+'</button>';
@@ -38,11 +40,12 @@ function liveRealm(helpers){
       intel.local(c,st,front(c));
     return title+
       (mine&&(!here||atlas.classList.contains('faraway'))?home(c.id):'')+
+      row('守将',guard(c)+(mine&&c.stationed.length?' · 驻将 '+c.stationed.length+' 人':''))+
       row('驻军',fmt(c.troops)+' 人')+row('军仓',fmt(st.cities[c.id][1])+' 份')+
       meter('士气',c.morale,'#dbab72')+meter('城防',c.wall,'#88b6d9')+
       (mine&&here?foldout('arms',line(6,'军械',st.arms+' 套'),row('每批训练',st.stats.batch+' 人 · '+st.stats.drill+' 日')+
         row('本城出兵','省 '+info.stable+' 日 · 节粮 '+info.depot*20+'%')+
-        button('council:law','议定军输与兵役','l-ledger')):'')+
+        button('council:law','议定军输与兵役','l-ledger')+button('governors','查看驻将与任免','l-ledger')):'')+
       foldout('neighbors',line(15,'邻城',G.neighbors[c.id].length+' 座'),
         '<div class="l-links">'+G.neighbors[c.id].map(makeButton).join('')+'</div>')+
       (mine?button('send','调兵 / 出征','march'):origins.length?button('attack:'+c.id,'进攻'+c.name,'march'):
@@ -56,7 +59,7 @@ function liveRealm(helpers){
     let owner=faction,by='all',area='';
     const areas={'西域与中亚':['西域','中亚'],'印度及周边':['犍陀罗','天竺'],'中东':['安息','大秦'],'半岛与列岛':['海东','三韩','倭地']};
     modal('天下城邑','<div class="r-find"><div id="realm-filter"></div>'+
-      '<label>'+icon('focus')+'<input id="realm-search" type="search" placeholder="城名、地区或太守" aria-label="搜索城邑" maxlength="40"></label></div>'+
+      '<label>'+icon('focus')+'<input id="realm-search" type="search" placeholder="城名、地区或武将" aria-label="搜索城邑" maxlength="40"></label></div>'+
       '<div class="r-sort"><div id="realm-by"></div><small id="realm-count"></small></div>'+
       '<section id="realm-cities" aria-label="城池列表"></section>','','wide realm-book');
     const search=$('#realm-search'),list=$('#realm-cities');
@@ -81,7 +84,7 @@ function liveRealm(helpers){
         const p=st.provinces[c.id],place=G.atlas.places[c.id];
         if(owner>=0&&c.f!==owner||area&&!areas[area].includes(c.region))return false;
         if(by==='front'&&!front(c)||by==='works'&&(c.f!==s.player||!(p.works||p.planned))||by==='need'&&(c.f!==s.player||p.net>=0&&p.food>0))return false;
-        const keywords=[c.name,c.region,F[c.f].name,F[c.f].lord,G.general(c).name,place.alias,place.modern,rules.aims[p.aim]?.name].join(' ').toLowerCase();
+        const keywords=[c.name,c.region,F[c.f].name,F[c.f].lord,G.general(c).name,...c.stationed.map(i=>general(i)),place.alias,place.modern,rules.aims[p.aim]?.name].join(' ').toLowerCase();
         return terms.every(k=>keywords.includes(k));
       });
       matches.sort((a,b)=>Number(threats.has(b.id))-Number(threats.has(a.id))||
@@ -111,50 +114,85 @@ function liveRealm(helpers){
     if(matchMedia('(pointer:fine)').matches)search.focus({preventScroll:true});
   }
   function openArmy(from,to){
-    const st=getState();
-    const locked=Number.isInteger(to);
+    const st=getState(),locked=Number.isInteger(to);
     const sources=locked?G.neighbors[to].map(i=>s.cities[i]).filter(c=>c.f===s.player):[s.cities[from]];
     if(!sources.length||sources[0].f!==s.player)return;
     const options=arr=>arr.map(c=>'<option value="'+c.id+'">'+F[c.f].name+' · '+c.name+' '+fmt(c.troops)+'</option>').join('');
     modal('调兵出征','<div class="r-dispatch"><label>发兵城<select id="from">'+options(sources)+'</select></label>'+
       '<label>目的地<select id="to"></select></label></div>'+
+      '<div class="r-command"><label>领兵主将<select id="commander"></select></label>'+
+      '<div id="r-guard" aria-live="polite"></div></div>'+
       '<div class="r-quantity r-men">'+art(2)+'出兵 <b id="r-total"></b><small id="r-left"></small></div>'+
       '<input type="range" id="force" min="100" step="100" value="1000" aria-label="出兵人数">'+
-      '<div id="r-tactics" class="tactics"></div><div id="estimate"></div>',
-      cancel()+button('march','确认发兵','gold confirm'));
-    let tactic=0;
-    const src=$('#from'),dst=$('#to'),range=$('#force'),tactics=$('#r-tactics'),confirm=dlg.querySelector('[data-live="march"]');
-    const update=()=>{
-      const a=s.cities[+src.value],b=s.cities[+dst.value],n=+range.value;
-      const p=st.provinces[a.id],friendly=a.f===b.f;
+      '<div id="r-tactics" class="tactics"></div><div id="estimate" aria-live="polite"></div>',
+      '<div class="r-quick-odds" hidden aria-hidden="true">自动胜算<b></b></div>'+
+      cancel()+button('march','确认发兵','gold confirm'),'r-expedition');
+    let tactic=0,expected,chosen;
+    const src=$('#from'),dst=$('#to'),range=$('#force'),commander=$('#commander');
+    const tactics=$('#r-tactics'),confirm=dlg.querySelector('[data-live="march"]');
+    const quick=dlg.querySelector('.r-quick-odds');
+    function update(){
+      const a=s.cities[+src.value],b=s.cities[+dst.value],n=+range.value,hero=+commander.value;
+      const p=st.provinces[a.id],friendly=a.f===b.f,leaving=hero>=0&&a.hero===hero;
       if(friendly)tactic=0;
-      tactics.hidden=friendly;
+      tactics.hidden=quick.hidden=friendly;
       fill(tactics,book.tactics.map((t,i)=>tab('tactic:'+i,t.name,tactic===i)).join(''));
       const {days,cost}=book.march(saveBase(a),saveBase(b),n,{id:a.id,ops:{22:p.stable,24:p.depot}},tactic);
-      const chance=book.strength(a,b,n,tactic,G.officers,F).chance;
       const err=a.troops-n<500?'须留守至少 500 人':a.stock<cost?'出发城军粮不足':
         !friendly&&st.peace[b.f]>st.day?'停战尚余 '+(st.peace[b.f]-st.day)+' 日':'';
+      const leavingNote=leaving?'太守随军，暂时空缺':a.hero>=0?'太守留任':'太守空缺';
+      fill($('#r-guard'),'<span>'+a.name+'留守 · <b>'+guard(a,hero)+'</b></span><small'+(leaving?' class="r-away"':'')+'>'+leavingNote+'</small>');
       $('#r-total').textContent=fmt(n)+' 人';$('#r-left').textContent='留守 '+fmt(Math.max(0,a.troops-n));
-      $('#estimate').innerHTML=row(G.crossesSea(a.id,b.id)?'渡海行军':'行程',days+' 日后抵达')+row('耗粮 / 军仓',fmt(cost)+' / '+fmt(a.stock))+
-        (friendly?intel.reliefEstimate(b.id,days,st):row('预估胜算',chance+'%')+'<p>'+book.tactics[tactic].desc+'。按抵达时兵力结算。</p>')+
-        (err?'<p class="warn">'+err+'</p>':'');
+      let estimate=row(G.crossesSea(a.id,b.id)?'渡海行军':'行程',days+' 日后抵达')+row('耗粮 / 军仓',fmt(cost)+' / '+fmt(a.stock));
+      if(friendly)estimate+=intel.reliefEstimate(b.id,days,st)+
+        (hero>=0?'<p>'+general(hero)+'随军驻守'+b.name+'，到达前不可另行任命。</p>':'');
+      else{
+        const forecast=book.strength({hero,morale:a.morale},b,n,tactic,G.officers,F);
+        const {terms,attack,defense,chance}=forecast;
+        quick.querySelector('b').textContent=chance+'%';
+        const factor=Math.round((terms.factor-1)*100);
+        const effect=tactic===2?'双方智略 '+terms.atkWit+' 对 '+terms.defWit+'，奇袭使攻势'+
+          (factor===0?'不变':(factor>0?'提高 ':'降低 ')+Math.abs(factor)+'%'):book.tactics[tactic].desc;
+        const known=st.armies.filter(m=>m.f===b.f&&m.to===b.id&&
+          (m.due<st.day+days||m.due===st.day+days&&(m.startHour||0)<=st.hour)).reduce((sum,m)=>sum+m.n,0);
+        estimate+=row('守将 · '+guard(b),'城防 '+b.wall+' · 士气 '+b.morale)+
+          '<div class="r-odds"><div><small>攻势 '+fmt(Math.round(attack))+'</small><small>守势 '+fmt(Math.round(defense))+'</small></div>'+
+          '<div class="r-ratio" aria-hidden="true"><i style="width:'+100*attack/Math.max(1,attack+defense)+'%"></i></div>'+
+          '<div><span>按当前守军估算 · 自动胜算</span><b>'+chance+'%</b></div></div>'+
+          '<p>'+effect+'。'+
+          (known?'另有 '+fmt(known)+' 名援军预计先到，尚未计入。':'敌军可能增援，抵达后重算胜算。')+'</p>';
+      }
+      fill($('#estimate'),estimate+(err?'<p class="warn">'+err+'</p>':''));
       confirm.disabled=!!err;confirm.textContent=friendly?'确认增援':'确认出征';
-    };
+    }
     function saveBase(c){const place=G.atlas.places[c.id];return {id:c.id,f:c.f,x:place.x,y:place.z}}
+    function changeTarget(){
+      const a=s.cities[+src.value],b=s.cities[+dst.value];
+      expected=b.f;
+      const resident=[a.hero,...a.stationed].filter(id=>id>=0);
+      commander.innerHTML=resident.map(i=>{
+        const g=G.officers[i];
+        return '<option value="'+i+'">'+g.name+(a.hero===i?' · 太守':' · 驻将')+'　统'+g.war+' 智'+g.wit+'</option>';
+      }).join('')+'<option value="-1">'+book.combat.deputy.name+'　统'+book.combat.deputy.war+' 智'+book.combat.deputy.wit+'</option>';
+      commander.value=String(chosen??(a.f===b.f?-1:book.combat.leader(a)));
+      update();
+    }
     function changeSource(){
+      chosen=undefined;
       const a=s.cities[+src.value];
       dst.innerHTML=options(locked?[s.cities[to]]:G.neighbors[a.id].map(i=>s.cities[i]));
       range.max=Math.max(100,Math.floor((a.troops-500)/100)*100);range.value=Math.min(+range.max,1000);
-      update();
+      changeTarget();
     }
-    src.onchange=changeSource;dst.onchange=range.oninput=update;
+    src.onchange=changeSource;dst.onchange=changeTarget;range.oninput=update;
+    commander.onchange=()=>{chosen=+commander.value;update()};
     openArmy.tactic=i=>{tactic=i;update()};
-     openArmy.send=()=>{if(!confirm.disabled){
-       // Hostile player expeditions become playable field battles on arrival;
-       // friendly reinforcement keeps the old automatic arrival path.
-       const friendly=s.cities[+src.value].f===s.cities[+dst.value].f;
-       post('march',{from:+src.value,to:+dst.value,n:+range.value,tid:tactic,manual:!friendly});dlg.close();
-     }};
+    openArmy.send=()=>{
+      if(confirm.disabled)return;
+      post('march',{from:+src.value,to:+dst.value,n:+range.value,tid:tactic,hero:+commander.value,
+        manual:s.player!==expected,targetFaction:expected});
+      dlg.close();
+    };
     changeSource();
   }
   function diplomacy(){
@@ -175,26 +213,43 @@ function liveRealm(helpers){
   function governors(){
     const st=getState(),c=current();
     const candidates=G.officers.filter(g=>st.loyalty[g.id]===s.player);
-    const posts=new Map(s.cities.map(v=>[v.hero,v]));
-    modal('太守任免 · '+c.name,'<div class="r-find"><label>'+icon('focus')+
-      '<input type="search" id="r-officer" placeholder="搜武将或任地" aria-label="搜索武将"></label>'+
+    const posts=new Map(),residents=new Map(),moving=new Map();
+    for(const v of s.cities){
+      if(v.hero>=0)posts.set(v.hero,v);
+      for(const id of v.stationed)residents.set(id,v);
+    }
+    for(const m of st.armies)if(m.hero>=0)moving.set(m.hero,m);
+    modal('武将任免 · '+c.name,'<div class="r-find"><label>'+icon('focus')+
+      '<input type="search" id="r-officer" placeholder="搜武将、驻地或行军路线" aria-label="搜索武将"></label>'+
       '<select id="r-order" aria-label="武将排序"><option value="war">统率优先</option><option value="gov">政务优先</option>'+
-      '<option value="wit">智略优先</option><option value="idle">只看待命</option></select></div>'+
-      '<p>统率影响攻守，智略影响奇袭。政务达 90，每旬额外修复 1 点城防。调任时两城对调，任满十日可再调。</p>'+
+      '<option value="wit">智略优先</option><option value="local">只看本城</option>'+
+      '<option value="idle">只看驻将</option><option value="marching">领兵在途</option></select></div>'+
+      '<p>太守领兵离城后，由驻将中统率最高者守城，无驻将时由校尉留守。行军途中不可调任。两城太守调任时对调，任满十日可再调。</p>'+
       '<h3 id="r-officer-count"></h3><div class="l-candidates"></div>','','wide r-officers');
     const search=$('#r-officer'),order=$('#r-order');
     function draw(){
       const by=order.value;
-      const matches=candidates.filter(g=>(by!=='idle'||!posts.has(g.id))&&
-        (g.name+(posts.get(g.id)?.name||'待命')).includes(search.value.trim()));
-      if(by!=='idle')matches.sort((a,b)=>b[by]-a[by]);
+      const status=id=>{
+        const m=moving.get(id),job=posts.get(id);
+        if(m)return s.cities[m.from].name+' → '+s.cities[m.to].name;
+        if(job)return job.name+'太守';
+        const town=residents.get(id);
+        return town?town.name+(book.combat.leader(town)===id?'守将':'待命'):'待命';
+      };
+      const matches=candidates.filter(g=>{
+        if(by==='marching'&&!moving.has(g.id)||by==='idle'&&!residents.has(g.id))return false;
+        if(by==='local'&&posts.get(g.id)!==c&&residents.get(g.id)!==c)return false;
+        return (g.name+status(g.id)).includes(search.value.trim());
+      });
+      const stat=['war','gov','wit'].includes(by)?by:'war';
+      matches.sort((a,b)=>b[stat]-a[stat]);
       $('#r-officer-count').textContent=F[s.player].lord+'军 · '+matches.length+' / '+candidates.length+' 人';
       fill(dlg.querySelector('.l-candidates'),matches.map(g=>{
         const prev=posts.get(g.id),left=Math.max(c.appointed||0,prev?.appointed||0)-st.day;
-        const locked=prev===c||left>0||st.status!=='playing';
+        const m=moving.get(g.id),locked=!!m||prev===c||left>0||st.status!=='playing';
         return '<button class="l-officer f'+s.player+'" data-live="governor:'+g.id+'" '+(locked?'disabled':'')+'>'+face(g.id)+'<span><b>'+g.name+'</b>'+
-          (prev?prev.name:'待命')+'<small>统 '+g.war+'　政 '+g.gov+'　智 '+g.wit+'</small></span><strong>'+
-          (prev===c?'在任':left>0?left+' 日后':prev?'对调':'任命')+'</strong></button>';
+          status(g.id)+'<small>统 '+g.war+'　政 '+g.gov+'　智 '+g.wit+'</small></span><strong>'+
+          (m?'领兵中':prev===c?'在任':left>0?left+' 日后':prev&&c.hero>=0?'对调':'任命')+'</strong></button>';
       }).join('')||'<p>没有符合条件的武将。</p>');
     }
     search.oninput=order.onchange=draw;draw();
@@ -216,7 +271,7 @@ function liveRealm(helpers){
       }).join('')||'<p>暂无纪事。</p>'),'','wide');
   }
   function marchLabel(m,b){
-    const help={rally:'集结',rescue:'驰援',guard:'增防'}[m.purpose];
+    const help={rally:'集结',rescue:'驰援',guard:'增防',aid:'增援'}[m.purpose];
     if(help)return b.f===m.f?help:'目的地易手，抵达后撤回';
     return b.f===m.f?'增援':book.tactics[m.tid].name;
   }
@@ -225,7 +280,7 @@ function liveRealm(helpers){
     modal('各路行军','<div class="l-candidates">'+(st.armies.map((m,i)=>{
       const a=s.cities[m.from],b=s.cities[m.to];
       return button('route:'+i,'<span>'+emblem(m.f)+'<b>'+a.name+' → '+b.name+'</b><small>'+(G.crossesSea(a.id,b.id)?'渡海 · ':'')+fmt(m.n)+' 人 · '+
-        marchLabel(m,b)+'</small></span><strong>'+G.remaining(s,m)+'后</strong>','l-officer');
+        general(m.hero,'随军校尉')+' · '+marchLabel(m,b)+'</small></span><strong>'+G.remaining(s,m)+'后</strong>','l-officer');
     }).join('')||'<p>暂无在途军队。选中己方城池，在军务中向相邻城池派兵。</p>')+'</div>');
   }
   const previews=new Map();

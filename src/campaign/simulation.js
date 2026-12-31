@@ -1132,7 +1132,7 @@ function chengduSimulation(send,options){
       return {...c,rank:c.rank??defaults?.atlas.places[i].rank??3,kind:c.kind??defaults?.atlas.places[i].kind,
         f:old?.f??era.owners[i],troops,stock:old?.stock??Math.floor(troops*2.4),
         tax:old?.tax??0,hero:old?.hero??era.heroes[i],morale:old?.morale??c.morale,wall:old?.wall??c.wall,
-        posts:old?.posts||{},appointed:old?.appointed||0,
+        posts:old?.posts||{},appointed:old?.appointed||0,stationed:Array.isArray(old?.stationed)?old.stationed:[],
         taken:Number.isInteger(old?.taken)&&old.taken>=0&&old.taken<=load.day?old.taken:undefined};
     });
     const cityId=load?(load.v===1?8:load.cityId):home;
@@ -1188,7 +1188,7 @@ function chengduSimulation(send,options){
         const m=world.armies[i];
         return m.f!==player&&cities[m.to].f===player&&!armies.supporting(m)&&peace[m.f]<=m.due;
       }).sort((a,b)=>world.armies[a].due-world.armies[b].due||(world.armies[a].startHour||0)-(world.armies[b].startHour||0)),
-      cities:cities.map(c=>[c.troops,c.stock,c.f,c.morale,c.tax,c.wall,c.hero,c.appointed]),
+      cities:cities.map(c=>[c.troops,c.stock,c.f,c.morale,c.tax,c.wall,c.hero,c.appointed,c.stationed]),
       provinces:districts.map(d=>d.province())};
     if((layout||pendingLayout)&&!focus){
       pendingLayout=true;
@@ -1354,7 +1354,7 @@ function chengduSimulation(send,options){
       if(world.battle)return snapshot(false,'战场进行中',false);
       const before=world.sequence;
       world.phase=clock/hourMs;
-      const msg=armies.dispatch(m.from,m.to,m.n,m.tid,world.player,m.manual===true);
+      const msg=armies.dispatch(m.from,m.to,m.n,m.tid,world.player,m.manual===true,undefined,m.hero,m.targetFaction);
       snapshot(false,msg, true,world.sequence===before?null:world.sequence);
       return;
     }

@@ -4,6 +4,7 @@
 function liveBattleUI(options){
   'use strict';
   const {post}=options;
+  const combat=battleRules();
   const campaign=document.getElementById('game');
   const kinds={spear:'枪盾兵',sword:'刀盾兵',archer:'弓兵',cavalry:'轻骑兵'};
   const formations={line:'横阵',column:'纵队',wedge:'锋矢',scatter:'疏阵'};
@@ -54,6 +55,12 @@ function liveBattleUI(options){
       <span data-battle-ui="${side}-general"></span>
     </button><strong data-battle-ui="${side}"></strong>
     <small>士气 <em data-battle-ui="${side}-spirit"></em></small></div>`;
+  const assessmentBox=key=>`<dl class="battle-intel" data-battle-ui="${key}" hidden>
+    <dt>攻方策略</dt><dd></dd>
+    <dt>抵达时守军</dt><dd></dd>
+    <dt>当前可战</dt><dd></dd>
+    <dt>我军自动胜算</dt><dd></dd>
+  </dl>`;
   const root=document.createElement('section');
   root.id='battlefield';root.hidden=true;
   root.setAttribute('aria-label','实时野战');
@@ -69,7 +76,9 @@ function liveBattleUI(options){
       <div class="battle-score">
         ${score('ally')}<i class="battle-versus">${icon('blades')}</i>${score('foe')}
         <div class="battle-balance" data-battle-ui="balance"><i></i></div>
-        <div class="battle-phase"><b data-battle-ui="phase"></b><time data-battle-ui="elapsed"></time></div>
+        <div class="battle-phase">
+          <b data-battle-ui="phase"></b><span data-battle-ui="outlook" hidden></span><time data-battle-ui="elapsed"></time>
+        </div>
       </div>
       <div class="battle-view">
         ${tool('portrait','observe','近观','近观前排士兵　C')}
@@ -117,7 +126,8 @@ function liveBattleUI(options){
     <div class="battle-news" data-battle-ui="news" role="status" hidden></div>
     <aside class="battle-pop" data-battle-ui="audio" hidden>${HanAudio.controls()}</aside>
     <aside class="battle-pop" data-battle-ui="journal" hidden>
-      <h3>${icon('book')} 战报</h3><div data-battle-ui="log"></div>
+      <h3>${icon('book')} 战报</h3>
+      ${assessmentBox('intel')}<div data-battle-ui="log"></div>
     </aside>
     <aside class="battle-pop" data-battle-ui="help" hidden>
       <h3>${icon('help')} 战场操作</h3>
@@ -136,6 +146,7 @@ function liveBattleUI(options){
         <dt>多选</dt><dd>点「框选」或按 B 后拖框，也可按住 Ctrl / ⌘ 拖动。按住 Shift 加选</dd>
         <dt>调整阵线</dt><dd>从选中的队伍拖出阵宽和朝向</dd>
         <dt>行军与攻击</dt><dd>点地面移动，右键敌军或点敌旗攻击</dd>
+        <dt>自动结算</dt><dd>部署时可按当前战力结算。开战后，战报会更新自动胜算。交战满四分钟仍未分胜负，则按届时战况自动结算。</dd>
         <dt>暂停与继续</dt><dd>空格</dd>
         <dt>隐藏界面</dt><dd>H 隐藏，按 H 或双击画面恢复</dd>
       </dl>
@@ -172,7 +183,7 @@ function liveBattleUI(options){
     </div>
     <div class="battle-tooltip" data-battle-ui="tip" role="tooltip" hidden></div>
     <dialog class="battle-confirm" aria-labelledby="battle-confirm-title">
-      <h3 id="battle-confirm-title"></h3><p></p>
+      <h3 id="battle-confirm-title"></h3>${assessmentBox('summary')}<p></p>
       <div><button data-battle-command="cancel" autofocus>取消</button><button data-battle-command="confirm"></button></div>
     </dialog>`;
   if(options.drill){
@@ -252,6 +263,7 @@ function liveBattleUI(options){
     }
     if(panel==='audio')HanAudio.paint();
     if(panel==='journal'){
+      paintOdds();
       $('news').hidden=true;cmd('journal').classList.remove('battle-unread');
     }
     root.classList.toggle('battle-map-open',panel==='map');
@@ -323,6 +335,31 @@ function liveBattleUI(options){
   function toggleSpeed(){
     if(latest.phase==='battle')send('speed',{value:latest.speed?0:resumeSpeed});
   }
+  function paintOdds(){
+    const {attacker,defender,playerSide}=latest;
+    const {chance,terms,ac,dc}=combat.field(latest,G.officers,F);
+    const ours=playerSide==='a'?chance:100-chance;
+    const then=attacker.forecast;
+    const before=then&&(playerSide==='a'?then.chance:100-then.chance);
+    const shift=then&&before!==ours?before+'% → ':'';
+    const guard=then&&then.guards!==defender.n?fmt(then.guards)+' → ':'';
+    const tactic=(playerSide==='d'?'敌军':'')+terms.name;
+    text($('outlook'),tactic+' · 我军自动胜算 '+shift+ours+'%');
+    const box=pending?.action==='auto'?$('summary'):panel==='journal'?$('intel'):null;
+    if(!box)return;
+    const [plan,troops,ready,odds]=box.querySelectorAll('dd');
+    text(plan,terms.name+' · 城防 '+terms.wall+(terms.fort>1?' · 坚守':''));
+    text(troops,guard+fmt(defender.n)+' 人');
+    text(ready,'攻 '+fmt(ac)+' · 守 '+fmt(dc));
+    text(odds,shift+ours+'%');
+    box.hidden=false;
+    if(pending?.action==='auto'){
+      const warning=ours===0?(playerSide==='a'?'自动结算将判我军战败。':'自动结算将失去这座城。'):'';
+      const detail=latest.phase==='deployment'?'按抵达时的兵力、主将、策略、士气和城防结算。':
+        '按当前士气、疲劳和生效中的战法结算，溃兵不再参战。';
+      text(confirmBox.querySelector('p'),warning+detail);
+    }
+  }
   // The two ways to end a battle are irreversible. Freeze the simulation
   // while the player decides, then restore the previous rate on cancel.
   function askEnd(action){
@@ -332,7 +369,9 @@ function liveBattleUI(options){
     const retreat=action==='retreat';
     text(confirmBox.querySelector('h3'),retreat?'下令撤退？':'自动结算？');
     const loss=options.drill?'退出本次演武，战役进度不受影响。':latest.playerSide==='d'?'撤退将放弃此城，城内守军会被遣散，敌军将接管城池。':'我军将退出战场，本战判负。';
-    text(confirmBox.querySelector('p'),retreat?loss:'战斗将立即结束，系统会根据双方当前兵力和士气判定胜负。');
+    $('summary').hidden=retreat;
+    if(retreat)text(confirmBox.querySelector('p'),loss);
+    else paintOdds();
     text(cmd('cancel'),'取消');text(cmd('confirm'),retreat?'确认撤退':'确认结算');
     confirmBox.showModal();
   }
@@ -732,6 +771,8 @@ function liveBattleUI(options){
     root.classList.toggle('battle-deploy',deploy);
     root.classList.toggle('battle-paused',!deploy&&!speed);
     text($('phase'),deploy?'战前部署':speed?'交战':'已暂停');
+    $('outlook').hidden=!deploy||!!options.drill;
+    if(deploy||panel==='journal'||pending?.action==='auto')paintOdds();
     const t=Math.floor(latest.elapsed||0);
     text($('elapsed'),String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'));
     const a=strength(latest.playerSide,'ally'),b=strength(latest.playerSide==='a'?'d':'a','foe');
@@ -758,7 +799,7 @@ function liveBattleUI(options){
         }
       }
     }
-    cmd('auto').hidden=deploy;cmd('start').hidden=!deploy;
+    cmd('auto').hidden=deploy&&!!options.drill;cmd('start').hidden=!deploy;
     paintCommand();paintCards();updateBanners();
     if(tipTarget&&!tip.hidden)text(tip,tipTarget.dataset.tip);
   }
@@ -1185,6 +1226,7 @@ function liveBattleUI(options){
   function drillResult(result){
     HanAudio.battle('result');HanAudio.play('gong');
     pending={action:'end',speed:0};latest.speed=0;cleanView(false);
+    $('summary').hidden=true;
     text(confirmBox.querySelector('h3'),result.winner==='attacker'?'演武获胜':'演武结束');
     text(confirmBox.querySelector('p'),'我军余 '+fmt(result.attackerRemaining)+' 人，敌军余 '+fmt(result.defenderRemaining)+' 人。演武不影响战役存档。');
     text(cmd('cancel'),'回到战役');text(cmd('confirm'),'再演一场');confirmBox.showModal();

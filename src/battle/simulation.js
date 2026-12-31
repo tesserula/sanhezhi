@@ -183,8 +183,8 @@ function liveBattle(world,officers,factions,finish){
     wedge:{speed:1.08,melee:1.04,missile:1.08,front:.9,turn:1.9},
     scatter:{speed:.84,melee:.78,missile:.62,front:.7,turn:2.4}
   };
-  let battle=world.battle||null,selected='a0',think=0;
-  const random=()=>((world.seed=Math.imul(world.seed,1664525)+1013904223)>>>0)/4294967296;
+  const rules=(typeof module==='undefined'?battleRules:require('./rules.js').battleRules)();
+  let battle=world.battle||null,selected='a0',power;
   const total=side=>battle?.groups?.filter(u=>u.side===side).reduce((n,u)=>n+Math.max(0,u.count),0)||0;
   const alive=side=>battle?.groups?.filter(u=>u.side===side&&u.count>0&&u.state!=='rout')||[];
   const unit=id=>battle?.groups?.find(u=>u.id===id);
@@ -192,11 +192,6 @@ function liveBattle(world,officers,factions,finish){
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const wrap=a=>{while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a};
-  function hero(id){return officers[id]?.name||'无名将领'}
-  function heroPower(id){
-    const war=officers[id]?.war;
-    return war?0.82+war/220:1;
-  }
   // A command is attached to the mounted guard, never a fifth pool of men.
   // Only carry timing across a save. Rebuild the effects from the officer
   // and the position of each formation on every simulation step.
@@ -206,10 +201,10 @@ function liveBattle(world,officers,factions,finish){
     rally:{name:'整军',effect:'士气恢复 12，疲劳降低 18',duration:0}
   };
   function appoint(side,army,previous){
-    const id=army.hero,o=officers[id],war=o?.war??65,wit=o?.wit??60;
+    const id=army.hero,o=officers[id],war=o?.war??rules.deputy.war,wit=o?.wit??rules.deputy.wit;
     const skill=wit>=85&&wit>=war-2?'guard':war>=88?'breach':'rally';
     const old=previous?.hero===id?previous:null;
-    return {hero:id,name:o?.name||(side==='a'?'先锋校尉':'守城校尉'),unit:side+'3',war,wit,
+    return {hero:id,name:o?.name||(side==='a'?rules.deputy.name:'守城校尉'),unit:side+'3',war,wit,
       skill,title:tactics[skill].name,effect:tactics[skill].effect,duration:tactics[skill].duration,
       radius:12+Math.round(war*.08),cooldown:36-Math.round(wit*.1),
       castAt:old?.castAt??null,readyAt:old?.readyAt??0};
@@ -217,6 +212,10 @@ function liveBattle(world,officers,factions,finish){
   function muster(){
     const prev=battle.commanders;
     battle.commanders={a:appoint('a',battle.attacker,prev?.a),d:appoint('d',battle.defender,prev?.d)};
+    const {attacker:a,defender:d}=battle;
+    a.heroName=battle.commanders.a.name;
+    d.heroName=battle.commanders.d.name;
+    power=rules.strikes(rules.terms(a,d,a.tid,officers,factions));
     updateCommand();
   }
   function updateCommand(){
@@ -305,14 +304,14 @@ function liveBattle(world,officers,factions,finish){
   function makeGroups(side,n,heroId,morale){
     let left=n;const groups=[];
     ratios.forEach(([type,ratio],i)=>{
-      const count=i===ratios.length-1?Math.max(1,left):Math.max(1,Math.round(n*ratio));
+      const count=i===ratios.length-1?left:Math.min(left,Math.max(1,Math.round(n*ratio)));
       left-=count;
       const slot=type==='archer'?{x:side==='a'?20:80,y:50}:
         type==='cavalry'?{x:side==='a'?28:72,y:side==='a'?66:34}:
         type==='spear'?{x:side==='a'?26:74,y:43}:{x:side==='a'?26:74,y:57};
-      const group={id:side+i,side,type,count,max:count,morale:clamp(morale||70,25,100),
+      const group={id:side+i,side,type,count,max:count,morale:clamp(morale??70,25,100),
         fatigue:0,formation:type==='cavalry'?'wedge':'line',order:'hold',target:null,
-        x:slot.x,y:slot.y,goalX:null,goalY:null,cooldown:0,state:'ready',hero:heroId,
+        x:slot.x,y:slot.y,goalX:null,goalY:null,cooldown:0,state:count?'ready':'dead',hero:heroId,
         heading:defaultHeading(side),width:0,ammo:type==='archer'?18:0,engaged:false,firing:false,
         chargeReady:true,pace:0,runup:0,kickX:0,kickY:0};
       group.width=defaultWidth(group);groups.push(group);
@@ -335,13 +334,15 @@ function liveBattle(world,officers,factions,finish){
     const playerSide=army.f===world.player?'a':city.f===world.player?'d':null;
     if(!playerSide)return null;
     selected=playerSide+'0';
-    battle={id:'battle-'+(++world.sequence),type:'field',phase:'deployment',location:city.id,
-      terrain:terrainFor(city),weather:random()<.28?'细雨':'晴',elapsed:0,speed:0,selected,playerSide,
-      attacker:{...army,units:{...army.units},heroName:hero(army.hero)},
-      defender:{cityId:city.id,f:city.f,n:city.troops,hero:city.hero,morale:city.morale,wall:city.wall,heroName:hero(city.hero)},
-      volleys:[],groups:[...makeGroups('a',army.n,army.hero,army.morale),...makeGroups('d',city.troops,city.hero,city.morale)],
-      log:['两军在'+city.name+'郊外接触，等待部署。'],seed:world.seed};
-    world.battle=battle;think=0;muster();return battle;
+    const seed=rules.draw(world),guard=rules.leader(city);
+    // Showing a field must not change the sequence of later marching orders.
+    battle={id:'battle-'+(army.mid??++world.sequence),type:'field',phase:'deployment',location:city.id,
+      terrain:terrainFor(city),weather:(seed&65535)<65536*.28?'细雨':'晴',elapsed:0,speed:0,selected,playerSide,
+      attacker:{...army,units:{...army.units}},
+      defender:{cityId:city.id,f:city.f,n:city.troops,hero:guard,morale:city.morale,wall:city.wall},
+      volleys:[],groups:[...makeGroups('a',army.n,army.hero,army.morale),...makeGroups('d',city.troops,guard,city.morale)],
+      log:['两军在'+city.name+'郊外接触，等待部署。'],seed,think:0};
+    world.battle=battle;muster();return battle;
   }
   function restore(){
     battle=world.battle||null;
@@ -350,6 +351,8 @@ function liveBattle(world,officers,factions,finish){
       battle.playerSide=battle.playerSide==='d'?'d':'a';
       battle.groups.forEach(dress);
       battle.volleys??=[];
+      battle.think??=0;
+      battle.seed??=world.seed;
       muster();
       selected=battle.selected||battle.playerSide+'0';world.battle=battle;
     }
@@ -380,7 +383,7 @@ function liveBattle(world,officers,factions,finish){
   }
   function start(){
     if(!battle||battle.phase!=='deployment')return;
-    battle.phase='battle';battle.speed=1;think=0;
+    battle.phase='battle';battle.speed=1;battle.think=0;
     writeLog('战鼓响起，两军依令展开。');
     planAI();
   }
@@ -476,19 +479,23 @@ function liveBattle(world,officers,factions,finish){
     finishBattle({winner:battle.playerSide==='a'?'defender':'attacker',reason:'retreat',
       attackerRemaining:total('a'),defenderRemaining:total('d')});
   }
-  function autoResolve(){
+  function autoResolve(reason='auto'){
     if(!battle)return;
-    const a=total('a'),d=total('d');
-    const lead=(battle.attacker.morale-battle.defender.morale)*.012+(a-d)/Math.max(1,a+d);
-    const winner=lead+random()*.18>0?'attacker':'defender';
-    const aRemain=winner==='attacker'?Math.max(1,Math.round(a*(.55+random()*.22))):Math.max(1,Math.round(a*(.18+random()*.16)));
-    const dRemain=winner==='defender'?Math.max(1,Math.round(d*(.55+random()*.22))):Math.max(0,Math.round(d*(.18+random()*.16)));
-    for(const u of battle.groups){
-      const maxSide=battle.groups.filter(v=>v.side===u.side).reduce((n,v)=>n+v.max,0);
-      const remain=u.side==='a'?aRemain:dRemain;
-      u.count=Math.max(0,Math.round(remain*u.max/Math.max(1,maxSide)));u.state=u.count?'steady':'rout';
+    const stats=rules.field(battle,officers,factions),a=total('a'),d=total('d');
+    const result=rules.resolve(stats,battle.seed,a,d);
+    result.reason=reason;
+    // Distribute only the additional casualties, never respawn a dead or
+    // routed formation. Take integer remainders from the last active rank.
+    function deduct(side,ready,lost){
+      for(const u of alive(side)){
+        const count=u.count,n=Math.round(lost*count/ready);
+        ready-=count;lost-=n;u.count-=n;
+        if(!u.count)u.state='dead';
+      }
     }
-    finishBattle({winner,reason:'auto',attackerRemaining:aRemain,defenderRemaining:dRemain});
+    deduct('a',stats.ac,a-result.attackerRemaining);
+    deduct('d',stats.dc,d-result.defenderRemaining);
+    finishBattle(result);
   }
   function command(m){
     if(!battle)return false;
@@ -724,10 +731,10 @@ function liveBattle(world,officers,factions,finish){
     const height=fieldHeight(battle.terrain,u.x,u.y)-fieldHeight(battle.terrain,v.x,v.y);
     let damage;
     if(kernel){
-      damage=kernel.volley(kinds.archer.attack,u.count,u.morale,weather,heroPower(u.hero),
+      damage=kernel.volley(kinds.archer.attack,u.count,u.morale,weather,power[u.side],
         form.missile,+(v.formation==='scatter'),height,kinds[v.type].armor);
     }else{
-      damage=kinds.archer.attack*(u.count/100)*Math.max(.28,u.morale/100)*weather*heroPower(u.hero);
+      damage=kinds.archer.attack*(u.count/100)*Math.max(.28,u.morale/100)*weather*power[u.side];
       damage*=form.missile*(v.formation==='scatter'?.7:1)*(1+clamp(height,-2,3)*.04);
       damage*=Math.max(.5,1-kinds[v.type].armor*.16);
       damage*=2.4;
@@ -785,7 +792,7 @@ function liveBattle(world,officers,factions,finish){
     if(kernel){
       kernel.melee(kindCode[u.type],kindCode[v.type],side==='rear'?2:side==='flank'?1:0,
         +(v.formation==='line'),+(v.formation==='scatter'),kind.attack,u.count,u.morale,u.fatigue,
-        form.melee,form.front,heroPower(u.hero),kinds[v.type].armor,high,frontage,+empowered(u,'breach'),
+        form.melee,form.front,power[u.side],kinds[v.type].armor,high,frontage,+empowered(u,'breach'),
         +(u.order==='charge'&&u.chargeReady),u.pace,u.runup,m.af,v.pace,kind.charge,kind.mass,kinds[v.type].mass);
     }else jsStrike(u,v,m,kind,form,side,high,frontage);
     // Only this layer mutates the save, advances cooldowns and emits events.
@@ -803,7 +810,7 @@ function liveBattle(world,officers,factions,finish){
   function jsStrike(u,v,m,kind,form,side,high,frontage){
     const morale=Math.max(.25,u.morale/100),fatigue=Math.max(.45,1-u.fatigue/180);
     const flank=side==='rear'?1.55:side==='flank'?1.28:1;
-    let damage=kind.attack*(u.count/100)*morale*fatigue*form.melee*form.front*flank*heroPower(u.hero);
+    let damage=kind.attack*(u.count/100)*morale*fatigue*form.melee*form.front*flank*power[u.side];
     damage*=Math.max(.48,1-kinds[v.type].armor*.2)*(1+clamp(high,-2.5,3.5)*.035);
     damage*=frontage;
     if(empowered(u,'breach'))damage*=1.25;
@@ -829,7 +836,7 @@ function liveBattle(world,officers,factions,finish){
     return units.length&&units.every(u=>u.count<=0||u.state==='rout');
   }
   function simulate(dt){
-    think-=dt;if(think<=0){planAI();think=.85}
+    battle.think-=dt;if(battle.think<=0){planAI();battle.think=.85}
     for(const u of battle.groups)moveUnit(u,dt);
     resolveContacts(dt);
     landArrows();
@@ -849,15 +856,16 @@ function liveBattle(world,officers,factions,finish){
       if(!u.firing)u.drawAt=null;
       if(u.count<=0||u.state==='rout'||u.engaged||u.firing)continue;
       u.fatigue=Math.max(0,u.fatigue-dt*1.4);
-      if(u.morale<88)u.morale=Math.min(100,u.morale+dt*.55);
+      const rest=Math.min(88,(u.side==='a'?battle.attacker:battle.defender).morale??70);
+      if(u.morale<rest)u.morale=Math.min(rest,u.morale+dt*.55);
     }
     battle.elapsed+=dt;
     updateCommand();commandAI();
     const a=broken('a'),d=broken('d');
-    if(a||d||battle.elapsed>240){
-      const winner=a&&!d?'defender':d&&!a?'attacker':total('a')>=total('d')?'attacker':'defender';
-      finishBattle({winner,reason:battle.elapsed>240?'stale':'break',attackerRemaining:total('a'),defenderRemaining:total('d')});
-    }
+    if(a||d){
+      // A broken attacking army cannot occupy the city, even on a mutual rout.
+      finishBattle({winner:a?'defender':'attacker',reason:'break',attackerRemaining:total('a'),defenderRemaining:total('d')});
+    }else if(battle.elapsed>=240)autoResolve('stale');
   }
   function tick(seconds){
     if(!battle||battle.phase!=='battle'||battle.speed<=0)return false;
