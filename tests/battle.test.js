@@ -191,6 +191,36 @@ test('少量骑兵绕侧后能离开迂回点并接敌',()=>{
   assert.ok(a.count<a.max);
 });
 
+test('阵前单挑走战役指令、自动存档和读档流程，武将胜负写入城邑纪事一次',()=>{
+  const game=campaign();
+  const order=game.send('march',{from:7,to:0,n:4000,tid:0,manual:true});
+  const opening=game.send('step',{hours:order.armies[0].due*24});
+  game.send('battle',{command:'duel'});game.send('battle',{command:'duelAccept'});
+  game.send('battle',{command:'duelMove',value:1,round:1});
+  const now=performance.now();
+  game.worker.tick(now+3000);
+  const step=game.state();
+  assert.equal(step.battleOnly,true);
+  assert.equal(step.day,opening.day);
+  assert.equal(step.battle.elapsed,0);
+  assert.equal(step.battle.duel.time,.15);
+  const restored=campaign(step.save);
+  assert.deepEqual(restored.init.battle.duel,step.battle.duel);
+  const start=performance.now();
+  for(let i=1;i<=32;i++)restored.worker.tick(start+i*100);
+  assert.equal(restored.state().battle.duel.round,2);
+  const verdict=restored.send('battle',{command:'duelYield',round:2});
+  const outcome=campaign(verdict.save);
+  outcome.send('battle',{command:'duelLeave'});
+  const done=outcome.send('battle',{command:'auto'});
+  assert.ok(!done.battle);
+  const entries=done.log.filter(m=>m.msg.includes('阵前单挑'));
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].type,'战');assert.equal(entries[0].id,0);
+  assert.match(entries[0].msg,/张飞拨马退阵，张郃胜出/);
+  assert.equal(done.log.filter(m=>m.msg.includes('攻方损失')).length,1);
+});
+
 test('战场推进的自动存档保留战斗进度，战略时钟冻结，结算后恢复完整快照',()=>{
   const game=campaign();
   const order=game.send('march',{from:7,to:0,n:4000,tid:0,manual:true});

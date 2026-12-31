@@ -153,6 +153,7 @@ function liveArmies(world,links,book,officers,districts,report,factions,battleEn
       retreating?'撤退':'临阵指挥';
     const routed=won&&defender?'，守军遣散 '+defender:'';
     const msg=outcome+'（'+tactic+' · '+mode+'），攻方损失 '+lost+'，守方损失 '+guardLoss+routed+post+'。';
+    if(battle.duel?.report)report(b.name+'阵前单挑，'+battle.duel.report,b.id,'战');
     report(msg,b.id,'战');
     if(won&&!cities.some(c=>c.f===d.f)){
       const rest=[];

@@ -120,7 +120,7 @@ async function check(browser){
   for(const name of ['sentinel','sentinel_mid','sentinel_far','archer','archer_mid','archer_far','arms','horse'])
     assert.equal(requests.filter(k=>k==='battle_'+name+'_mesh.bin').length,1,name);
   assert.ok(!requests.some(k=>k.includes('battle_infantry')));
-  for(const name of ['battle','drums','gong','piece','hooves','steel','volley']){
+  for(const name of ['battle','drums','gong','piece','hooves','steel','volley','duel-fx']){
     assert.equal(requests.filter(k=>k==='audio/'+name+'.mp3').length,1,name);
   }
   const initial=requests.length;

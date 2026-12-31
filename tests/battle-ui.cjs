@@ -59,7 +59,7 @@ async function check(browser,offline){
       const score=root.querySelector('.battle-score').getBoundingClientRect();
       const tools=root.querySelector('.battle-view').getBoundingClientRect();
       if(tools.left<score.right&&tools.top<score.bottom&&tools.bottom>score.top)errors.push('工具栏遮挡军力');
-      const labels=visible('.battle-banner,.battle-command,.battle-camera').map(n=>n.getBoundingClientRect());
+      const labels=visible('.battle-banner,.battle-command,.battle-camera,#battle-camera-hint').map(n=>n.getBoundingClientRect());
       for(const [i,r] of labels.entries()){
         if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)errors.push('军旗越界 '+i);
         for(const p of labels.slice(0,i))if(p.left<r.right&&p.right>r.left&&p.top<r.bottom&&p.bottom>r.top)errors.push('军旗重叠 '+i);

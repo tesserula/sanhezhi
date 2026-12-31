@@ -11,7 +11,7 @@ async function startCampaign(){
     if(old?.v===2&&s.cities[old.cityId])opening=old.cityId;
     if(old?.v===1&&!read('shanhe.chengdu.legacy'))write('shanhe.chengdu.legacy',previous);
   }catch{}
-  const source=[battleRules,chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,liveBattle,campaignOfficers,liveArmies,campaignRivals,liveCurves,liveRoads,HanTownsfolk.townRoster,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
+  const source=[battleRules,chengduCatalog,cityGovernance,battleKernel,battleRanks,battleContact,battleDuel,liveBattle,campaignOfficers,liveArmies,campaignRivals,liveCurves,liveRoads,HanTownsfolk.townRoster,chengduSimulation,chengduWorks,chengduThread].map(f=>f.toString()).join('\n')+'\nchengduThread()';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   const worker=new Worker(url);
   URL.revokeObjectURL(url);
@@ -1062,6 +1062,9 @@ async function startCampaign(){
       '<h3>选将与留守</h3><p>可派本城太守、驻将或校尉领兵。太守离城后职位空缺，由统率最高的驻将守城，无驻将时由校尉留守。武将在途不能调任或领第二支军。进驻友城或攻下敌城后可在「武将」中任命太守。</p>'+
       '<h3>随军行进</h3><p>出兵后镜头会展开路线。点军旗或「随军」跟着队伍走，点「全程」看沿途进度。在「天下」点行军可追踪任意队伍。暂停时可点「继续行军」恢复时间。</p>'+
       '<p>出征时的自动胜算按当前守军估算，抵达后按实际军情重算。部署时可选择开战、自动结算或撤退。亲自指挥时，包抄、阵型与战法都会影响战果。</p>'+
+      '<h3>阵前单挑</h3><p>双方亲骑在场时，点「单挑」或按 J 让主将出阵。每战至多单挑一次，胜方士气加 3，败方减 3。拒战无惩罚。</p>'+
+      '<p>突刺克虚晃，架枪克突刺，虚晃克架枪。金色区间按 F 发力，中间亮带效果更强。发力成功，下一合可接一招。架枪接突刺能追击，虚晃接架枪能卸力，突刺接虚晃能破气。第二合起，选招前按 R 启用或撤回绝技，双方各限一次。</p>'+
+      '<p>战果页按 P 回放，点时间轴两侧的动作名定格。按 C 拆招，点「试演」看换招的结果。想先练手，可在<a href="?duel=1#演武" target="_blank" rel="noopener">天水演武</a>按 G 点将、T 练招，也可以直接<a href="?duel=1&amp;hero=赵云&amp;foe=张郃&amp;train=skill#演武" target="_blank" rel="noopener">试练赵云的回马枪</a>。</p>'+
       '<h3>开局与时令</h3><p>从菜单进入「新开战役」，先选年代，再选独立势力。各军自行出兵，可分别议和。</p><p>常速每 2 秒推进 1 小时，零点结算每日收支。点日期查看剧本、收税、募兵和换季时间。点府库、民粮、人口或驻军可查明细，时间继续推进。按空格暂停或继续，点倍速切换流速。</p>'+
       '<h3>先颁城令，再看旬报</h3><p>在己方城池按 V，选方略、用地、工费、粮令和兵役。选「官吏择地」可让太守自行寻地。选「依图营造」只审办你划出的地块。选择「颁令并推至旬报」，到下个旬末会自动暂停，途中仍可改速或暂停。</p>'+
       '<p>城令可以颁给本城、同州或全部辖城。「辖城总览」汇总最近一旬账本，点「待解」查缺粮、断路和工费不足等问题。选择城名就能单独改令。</p>'+

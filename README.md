@@ -36,6 +36,12 @@ Follow a column (随军) to watch it cross the mountains. When an enemy reaches 
 
 Keep Zhang Fei near the front and troops within his command radius lose 20% less morale when hit. Lead a [cavalry charge](docs/screenshots/野战战马冲锋.webp) around the enemy flank and your infantry may lose that protection.
 
+If Zhang He calls you out, press `J` to [face him on horseback](docs/screenshots/武将交锋.webp). Read his stance, watch his stamina and choose whether to thrust, guard or feint. You have up to five exchanges to break his resolve. A win raises morale by three points across your fighting companies and costs his side three. You can also ignore the challenge and keep directing your army.
+
+Try [Zhang Fei against Lü Bu](https://yorkiemakoto.github.io/sanhezhi/play.html?duel=1&hero=张飞&foe=吕布&level=1#演武) in practice. From the second exchange, Zhang Fei can use **断喝** once to drain Lü Bu’s stamina even if their attacks tie. Lü Bu’s **无双** hits harder when he reads you correctly but costs him extra resolve if you counter. On the results screen, click the [highlighted exchange](docs/screenshots/单挑特写.webp) to see where the biggest swing came from.
+
+Try [Zhao Yun’s returning thrust](https://yorkiemakoto.github.io/sanhezhi/play.html?duel=1&hero=赵云&foe=张郃&train=skill#演武). Zhang He catches his spear high. Watch Zhao Yun give ground, turn in the saddle and come back underneath the guard. Click the moves beside the timeline to [stop at the turn](docs/screenshots/回马枪练招.webp), then press `Enter` to try it yourself. The drill shows how early or late you pressed `F`.
+
 ## A 144-metre road in Chengdu
 
 In Chengdu, 300 units of grain are stuck north of the city. Press `B` and mark a street from the crossroad to the eastern gate. The governor checks the route and assigns a crew at dawn. The treasury pays **24 gold** when work begins. Once the street opens, the projected ten-day grain surplus rises **from 80 to 380**.
@@ -70,6 +76,9 @@ Explore twelve settlements on the Korean Peninsula and in the Japanese archipela
 | Start here | What to do |
 | --- | --- |
 | [Skirmish · 天水演武](https://yorkiemakoto.github.io/sanhezhi/play.html#演武) | Press `Home` to see both armies and click **开战** to start. Use `1`–`4` to select a unit. Click the ground to move or an enemy flag to attack. Press `Space` to pause and `C` to follow a soldier. |
+| [Duel · 阵前单挑](https://yorkiemakoto.github.io/sanhezhi/play.html?duel=1#演武) | Press `G` to [pick both riders](docs/screenshots/演武点将.webp) or `Enter` to begin. Thrust (`1`) beats feint (`3`), feint beats guard (`2`), and guard beats thrust. Press `R` before choosing a move to arm your once-per-bout technique from round two. Tap `F` in the bright centre of the gold band. |
+| [Training · 练招](docs/screenshots/回马枪练招.webp) | Press `T` at the practice invitation. Use `1`–`3` for basic moves, `4`–`6` for follow-ups and `7` for the rider’s signature move. A well-timed guard opens a counterthrust on the next pass. Win with it to deal a second hit. |
+| [Replay · 回放](docs/screenshots/绝技回放.webp) | Press `P` after the bout, `1`–`5` to pick a pass and `Space` to pause. Use `[` and `]` to jump to a move, `,` and `.` to step through frames. Drag to orbit, scroll to zoom, press `V` for a close-up or `H` to hide controls. Press `C` to [compare moves](docs/screenshots/回放拆招.webp) and **试演** to watch an alternative play out. `Esc` takes you back. |
 | [Campaign · 天下战役](https://yorkiemakoto.github.io/sanhezhi/play.html) | A fresh save opens in Chengdu, paused. Press `V` for decrees and reports, `B` to zone land, `Space` to start the clock, `M` for the realm map and `G` for the city list. Choose **军务 → 调兵 / 出征** to dispatch troops. |
 | [Explore · 山川巡游](https://yorkiemakoto.github.io/sanhezhi/play.html#瞿塘峡) | Drag to pan, right-drag to orbit and scroll to zoom. Press `J` to visit another landmark, `P` to save a clean screenshot or `H` to return to the campaign. |
 

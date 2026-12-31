@@ -1,4 +1,29 @@
 // SPDX-License-Identifier: MPL-2.0
+// The named silhouettes are a literary interpretation. Keep the mesh,
+// contact length, captions and regular battlefield loadout in agreement.
+function battleRegalia(commander){
+  'use strict';
+  const {hero,name,unit}=commander;
+  const id=hero>=0?hero:unit==='a3'?302:303;
+  const signature={
+    张飞:[3,'蛇矛',1],关羽:[1,'偃月刀',2],赵云:[2,'长枪',0],
+    马超:[4,'长枪',0],吕布:[0,'方天戟',0],张郃:[5,'长戟',1],
+    许褚:[3,'长刀',1],黄忠:[4,'长刀',3],典韦:[3,'长戟',1],
+    姜维:[1,'长枪',0],张辽:[5,'长刀',1],徐晃:[5,'长斧',2]
+  }[name];
+  const style=signature?.[0]??(id*7+1)%3;
+  const weapon=signature?.[1]??['长刀','长戟','长枪'][style];
+  const face=[217,218,219,248].includes(id)?0:1+(id*5+2)%8;
+  const beard=signature?.[2]??(face===3||face===7?2:face===2||face===4?1:0);
+  const reach=weapon==='长刀'||weapon==='偃月刀'?2.53:2.58;
+  // Coat is a per-instance tint. Keep it out of the shared mesh key.
+  const coat=weapon==='偃月刀'?[.45,.115,.039]:[
+    [.37,.094,.037],[.084,.061,.052],[1,.97,.91],[.055,.049,.045],[.77,.69,.54],[.19,.106,.066]
+  ][style];
+  const socket=reach===2.53?1.84:1.97;
+  return {style,face,beard,weapon,reach,socket,coat};
+}
+
 /* Formed metal, leather and brocade. Build into the troop vertex buffer
  * so the fittings share the pose, shadow and draw call of their bearer. */
 function battleEquipment(T,K,U){
@@ -101,33 +126,128 @@ function battleEquipment(T,K,U){
     for(const dy of [-.032,-.009])B.add(seg(axis(dy),axis(dy+.006),.0246,.0246,10),
       {rect:U.gold,color:brass,values:{limb:5}});
   }
-  function halberd(B,hand,style){
-    const [x,y,z]=hand,axis=dy=>[x,y+dy,z],tip=style===0?1.84:1.97;
+  // Each band has its own normals. Smooth along the blade, never across
+  // the central rib or the honed edge. The two faces share their outline.
+  function forged(B,m,sections,profile,bright=1){
+    const broad=profile==='dao'||profile==='axe';
+    // Across the face: distance from spine, thickness, polish of next band.
+    const bands=broad?
+      [[0,0,.73],[.06,1,.99],[.13,.96,.52],[.18,.79,.79],[.26,.835,.92],[.71,.61,1.21],[.904,.29,1.35],[1,0,0]]:
+      [[0,0,1.85],[.086,.28,.87],[.407,.728,.63],[.477,1,1.37],[.523,1,.82],[.593,.728,1.01],[.914,.28,1.36],[1,0,0]];
+    for(let k=1;k<bands.length;k++){
+      const xyz=[],uv=[],idx=[];
+      for(const s of [-1,1]){
+        for(const [j,[y,back,edge,r]] of sections.entries()){
+          const a=xyz.length/3;
+          for(const [u,h] of [bands[k-1],bands[k]]){
+            xyz.push(s*h*r,y,back+(edge-back)*u);
+            uv.push(u,j/(sections.length-1));
+          }
+          if(!j)continue;
+          if(s>0)idx.push(a-2,a-1,a+1,a-2,a+1,a);
+          else idx.push(a-2,a+1,a-1,a-2,a,a+1);
+        }
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      g.setIndex(idx);g.computeVertexNormals();
+      const color=steel.map(c=>c*bands[k-1][2]*bright);
+      B.add(g,{m,rect:U.steel,color,values:{limb:5}});
+    }
+  }
+  function halberd(B,hand,variant){
+    const weapon=variant.weapon||['长刀','长戟','长枪'][variant.style];
+    const dao=weapon==='长刀'||weapon==='偃月刀';
+    const [x,y,z]=hand,axis=dy=>[x,y+dy,z],tip=variant.socket??(dao?1.84:1.97);
     const hardware=(lo,hi,r,rect,color)=>B.add(seg(axis(lo),axis(hi),r,r*.975,10),{rect,color,values:{limb:5}});
-    hardware(-.89,tip,.023,U.lacquer);
-    hardware(-.95,-.79,.028,U.gold,brass);hardware(-.16,.32,.025,U.leather);
-    for(const k of [-.78,-.73,-.17,-.12,.1,.29,.34,1.14,1.18,tip-.11,tip-.06,tip])hardware(k,k+.022,.027,U.gold,brass);
-    hardware(tip-.2,tip+.054,.029,U.metal);
-    hardware(tip-.04,tip+.056,.032,U.gold,brass);
+    hardware(-.89,tip,.022,U.lacquer);
+    // Bronze shoe, bound grip and socket. Riders slide the pole through
+    // the hand, so wrap the working length, not only the idle grip.
+    const rings=(y,points,rect,color)=>B.add(lathe(points,14),
+      {m:xf(...axis(y)),rect,color,values:{limb:5}});
+    rings(-.95,[[.003,0],[.027,.048],[.027,.129],[.033,.138],[.033,.151],[.023,.16]],U.metal,steel);
+    for(const a of [-.905,-.827,-.8])hardware(a,a+.009,.03,U.gold,brass);
+    hardware(-.16,1.165,.024,U.leather,[.62,.51,.42]);
+    for(const sign of [-1,1]){
+      const braid=[];
+      for(let i=0;i<=180;i++){
+        const a=sign*i*PI/5;
+        braid.push([x+.024*Math.cos(a),y-.149+i*.00723,z+.024*Math.sin(a)]);
+      }
+      cord(B,braid,.0024,U.leather,5,[1.42,1.17,.83],3);
+    }
+    for(const k of [-.78,-.73,-.17,-.12,.1,.29,.34,1.14,1.18,tip-.11,tip-.06,tip])
+      hardware(k,k+.016,.027,U.gold,brass);
+    rings(tip,[[.024,-.205],[.031,-.17],[.031,-.105],[.04,-.079],[.04,.019],[.024,.078]],U.metal,steel);
+    rings(tip,[[.032,-.148],[.033,-.134],[.041,-.075],[.046,-.064],[.041,-.045],[.041,.029],[.032,.044]],U.gold,brass);
+    for(let i=0;i<10;i++){
+      const angle=2*PI*i/10,s=Math.sin(angle),c=Math.cos(angle);
+      bead(B,[x+.04*s,y+tip-.01,z+.04*c],.009,U.metal,5,steel,[1,2.1,1]);
+    }
     const m=xf(...axis(tip));
-    if(style===0){
-      blade(B,m,[[.04,.049,-.041,.023],[.126,.109,-.071,.024],[.24,.132,-.087,.026],
-        [.37,.135,-.064,.023],[.51,.13,-.015,.017],[.606,.159,.076,.011],[.69,.205,.204,.0002]],5,.96);
-      cord(B,[[x,y+tip+.07,z+.052],[x,y+tip+.22,z+.124],[x,y+tip+.4,z+.135]],.008,U.gold,5);
+    if(dao){
+      forged(B,m,[[.019,.042,-.031,.024],[.062,.065,-.048,.026],[.133,.106,-.072,.026],
+        [.192,.125,-.084,.025],[.255,.135,-.086,.024],[.333,.137,-.076,.023],[.411,.134,-.056,.02],
+        [.51,.13,-.015,.017],[.576,.145,.034,.013],[.63,.163,.102,.008],[.69,.205,.204,.0002]],'dao');
+      cord(B,[[x,y+tip+.07,z+.056],[x,y+tip+.16,z+.119],[x,y+tip+.25,z+.134],[x,y+tip+.4,z+.134]],.006,U.gold,5);
+      if(weapon==='偃月刀'){
+        forged(B,m,[[.21,.114,.088,.012],[.273,.161,.102,.02],[.33,.202,.119,.013],
+          [.372,.211,.175,.008],[.398,.214,.213,.001]],'dao');
+        bead(B,axis(tip+.063),.057,U.gold,5,brass,[1,.86,1]);
+        for(const s of [-1,1]){
+          // Incised scroll and gilt boss below the back spike.
+          const side=(v,w)=>[x+s*.024,y+tip+v,z+w];
+          cord(B,[side(.064,.025),side(.149,.066),side(.237,.078),side(.33,.081),side(.406,.085)],.004,U.gold,5,brass);
+          cord(B,[side(.154,.065),side(.185,.031),side(.222,.032),side(.238,.054),side(.218,.062)],.0038,U.gold,5,brass);
+          bead(B,[x+s*.056,y+tip+.06,z],.019,U.metal,5,steel,[.4,1,1]);
+        }
+      }
+    }else if(weapon==='长斧'){
+      // A curved edge and reinforced socket, with a short point above
+      // the eye so a thrust still reaches the shared line of contact.
+      hardware(tip-.04,tip+.38,.034,U.metal,steel);
+      forged(B,m,[[-.139,-.242,-.244,.001],[-.049,-.106,-.278,.011],[.034,-.006,-.29,.029],
+        [.119,.012,-.296,.031],[.217,.012,-.286,.027],[.331,-.039,-.256,.018],[.42,-.21,-.211,.001]],'axe');
+      forged(B,m,[[.35,.028,-.028,.019],[.411,.051,-.051,.015],[.61,.001,-.001,.001]],'spear');
+      for(const f of [.021,.313])hardware(tip+f,tip+f+.032,.042,U.gold,brass);
+      bead(B,axis(tip+.147),.057,U.gold,5,brass,[1.04,1.41,.86]);
+    }else if(weapon==='蛇矛'){
+      // A narrow, continuously curved ridge winds between two cutting
+      // edges. Both ends remain on axis so the tip follows the IK trace.
+      const sections=[];
+      for(let i=0;i<=24;i++){
+        const t=i/24,spine=.051*Math.sin(3.5*PI*t)*Math.sin(PI*t);
+        const width=(.022+.045*Math.sin(PI*t)**.62)*(1-t**3);
+        sections.push([.039+.571*t,spine+width,spine-width,.001+.02*(1-t*t)]);
+      }
+      forged(B,m,sections,'spear',1.14);
+      hardware(tip+.025,tip+.066,.037,U.gold,brass);
     }else{
-      blade(B,m,[[.045,.022,-.022,.015],[.13,.058,-.058,.024],[.24,.05,-.05,.018],[.61,.001,-.001,.0005]],5,.93);
-      if(style===1){
-        blade(B,m,[[-.124,.01,-.016,.01],[-.018,-.069,-.134,.015],[.04,.03,-.176,.02],
-          [.136,-.049,-.215,.016],[.194,-.159,-.225,.009],[.32,-.213,-.214,.0001]],5,.94);
+      forged(B,m,[[.036,.021,-.021,.016],[.083,.042,-.042,.023],[.132,.056,-.056,.024],
+        [.19,.054,-.054,.021],[.24,.049,-.049,.018],[.492,.017,-.017,.006],[.61,.001,-.001,.0005]],'spear');
+      if(weapon==='长戟'){
+        forged(B,m,[[-.124,.01,-.016,.01],[-.018,-.069,-.134,.015],[.04,.03,-.176,.02],
+          [.136,-.049,-.215,.016],[.194,-.159,-.225,.009],[.32,-.213,-.214,.0001]],'dao',.94);
         bead(B,axis(tip+.051),.047,U.gold,5,brass);
+      }else if(weapon==='方天戟'){
+        for(const side of [-1,1]){
+          const wing=xf(...axis(tip),0,side===1?0:PI,0);
+          forged(B,wing,[[-.17,.065,.064,.001],[-.117,.134,.103,.008],[-.06,.178,.119,.013],[.032,.215,.132,.018],
+            [.09,.221,.13,.019],[.225,.196,.112,.013],[.296,.15,.088,.008],[.358,.059,.058,.001]],'dao',1.09);
+          for(const offset of [-.028,.166])cord(B,[axis(tip+offset),
+            [x,y+tip+offset,z+side*.16]],.021,U.gold,5,brass);
+        }
       }
     }
     const random=rng(121);
-    for(let i=0;i<18;i++){
-      const a=2*PI*i/18,s=Math.sin(a),c=Math.cos(a),d=.19+.21*random();
-      cord(B,[[x+.024*s,y+tip-.053,z+.024*c],[x+.05*s,y+tip-.1,z+.05*c],
-        [x+.059*s,y+tip-.17,z+.067*c+.027],[x+.046*s,y+tip-d,z+.057*c+.124]],
-        [.009,.016,.014,.001],U.tassel,5,[2+random()*2,1,1]);
+    for(let i=0;i<24;i++){
+      const a=2*PI*i/24,s=Math.sin(a),c=Math.cos(a),d=.21+.19*random();
+      const fan=.051+.037*random(),dark=random();
+      const strand=(u,r,t)=>[x+r*Math.sin(a+t),y+tip-.061-d*u,z+r*Math.cos(a+t)];
+      cord(B,[[x+.036*s,y+tip-.061,z+.036*c],strand(.16,.051,.18),strand(.39,.066,.29),
+        strand(.66,fan,.16),strand(.89,fan*.9,.06),strand(1,fan*.88,.24*random())],
+        [.007,.011,.011,.009,.006,.001],U.tassel,dao?31:30,[1.69+dark*2.1,.68+.44*dark,.63+.33*dark],4);
     }
   }
 
@@ -152,14 +272,54 @@ function battleEquipment(T,K,U){
   }
   const regalia=[
     {cloak:[.69,.026,.015],trim:brass,plume:[.45,.048,.008]},
-    {cloak:[.024,.13,.145],trim:[1.67,1.62,1.38],plume:[.035,.041,.036]},
-    {cloak:[.78,.73,.63],trim:[1.5,1.4,1.32],plume:[.64,.61,.48]}
+    {cloak:[.024,.19,.115],trim:[1.67,1.62,1.38],plume:[.035,.041,.036]},
+    {cloak:[.87,.89,.85],trim:[1.64,1.68,1.91],plume:[.93,.91,.79]},
+    {cloak:[.033,.043,.053],trim:[1.35,.87,.59],plume:[.03,.021,.014]},
+    {cloak:[.65,.31,.076],trim:[1.58,1.46,1.16],plume:[.085,.165,.28]},
+    {cloak:[.033,.096,.24],trim:[1.24,1.31,1.48],plume:[.38,.035,.026]}
   ];
+  function crest(B,variant,plume,trim){
+    const {style,weapon}=variant;
+    const long=weapon==='方天戟',fan=style===3||style===2||weapon==='偃月刀';
+    if(fan){
+      // Short horsehair crest. Separate tapered locks spread from the
+      // gilt sleeve. The ends move with the same wind as a long quill.
+      const random=rng(197+style);
+      const length=style===3?.36:style===2?.55:.43;
+      for(let j=0;j<34;j++){
+        const s=random()*2-1,k=.66+.4*random(),h=(style===3?.28:.23)*k;
+        const lock=Array.from({length:9},(_,i)=>{
+          const t=i/8;
+          return [s*(.014+.057*t),2.346+h*Math.sin(t*2.23)-.177*t*t,
+            .039+t*t*length*k+.079*t+.017*Math.sin(5*t+s*2)];
+        });
+        const fiber=plume.map(c=>c*(.59+random()*.57));
+        cord(B,lock,[.012,.018,.018,.019,.018,.016,.012,.007,.0007],U.cloth,19,fiber,5);
+      }
+      for(const h of [2.339,2.362])bead(B,[0,h,.039],.04,U.gold,12,trim,[1.11,.29,1.18],10);
+      return;
+    }
+    for(const s of [-1,1]){
+      // Swept pheasant feathers with a curved quill and separate vanes.
+      const plumeLine=t=>[s*(.018+(long?.183:.11)*Math.sin(t*1.88)),
+        2.348+(long?.51:.352)*Math.sin(t*2.64)-.245*t*t,.04+(long?1.02:.614)*t*t+.21*t];
+      const feather=(w,t)=>{
+        const [x,y,z]=plumeLine(t),k=(w-.5)*.094*Math.pow(Math.sin(PI*t),.5);
+        return [x+s*k*.78,y+k*Math.sin(PI*t),z-k*Math.cos(PI*t)];
+      };
+      sheet(B,4,32,feather,U.cloth,19,plume);
+      cord(B,Array.from({length:29},(_,i)=>plumeLine(i/28)),Array.from({length:29},(_,i)=>.0063-i*.00018),U.linen,19,[.49,.33,.16]);
+      for(let i=1;i<18;i++){
+        const t=i/19;
+        sheet(B,2,1,(u,v)=>feather(u,t+v*.014+Math.abs(.5-u)*.026),U.linen,19,[.57,.42,.24]);
+      }
+    }
+  }
   function general(B,hand,variant){
     const {style,beard}=variant,{cloak,trim,plume}=regalia[style];
     const helm={limb:12};
     const random=rng(101+style);
-    halberd(B,hand,style);
+    halberd(B,hand,variant);
     // Overlapping orbital plates, central ridge, gilt rim and cheek lames.
     const brow=(a,t)=>[Math.sin(a)*(.13+t*.012),2.224-.066*t+.02*Math.sin(2*a)**2-.021*Math.cos(a*3)*t,
       .03-Math.cos(a)*(.151+t*.018)];
@@ -174,24 +334,13 @@ function battleEquipment(T,K,U){
     mask(B,0,2.207,-.13,.43,12,trim);
     B.add(lathe([[.051,2.276],[.058,2.289],[.033,2.298],[.026,2.356],[.036,2.369]],20),
       {m:xf(0,0,.039),rect:U.gold,color:trim,values:helm});
+    crest(B,variant,plume,trim);
     for(const s of [-1,1]){
       const cheek=(u,t)=>[s*(.112+.016*t+.02*Math.sin(PI*u)-.033*t*(1-u)),
         2.16-.172*t+.042*u,.05-.124*(1-u)-.021*Math.sin(PI*t)];
       sheet(B,10,6,cheek,U.lamellar,12,[1.26,1.11,.98]);
       for(const u of [0,.87])cord(B,Array.from({length:10},(_,i)=>cheek(u,i/9)),.005,U.gold,12,trim);
       for(const t of [.15,.42,.69,.93])bead(B,cheek(.17,t),.007,U.gold,12,trim);
-      // Swept plume with a curved quill, dark bars and separate vanes.
-      const plumeLine=t=>[s*(.018+.14*Math.sin(t*1.88)),2.348+.42*Math.sin(t*2.64)-.24*t*t,.04+.87*t*t+.21*t];
-      const feather=(w,t)=>{
-        const [x,y,z]=plumeLine(t),k=(w-.5)*.094*Math.pow(Math.sin(PI*t),.5);
-        return [x+s*k*.78,y+k*Math.sin(PI*t),z-k*Math.cos(PI*t)];
-      };
-      sheet(B,4,32,feather,U.cloth,19,plume);
-      cord(B,Array.from({length:29},(_,i)=>plumeLine(i/28)),Array.from({length:29},(_,i)=>.0063-i*.00018),U.linen,19,[.49,.33,.16]);
-      for(let i=1;i<18;i++){
-        const t=i/19;
-        sheet(B,2,1,(u,v)=>feather(u,t+v*.014+Math.abs(.5-u)*.026),U.linen,19,[.57,.42,.24]);
-      }
       for(let j=0;j<4;j++){
         const a=.161+j*.012;
         cord(B,[[.105*s,2.168,-.041],[s*(.14+.017*j),2.21-j*.019,.014],[s*a,2.287-j*.028,.115]],
@@ -248,10 +397,12 @@ function battleEquipment(T,K,U){
     if(beard){
       for(let i=0;i<79;i++){
         const s=i/39-1,r=random(),x=.064*s,y=2.023+.041*s*s+.002*r;
-        const z=-.068+.044*s*s-.009*r,drop=(beard===2?.168:.086)*(.74+.36*r)*(1-.48*Math.abs(s));
+        const z=-.068+.044*s*s-.009*r,drop=(variant.weapon==='偃月刀'?.241:beard>=2?.168:.086)*(.74+.36*r)*(1-.48*Math.abs(s));
         const a=v3(x,y,z+.007),b=v3(x*.97,y-.025,z-.012),c=v3(.89*x,y-drop*.7,z-.028);
         const d=v3(x*.68+.006*r,y-drop,z-.03+.013*r);
-        B.add(tube([a,b,c,d],[.009,.008,.005,.0003],5),{rect:U.hair,color:[.65+1.3*r,.78+r,.88+r],values:{limb:21}});
+        const grey=beard===3;
+        B.add(tube([a,b,c,d],[.009,.008,.005,.0003],5),{rect:grey?U.linen:U.hair,
+          color:grey?[.43+.39*r,.44+.39*r,.43+.39*r]:[.65+1.3*r,.78+r,.88+r],values:{limb:21}});
       }
       for(const s of [-1,1])for(let j=0;j<11;j++){
         const z=-.087-.007*random();
@@ -532,4 +683,4 @@ function battleArmory(T,troops,parts,textures){
     }
   };
 }
-if(typeof module!=='undefined')module.exports={battleEquipment,armoryData,armorySlots,armoryMesh,battleArmory};
+if(typeof module!=='undefined')module.exports={battleRegalia,battleEquipment,armoryData,armorySlots,armoryMesh,battleArmory};

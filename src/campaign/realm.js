@@ -11,6 +11,19 @@ function liveRealm(helpers){
   const ownCities=f=>s.cities.filter(c=>c.f===f);
   const current=()=>s.cities[getState().cityId];
   const general=(id,other='守城校尉')=>G.officers[id]?.name||other;
+  const duels=battleDuel(),{armory}=duelChoreography();
+  const profiles=new Map();
+  function profile(id,unit='a3'){
+    // Unnamed deputies on opposite sides carry different polearms.
+    const key=id>=0?id:unit;
+    if(!profiles.has(key)){
+      const o=G.officers[id]||book.combat.deputy;
+      const fighter=duels.profile(o),weapon=battleRegalia({hero:id,name:o.name,unit}).weapon;
+      const art=armory(weapon).arts[duels.style({...o,...fighter})];
+      profiles.set(key,{...fighter,art,weapon});
+    }
+    return profiles.get(key);
+  }
   const guard=(city,except=-1)=>general(book.combat.leader(city,except));
   const heading=c=>emblem(c.f)+'<b>'+c.name+'</b>';
   const home=id=>button('enter:'+id,art(8)+'经营'+s.cities[id].name,'march r-enter');
@@ -155,7 +168,10 @@ function liveRealm(helpers){
           (factor===0?'不变':(factor>0?'提高 ':'降低 ')+Math.abs(factor)+'%'):book.tactics[tactic].desc;
         const known=st.armies.filter(m=>m.f===b.f&&m.to===b.id&&
           (m.due<st.day+days||m.due===st.day+days&&(m.startHour||0)<=st.hour)).reduce((sum,m)=>sum+m.n,0);
+        const fighter=profile(hero),opponent=profile(book.combat.leader(b),'d3');
         estimate+=row('守将 · '+guard(b),'城防 '+b.wall+' · 士气 '+b.morale)+
+          row('单挑武艺',fighter.skill+'（'+duels.moves[fighter.specialty].name+'）对 '+opponent.skill+'（'+duels.moves[opponent.specialty].name+'）')+
+          row('阵前绝技',fighter.art.name+' 对 '+opponent.art.name)+
           '<div class="r-odds"><div><small>攻势 '+fmt(Math.round(attack))+'</small><small>守势 '+fmt(Math.round(defense))+'</small></div>'+
           '<div class="r-ratio" aria-hidden="true"><i style="width:'+100*attack/Math.max(1,attack+defense)+'%"></i></div>'+
           '<div><span>按当前守军估算 · 自动胜算</span><b>'+chance+'%</b></div></div>'+
@@ -220,8 +236,8 @@ function liveRealm(helpers){
     }
     for(const m of st.armies)if(m.hero>=0)moving.set(m.hero,m);
     modal('武将任免 · '+c.name,'<div class="r-find"><label>'+icon('focus')+
-      '<input type="search" id="r-officer" placeholder="搜武将、驻地或行军路线" aria-label="搜索武将"></label>'+
-      '<select id="r-order" aria-label="武将排序"><option value="war">统率优先</option><option value="gov">政务优先</option>'+
+      '<input type="search" id="r-officer" placeholder="搜武将、驻地、兵器或绝技" aria-label="搜索武将"></label>'+
+      '<select id="r-order" aria-label="武将排序"><option value="war">统率优先</option><option value="duel">武艺优先</option><option value="gov">政务优先</option>'+
       '<option value="wit">智略优先</option><option value="local">只看本城</option>'+
       '<option value="idle">只看驻将</option><option value="marching">领兵在途</option></select></div>'+
       '<p>太守领兵离城后，由驻将中统率最高者守城，无驻将时由校尉留守。行军途中不可调任。两城太守调任时对调，任满十日可再调。</p>'+
@@ -239,16 +255,21 @@ function liveRealm(helpers){
       const matches=candidates.filter(g=>{
         if(by==='marching'&&!moving.has(g.id)||by==='idle'&&!residents.has(g.id))return false;
         if(by==='local'&&posts.get(g.id)!==c&&residents.get(g.id)!==c)return false;
-        return (g.name+status(g.id)).includes(search.value.trim());
+        const {art,weapon}=profile(g.id);
+        return (g.name+status(g.id)+art.name+weapon).includes(search.value.trim());
       });
       const stat=['war','gov','wit'].includes(by)?by:'war';
-      matches.sort((a,b)=>b[stat]-a[stat]);
+      const rank=by==='duel'?g=>profile(g.id).skill:g=>g[stat];
+      matches.sort((a,b)=>rank(b)-rank(a));
       $('#r-officer-count').textContent=F[s.player].lord+'军 · '+matches.length+' / '+candidates.length+' 人';
       fill(dlg.querySelector('.l-candidates'),matches.map(g=>{
         const prev=posts.get(g.id),left=Math.max(c.appointed||0,prev?.appointed||0)-st.day;
         const m=moving.get(g.id),locked=!!m||prev===c||left>0||st.status!=='playing';
+        const {skill,weapon,art,specialty}=profile(g.id);
+        const show=by==='duel'||search.value.trim()&&(weapon+art.name).includes(search.value.trim());
+        const ability=show?'<em title="'+art.text+'">'+weapon+' · '+art.name+' · 擅长'+duels.moves[specialty].name+'</em>':'';
         return '<button class="l-officer f'+s.player+'" data-live="governor:'+g.id+'" '+(locked?'disabled':'')+'>'+face(g.id)+'<span><b>'+g.name+'</b>'+
-          status(g.id)+'<small>统 '+g.war+'　政 '+g.gov+'　智 '+g.wit+'</small></span><strong>'+
+          status(g.id)+'<small>统 '+g.war+'　武 '+skill+'　政 '+g.gov+'　智 '+g.wit+'</small>'+ability+'</span><strong>'+
           (m?'领兵中':prev===c?'在任':left>0?left+' 日后':prev&&c.hero>=0?'对调':'任命')+'</strong></button>';
       }).join('')||'<p>没有符合条件的武将。</p>');
     }

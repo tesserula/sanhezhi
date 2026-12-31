@@ -7,7 +7,10 @@
 <meta charset="utf-8">
 <script id="source-entry">
 // Local file origins block WebGL texture uploads from neighbouring files.
-if(location.protocol==='file:')location.replace(new URL('./山河志.html',location.href).href+location.hash);
+if(location.protocol==='file:'){
+  window.stop();
+  location.replace(new URL('./山河志.html',location.href).href+location.search+location.hash);
+}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#121e1c">
@@ -29,6 +32,8 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
 <link rel="stylesheet" href="src/styles/intelligence.css">
 <link rel="stylesheet" href="src/styles/council.css">
 <link rel="stylesheet" href="src/styles/battle.css">
+<link rel="stylesheet" href="src/styles/duel.css">
+<link rel="stylesheet" href="src/styles/duel-roster.css">
 <link rel="stylesheet" href="src/styles/audio.css">
 <link rel="stylesheet" href="src/styles/weather.css">
 <link rel="stylesheet" href="src/styles/ports.css">
@@ -185,6 +190,7 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
 <script defer src="src/campaign/armies.js"></script>
 <script defer src="src/campaign/rivals.js"></script>
 <script defer src="src/battle/engine.js"></script>
+<script defer src="src/battle/duel.js"></script>
 <script defer src="src/battle/simulation.js"></script>
 <script defer src="src/campaign/simulation.js"></script>
 <script defer src="src/campaign/hud.js"></script>
@@ -204,7 +210,14 @@ if(location.protocol==='file:')location.replace(new URL('./山河志.html',locat
 <script defer src="src/battle/nature.js"></script>
 <script defer src="src/battle/post.js"></script>
 <script defer src="src/battle/camera.js"></script>
+<script defer src="src/battle/duel-motion.js"></script>
+<script defer src="src/battle/duel-scene.js"></script>
 <script defer src="src/battle/battlefield.js"></script>
+<script defer src="src/battle/duel-roster.js"></script>
+<script defer src="src/battle/duel-replay.js"></script>
+<script defer src="src/battle/duel-training.js"></script>
+<script defer src="src/battle/duel-study.js"></script>
+<script defer src="src/battle/duel-ui.js"></script>
 <script defer src="src/battle/ui.js"></script>
 
 <script defer src="src/campaign/controller.js"></script>

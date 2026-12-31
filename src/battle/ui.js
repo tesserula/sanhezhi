@@ -121,13 +121,22 @@ function liveBattleUI(options){
       <button data-battle-command="tactic" aria-keyshortcuts="V">
         <span data-battle-ui="tactic"></span><kbd>V</kbd><em data-battle-ui="ready"></em>
       </button>
+      <button data-battle-command="duel" aria-keyshortcuts="J">
+        ${icon('blades')}<span data-battle-ui="duel">单挑</span><kbd>J</kbd>
+      </button>
       <div data-battle-ui="benefit"></div>
     </section>
     <div class="battle-news" data-battle-ui="news" role="status" hidden></div>
     <aside class="battle-pop" data-battle-ui="audio" hidden>${HanAudio.controls()}</aside>
     <aside class="battle-pop" data-battle-ui="journal" hidden>
       <h3>${icon('book')} 战报</h3>
-      ${assessmentBox('intel')}<div data-battle-ui="log"></div>
+      ${assessmentBox('intel')}
+      <details class="battle-duel-log" data-battle-ui="passes" hidden>
+        <summary></summary>
+        <table><thead><tr><th>合</th><th></th><th></th></tr></thead><tbody></tbody></table>
+        <small>数字为所损战意。◆ 发力，◆◆ 精准发力。</small>
+      </details>
+      <div data-battle-ui="log"></div>
     </aside>
     <aside class="battle-pop" data-battle-ui="help" hidden>
       <h3>${icon('help')} 战场操作</h3>
@@ -143,6 +152,7 @@ function liveBattleUI(options){
         <dt>主将</dt><dd>点双方旗号看主将。G 看我方，Shift + G 看敌方</dd>
         <dt>号令</dt><dd>主将随轻骑兵行动。金圈内的友军士气损失减少两成，亲骑溃退则号令中断</dd>
         <dt>战法</dt><dd data-battle-ui="skill-help"></dd>
+        <dt>阵前单挑</dt><dd>双方亲骑在场时按 J 邀战。1 突刺、2 架枪、3 虚晃，金区按 F 发力。第二合起选招前按 R 启用绝技。空格暂停，战后按 P 回放、C 拆招</dd>
         <dt>多选</dt><dd>点「框选」或按 B 后拖框，也可按住 Ctrl / ⌘ 拖动。按住 Shift 加选</dd>
         <dt>调整阵线</dt><dd>从选中的队伍拖出阵宽和朝向</dd>
         <dt>行军与攻击</dt><dd>点地面移动，右键敌军或点敌旗攻击</dd>
@@ -210,10 +220,11 @@ function liveBattleUI(options){
   const fmt=n=>Math.max(0,n||0).toLocaleString('en-US');
   const esc=s=>String(s??'').replace(/[<>&"']/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[m]));
   const send=(command,extra={})=>{
-    if(['start','charge','tactic'].includes(command))HanAudio.play('drums');
-    else if(['formation','move','hold','attack','select','speed'].includes(command))HanAudio.play('piece');
+    if(['start','charge','tactic','duelAccept'].includes(command))HanAudio.play('drums');
+    else if(['formation','move','hold','attack','select','speed','duelArm'].includes(command))HanAudio.play('piece');
     post('battle',{command,...extra});
   };
+  const duel=battleDuelUI(root,send,icon,options.drill);
   const text=(el,s)=>{if(el.textContent!==s)el.textContent=s};
   const press=(el,v)=>el.setAttribute('aria-pressed',String(v));
   const unit=id=>latest?.groups.find(u=>u.id===id);
@@ -264,6 +275,7 @@ function liveBattleUI(options){
     if(panel==='audio')HanAudio.paint();
     if(panel==='journal'){
       paintOdds();
+      duel.review($('passes'),latest.duel);
       $('news').hidden=true;cmd('journal').classList.remove('battle-unread');
     }
     root.classList.toggle('battle-map-open',panel==='map');
@@ -427,14 +439,16 @@ function liveBattleUI(options){
     return side==='a'?latest.attacker?.f??0:latest.defender?.f??0;
   }
   function factionName(side){
-    return (typeof F!=='undefined'?F[faction(side)]?.name:null)||(side==='a'?'攻':'守');
+    return latest?.practiceFlags?.[side]||(typeof F!=='undefined'?F[faction(side)]?.name:null)||(side==='a'?'攻':'守');
   }
   function area(){
     const w=root.clientWidth||innerWidth,h=root.clientHeight||innerHeight;
     return {w,h};
   }
+  let stillPose=null;
   function resize(){
     if(!active)return;
+    stillPose=null;
     const {w,h}=area();dpr=Math.min(2,window.devicePixelRatio||1);
     if(battlefield){battlefield.resize(w,h);return}
     if(!ctx)return;
@@ -607,7 +621,10 @@ function liveBattleUI(options){
     const step=first.offsetWidth+6,h=first.offsetHeight,rowH=h+9;
     const ribbon=root.querySelector('.battle-command').getBoundingClientRect();
     const header=root.querySelector('.battle-phase').getBoundingClientRect();
-    const top=Math.max(header.bottom-9,ribbon.top<innerHeight*.45?ribbon.bottom+6:0)+h;
+    // On narrow phones the camera hint wraps below the three command
+    // buttons. Keep the flags and their hit targets clear of both rows.
+    const top=Math.max(header.bottom-9,ribbon.top<innerHeight*.45?ribbon.bottom+6:0,
+      hint.getBoundingClientRect().bottom+6)+h;
     const bottom=Math.min(root.querySelector('.battle-deck').getBoundingClientRect().top-12,
       ribbon.top>innerHeight*.45?ribbon.top-9:innerHeight);
     const points=[];
@@ -642,14 +659,25 @@ function liveBattleUI(options){
     // callback after a roster change can still carry an earlier timestamp.
     const dt=Math.max(0,Math.min(.05,(now-(last||now))/1000));
     last=Math.max(last,now);
+    const replay=duel.active&&duel.frame(now,dt);
+    // The compositor keeps the last frame. While inspecting a pose or
+    // picking officers, avoid posing both armies and resubmitting them.
+    // A resize, a seek or a new camera still needs a fresh frame.
+    const pose=replay||latest.duel;
+    if(duel.active&&(pose.paused||duel.picking)){
+      const key=[latest.id,pose.stage,pose.round,pose.time,pose.revision,pose.angle,pose.lens?.id,pose.rehearsal,pose.lesson].join('/');
+      if(stillPose===key)return;
+      stillPose=key;
+    }else stillPose=null;
     if(battlefield){
       if(drag?.kind==='zoom'&&now>drag.repeatAt)battlefield.controls.zoomBy(drag.direction*dt*2.15,null,null,true);
       battlefield.sync(latest,selected,preview);
       const tracking=battlefield.tracking;
-      battlefield.render(now/1000,dt,latest);
+      battlefield.render(now/1000,dt,replay?{...latest,duel:replay}:latest);
       if(tracking!==battlefield.tracking)paint();
-    }else paintFallback();
-    if(!clean){
+    }else if(duel.active)duel.diagram(ctx,miniBG,area());
+    else paintFallback();
+    if(!duel.active&&!clean){
       cameraGuide();
       placeBanners();paintMini();
     }
@@ -663,7 +691,9 @@ function liveBattleUI(options){
     const living=latest.groups.filter(u=>u.side===side&&u.count>0);
     const count=living.reduce((n,u)=>n+u.count,0);
     const morale=living.reduce((n,u)=>n+u.morale*u.count,0)/Math.max(1,count);
-    text($(key+'-flag'),factionName(side));
+    const flag=$(key+'-flag'),name=factionName(side);
+    text(flag,name);
+    flag.classList.toggle('long',name.length>1);
     text($(key),fmt(count));text($(key+'-spirit'),String(Math.round(morale)));
     return count;
   }
@@ -672,6 +702,13 @@ function liveBattleUI(options){
     panel.hidden=!c;
     if(!c)return;
     const now=latest.elapsed,ready=cmd('tactic'),hero=cmd('general');
+    const challenge=cmd('duel');
+    challenge.disabled=!duel.available(latest);
+    const challenged=!challenge.disabled&&latest.challenge==='open';
+    challenge.classList.toggle('challenged',challenged);
+    text($('duel'),latest.duel?'已战':challenged?'应战':'单挑');
+    challenge.dataset.tip=latest.duel?'本场单挑已结束':challenge.disabled?'双方亲骑在场才可单挑':
+      '阵前单挑　J\n与'+commander(false).name+'单挑五合，胜负影响两军士气。每战一次。';
     for(const ally of [true,false]){
       const key=ally?'ally-general':'foe-general',chief=commander(ally),el=cmd(key);
       text($(key),chief.name);
@@ -683,6 +720,7 @@ function liveBattleUI(options){
       press(el,battlefield?.tracking===chief.unit&&battlefield?.atFront);
     }
     text($('general'),c.name);
+    hero.classList.toggle('long-name',c.name.length>=4);
     hero.dataset.tip=cmd('ally-general').dataset.tip;
     hero.setAttribute('aria-label','近观主将 '+c.name);hero.disabled=cmd('ally-general').disabled;
     press(hero,battlefield?.tracking===c.unit&&battlefield?.atFront);
@@ -762,6 +800,11 @@ function liveBattleUI(options){
   }
   function paint(){
     if(!latest)return;
+    if(!duel.active&&duel.showing(latest)){
+      cleanView(false);showPanel();
+      clearTimeout(newsTimer);$('news').hidden=true;
+    }
+    if(duel.paint(latest,!battlefield))return;
     const deploy=latest.phase==='deployment',speed=latest.speed;
     const terrain={plain:'开阔平原',riverbank:'河岸平野',pass:'山口要道',woodland:'林地'}[latest.terrain]||'野外';
     const city=typeof G!=='undefined'?G.atlas?.places?.[latest.location]:null;
@@ -845,6 +888,7 @@ function liveBattleUI(options){
     else if(battlefield?.tracking)battlefield.reorient(latest);
   });
   root.addEventListener('pointerdown',e=>{
+    if(duel.active)return;
     touchInput=e.pointerType==='touch';
     const field=onField(e),map=e.target===mini,compass=dial.contains(e.target);
     const zoomButton=e.target.closest('[data-battle-command=closer],[data-battle-command=farther]');
@@ -967,7 +1011,7 @@ function liveBattleUI(options){
     canvas.addEventListener(type,e=>{if(pointers.has(e.pointerId))cancelInput()});
   }
   root.addEventListener('click',e=>{
-    if(!latest)return;
+    if(!latest||duel.active)return;
     const button=e.target.closest('button');
     if(!button||button.disabled||button.closest('.sound-panel'))return;
     closeTip();
@@ -992,6 +1036,7 @@ function liveBattleUI(options){
     else if(command==='portrait')portrait();
     else if(command==='general'||command==='ally-general'||command==='foe-general')inspectGeneral(command!=='foe-general');
     else if(command==='tactic')issueTactic();
+    else if(command==='duel')send('duel');
     else if(command==='clean')cleanView(true);
     else if(command==='home')overview();
     else if(command==='prev'||command==='next'){battlefield?.stepSoldier(command==='prev'?-1:1);paint()}
@@ -1004,12 +1049,13 @@ function liveBattleUI(options){
   });
   const movement=['KeyQ','KeyE','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
     'PageUp','PageDown','Minus','Equal','NumpadAdd','NumpadSubtract'];
-  const shortcuts=['KeyG','KeyV','KeyH','KeyC','KeyB','BracketLeft','BracketRight','Space','Escape','KeyR','KeyF','Home','Slash','Digit1','Digit2','Digit3','Digit4'];
+  const shortcuts=['KeyG','KeyV','KeyJ','KeyH','KeyC','KeyB','BracketLeft','BracketRight','Space','Escape','KeyR','KeyF','Home','Slash','Digit1','Digit2','Digit3','Digit4'];
   document.addEventListener('keydown',e=>{
     if(!active||e.code!=='Escape'&&(e.ctrlKey||e.metaKey||e.altKey))return;
     // Do not let shortcuts reach the campaign underneath the battle.
     e.stopImmediatePropagation();
     if(entry)return;
+    if(duel.active){duel.key(e);return}
     if(e.target.matches?.('select')||pending)return;
     if(e.code!=='Escape'&&e.target.closest?.('.sound-panel'))return;
     if(e.code==='ShiftLeft'||e.code==='ShiftRight'){battlefield?.controls.key(e.code,true);return}
@@ -1032,6 +1078,7 @@ function liveBattleUI(options){
     if(e.code==='KeyH'||(clean&&e.code==='Escape'))cleanView(!clean);
     else if(e.code==='KeyC'||(battlefield?.tracking&&e.code==='Escape'))portrait();
     else if(e.code==='KeyG')inspectGeneral(!e.shiftKey);
+    else if(e.code==='KeyJ'&&duel.available(latest))send('duel');
     else if(e.code==='KeyV')issueTactic();
     else if(e.code==='BracketLeft'||e.code==='BracketRight'){battlefield?.stepSoldier(e.code==='BracketLeft'?-1:1);paint()}
     else if(e.code==='Space')toggleSpeed();
@@ -1095,6 +1142,10 @@ function liveBattleUI(options){
     fieldAudio();
     renderFrame(performance.now());
     root.inert=false;root.removeAttribute('aria-busy');
+    // The roster dialog restores focus to its opener. During a rematch
+    // the duel stage is painted while the root is still hidden, so only
+    // now can Enter be directed to the new invitation.
+    if(duel.active)root.querySelector('.battle-duel').focus({preventScroll:true});
     entry?.screen.remove();entry=null;
     raf=requestAnimationFrame(draw);
     if(!options.drill)post('battleReady',{id:latest.id});
@@ -1180,6 +1231,12 @@ function liveBattleUI(options){
   }
   let heardUntil=0;
   function fieldAudio(){
+    if(duel.replaying)return;
+    if(duel.showing(latest)){
+      const d=latest.duel;
+      HanAudio.battle(d.paused?'paused':d.stage==='clash'?'active':'deployment');
+      return;
+    }
     HanAudio.battle(latest.phase==='deployment'?'deployment':latest.speed?'active':'paused');
     // The 2D renderer has no animated weapons. Use the actual simulation
     // timestamps instead, and never replay events from before a saved game.
@@ -1202,6 +1259,7 @@ function liveBattleUI(options){
     latest=battle;active=!!battle;
     if(campaign&&(opening||!active))campaign.inert=active;
     if(!active){
+      stillPose=null;duel.paint(null);
       HanAudio.battle(null);
       entry?.screen.remove();entry=null;
       root.hidden=true;root.removeAttribute('aria-busy');
@@ -1209,6 +1267,7 @@ function liveBattleUI(options){
       if(confirmBox.open)confirmBox.close();
       pending=null;showPanel();cleanView(false);
       cmd('journal').classList.remove('battle-unread');
+      $('passes').open=false;
       clearTimeout(newsTimer);$('news').hidden=true;delete $('log').dataset.messages;
       cancelAnimationFrame(raf);raf=0;selected.clear();return;
     }
@@ -1217,9 +1276,9 @@ function liveBattleUI(options){
       cancelAnimationFrame(raf);
       const first=mine().find(u=>u.id===battle.selected&&u.count>0)||mine().find(u=>u.count>0);
       selected=new Set(first?[first.id]:[]);resumeSpeed=1;
-      // Changing the drill commander reuses the same prepared terrain,
-      // types and textures. Rebuild the ranks in the same turn.
-      if(options.drill&&battlefield?.ready&&!entry){assemble();reveal()}
+      // Both drill renderers keep the prepared field across roster changes.
+      // A second loading cover on the tactical map would eat the next key.
+      if(options.drill&&!entry&&(battlefield?.ready||ctx)){assemble();reveal()}
       else enter();
     }else if(!entry){fieldAudio();paint()}
   }
@@ -1243,20 +1302,26 @@ function drillUnit(){
 }
 function startFieldDrill(){
   const home=G.create().cities,city=home.find(c=>c.name==='天水'),army=home.find(c=>c.name==='汉中');
+  const match=duelPractice(G.officers,army.hero,city.hero,new URLSearchParams(location.search));
   const loyalty=G.scenario(G.defaultId).loyalty,preview=liveBattle({},G.officers,F);
   const roster=G.officers.filter(o=>loyalty[o.id]===army.f).map(o=>({id:o.id,name:o.name,title:preview.tacticName(o.id)}));
-  let sequence=0,leader=army.hero,engine,last=0;
+  let sequence=0,engine,last=0;
   function scenario(hero){
-    const world={player:army.f,seed:372,sequence:sequence++};
+    // Clear light makes the weapon cues easier to learn. Preserve the
+    // rainy scenario and its original orders for standard field drills.
+    const world={player:army.f,seed:match.direct?1:372,sequence:sequence++,difficulty:match.level};
     const sim=liveBattle(world,G.officers,F,(_,result)=>ui.drillResult(result));
-    sim.begin({from:army.id,to:city.id,f:army.f,n:10000,morale:army.morale,hero,units:{}},city);
+    sim.begin({from:army.id,to:city.id,f:army.f,n:10000,morale:army.morale,hero,units:{}},{...city,hero:match.d});
+    // The exercise can pair officers from rival factions and different
+    // years. Do not assign them the flags of the default garrisons.
+    if(match.direct||match.d!==city.hero||loyalty[hero]!==army.f)
+      sim.current.practiceFlags=duelStandards(G.officers[hero].name,G.officers[match.d].name);
     return sim;
   }
-  function pick(hero){
+  function pick(rematch=false,offer=false){
     if(engine?.current&&engine.current.phase!=='deployment')return;
-    leader=hero;
     ui.update(null);
-    engine=scenario(leader);
+    engine=scenario(match.a);
     const order=(command,params)=>engine.command({command,...params});
     // Set opening orders just as the player can during deployment.
     for(const [i,x,y] of [[0,43,43],[1,43,57],[2,39,50],[3,43,34]]){
@@ -1265,9 +1330,41 @@ function startFieldDrill(){
     }
     order('select',{id:drillUnit()});
     engine.current.log=['演武不计入战役。开战后亲骑将率先冲锋。'];
+    if(rematch||offer||sequence===1&&match.direct)order('duel');
+    if(rematch)order('duelAccept');
     last=performance.now();ui.update(engine.current);
   }
-  const drill={pick,replay:()=>pick(leader),roster,useKernel:kernel=>engine.useKernel(kernel)};
+  // Share the riders actually on the field, including a commander
+  // changed from the deployment menu before entering a lesson.
+  function formLink(key){
+    const url=new URL(location.href);
+    const {a,d,level}=match;
+    for(const [name,value] of Object.entries({duel:1,hero:G.officers[a].name,foe:G.officers[d].name,level}))
+      url.searchParams.set(name,value);
+    if(key)url.searchParams.set('train',key);
+    else url.searchParams.delete('train');
+    // Browsers can disallow URL changes in an offline file.
+    if(url.href!==location.href)try{history.replaceState(history.state,'',url)}catch{}
+  }
+  const drill={
+    officers:G.officers,roster,get level(){return match.level},
+    form:match.direct&&new URLSearchParams(location.search).get('train'),
+    formLink,
+    pick(hero){
+      if(engine?.current?.phase!=='deployment'||!G.officers[hero])return;
+      if(hero===match.d)match.d=match.a;
+      match.a=hero;
+      if(match.direct)formLink();
+      pick();
+    },
+    match(a,d,level){
+      if(engine?.current?.phase!=='deployment'||!G.officers[a]||!G.officers[d]||a===d||![0,1,2].includes(level))return;
+      Object.assign(match,{a,d,level,direct:true});
+      formLink();
+      pick(false,true);
+    },
+    replay:()=>pick(),rematch:()=>pick(true),useKernel:kernel=>engine.useKernel(kernel)
+  };
   const ui=liveBattleUI({drill,post(type,order){
     if(type!=='battle'||!engine.current)return;
     engine.command(order);
@@ -1280,5 +1377,5 @@ function startFieldDrill(){
     }
     requestAnimationFrame(frame);
   }
-  pick(leader);requestAnimationFrame(frame);
+  pick();requestAnimationFrame(frame);
 }

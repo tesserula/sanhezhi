@@ -184,6 +184,10 @@ function liveBattle(world,officers,factions,finish){
     scatter:{speed:.84,melee:.78,missile:.62,front:.7,turn:2.4}
   };
   const rules=(typeof module==='undefined'?battleRules:require('./rules.js').battleRules)();
+  const duel=(typeof module==='undefined'?battleDuel:require('./duel.js').battleDuel)(writeLog,b=>{
+    const {chance}=rules.field(b,officers,factions);
+    return b.playerSide==='a'?chance:100-chance;
+  },world.difficulty);
   let battle=world.battle||null,selected='a0',power;
   const total=side=>battle?.groups?.filter(u=>u.side===side).reduce((n,u)=>n+Math.max(0,u.count),0)||0;
   const alive=side=>battle?.groups?.filter(u=>u.side===side&&u.count>0&&u.state!=='rout')||[];
@@ -499,6 +503,7 @@ function liveBattle(world,officers,factions,finish){
   }
   function command(m){
     if(!battle)return false;
+    if(m.command==='duel'||duel.active(battle))return duel.command(battle,m);
     const ids=Array.isArray(m.ids)?m.ids:[m.id||selected];
     if(m.command==='select'){
       const u=unit(m.id);
@@ -537,6 +542,7 @@ function liveBattle(world,officers,factions,finish){
   }
   function planAI(){
     if(!battle)return;
+    duel.invite(battle);
     const ai=battle.playerSide==='a'?'d':'a',foe=battle.playerSide;
     const friends=battle.groups.filter(u=>u.side===ai&&u.count>0&&u.state!=='rout');
     const spears=friends.filter(u=>u.type==='spear'||u.type==='sword');
@@ -856,7 +862,9 @@ function liveBattle(world,officers,factions,finish){
       if(!u.firing)u.drawAt=null;
       if(u.count<=0||u.state==='rout'||u.engaged||u.firing)continue;
       u.fatigue=Math.max(0,u.fatigue-dt*1.4);
-      const rest=Math.min(88,(u.side==='a'?battle.attacker:battle.defender).morale??70);
+      const winner=battle.duel?.winner;
+      const penalty=winner&&winner!=='draw'&&winner!==u.side?duel.morale:0;
+      const rest=Math.min(88,(u.side==='a'?battle.attacker:battle.defender).morale??70)-penalty;
       if(u.morale<rest)u.morale=Math.min(rest,u.morale+dt*.55);
     }
     battle.elapsed+=dt;
@@ -868,6 +876,7 @@ function liveBattle(world,officers,factions,finish){
     }else if(battle.elapsed>=240)autoResolve('stale');
   }
   function tick(seconds){
+    if(duel.active(battle))return duel.tick(battle,seconds);
     if(!battle||battle.phase!=='battle'||battle.speed<=0)return false;
     let remaining=Math.min(3,Math.max(0,seconds))*battle.speed;
     while(remaining>1e-9&&battle){const dt=Math.min(1/30,remaining);simulate(dt);remaining-=dt}

@@ -445,6 +445,7 @@ button.r-event:hover{background:#b6945018}
 .r-officers .l-officer .face{width:42px;font-size:26px}
 .r-officers .l-officer span{flex:auto}
 .r-officers .l-officer small{white-space:nowrap}
+.r-officers .l-officer em{display:block;margin-top:4px;font:13px/1.4 var(--serif);color:#ecca8a}
 .r-officers .l-officer:disabled{opacity:.75}
 .r-officers .l-officer:disabled strong{color:var(--muted)}
 #realm-filter:has(select){width:165px}

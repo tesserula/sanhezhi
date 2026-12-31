@@ -547,7 +547,7 @@ function battleTroops(T,K,faces,gear,models){
   }
   const cache=new Map();
   function geometry(kind,hex,lod,variant){
-    const key=kind+':'+hex+':'+lod+(variant?':'+variant.style+':'+variant.beard:'');
+    const key=kind+':'+hex+':'+lod+(variant?':'+variant.style+':'+variant.beard+':'+variant.weapon:'');
     if(cache.has(key))return cache.get(key);
     /* Banner colours are UI-bright; vegetable dyes and field paint are not. */
     const c=new T.Color(hex),l=c.r*.2126+c.g*.7152+c.b*.0722;
@@ -629,8 +629,15 @@ function battleTroops(T,K,faces,gear,models){
           int joint=L;
           if(L==11||L==12||L==17||L==18||L==19||L==21){
             float strike=smoothstep(.19,.39,action.w)*(1.-smoothstep(.42,.72,action.w));
+            float cry=falling?0.:max(0.,action.w-1.);
+            strike=max(strike,cry);
             vec3 neck=${vec(P.o)}+vec3(0.,1.486,0.);
             vec3 h=p-neck;
+            if(L==11||L==21){
+              float lower=(1.-smoothstep(.043,.064,h.y))*(1.-smoothstep(-.082,-.027,h.z));
+              h.y-=.012*cry*lower;
+              h.z+=.004*cry*lower;
+            }
             if(L==11){
               float jaw=1.-smoothstep(.0,.124,h.y);
               h.x*=.95+.1*fract(anim.w*4.4)+jaw*(fract(anim.w*19.1)-.5)*.23;
@@ -673,6 +680,7 @@ function battleTroops(T,K,faces,gear,models){
           else if(L==26||L==27)joint=L-8;
           else if(L==28)joint=17;
           else if(L==29)joint=5;
+          else if(L==30||L==31)joint=15;
           #if TROOP==2
             float cyc=fract(action.z);
             if(L==6){
@@ -704,6 +712,30 @@ function battleTroops(T,K,faces,gear,models){
             #endif
             p=mix(k,p,w);n=mix(m,n,w);
           }else skin(p,n,joint);
+          #if TROOP==3
+            if(L==20||L==19){
+              vec3 loose=position,ln=normal;
+              skin(loose,ln,L==20?17:22);
+              float f=smoothstep(.135,L==20?.86:1.07,position.z);
+              // Preserve small wave motion on the loose end while
+              // blending to the separately anchored cloth or crest.
+              vec3 rigid=position,rn=normal;
+              skin(rigid,rn,joint);
+              p+=f*(loose-rigid);n=normalize(mix(n,ln,f));
+              if(L==20){
+                float onBack=(1.-smoothstep(.15,.43,abs(p.x)))*(1.-smoothstep(.66,1.12,p.z));
+                p.y+=onBack*max(0.,1.405-p.y);
+              }
+            }
+            if(L==30||L==31){
+              float d=${P.handR[1].toFixed(3)}+(L==30?1.909:1.779)-position.y;
+              vec3 tip=position,tn=normal;
+              skin(tip,tn,16);
+              float free=smoothstep(.062,.182,d);
+              p=mix(p,tip,free);n=normalize(mix(n,tn,free));
+              p.x+=free*d*.043*sin(8.2*uTime+seed-19.*d+position.z*16.);
+            }
+          #endif
           #if TROOP==0 || TROOP==3
             if(L==29){
               // Let the loose ends fall below the shaft as it levels.
@@ -762,7 +794,7 @@ function battleTroops(T,K,faces,gear,models){
           #if TROOP<4
             // Release the weapon as the arm opens. It comes to rest
             // along the ground independently of the torso roll.
-            if(L==5||L==22){
+            if(L==5||L==22||L==30||L==31){
               float dropWeapon=smoothstep(.204,.835,age);
               vec3 rel=position-${vec(P.handR)};
               #if TROOP==1 || TROOP==2

@@ -4,6 +4,58 @@
  * boulders, ridged mountains and the river. World metres, y up. A baked
  * mask (height, soil, rock, wet bank) lets every shader agree on where
  * grass grows; a trample canvas records where the armies have walked. */
+
+// Close-up detail for just the twelve metres around the two horses.
+// Pack pressure, contact shade and the direction of the crushed grass
+// into one small field. Reconstructing it from the current stance and
+// last footprint makes a seek independent of the previous camera frame.
+function duelFooting(T){
+  'use strict';
+  const width=144,height=72,scale=12;
+  const pixels=new Uint8Array(width*height*4);
+  const map=new T.DataTexture(pixels,width,height,T.RGBAFormat);
+  map.magFilter=map.minFilter=T.LinearFilter;
+  map.generateMipmaps=false;map.needsUpdate=true;
+  const origin=new T.Vector3();
+  function press(x,z,fx,fz,along,across,crush,shade){
+    const cx=(x-origin.x)*scale+width*.5-.5,cz=(z-origin.y)*scale+height*.5-.5;
+    const radius=Math.ceil(scale*Math.max(along,across));
+    const first=Math.max(0,Math.floor(cx-radius)),last=Math.min(width-1,Math.ceil(cx+radius));
+    const top=Math.max(0,Math.floor(cz-radius)),base=Math.min(height-1,Math.ceil(cz+radius));
+    for(let j=top;j<=base;j++)for(let i=first;i<=last;i++){
+      const dx=(i-cx)/scale,dz=(j-cz)/scale;
+      const k=1-((fx*dx+fz*dz)/along)**2-((fx*dz-fz*dx)/across)**2;
+      if(k<=0)continue;
+      const n=4*(i+j*width),weight=k*k*(3-2*k);
+      pixels[n+1]=Math.max(pixels[n+1],Math.round(255*shade*k*k));
+      const force=Math.round(255*weight*crush);
+      if(force>pixels[n]){
+        pixels[n]=force;
+        pixels[n+2]=Math.round(128+fx*103);
+        pixels[n+3]=Math.round(128+fz*103);
+      }
+    }
+  }
+  function pose(at,riders){
+    if(!at){origin.z=0;return}
+    origin.set(at.x,at.z,1);
+    pixels.fill(0);
+    for(const side of ['a','d']){
+      const {x,z,fx,fz,scale,rig,duel}=riders[side];
+      press(x,z,fx,fz,1.59,.72,.23,.54);
+      for(let i=0;i<4;i++){
+        const foot=rig.feet[i],step=duel.feet?.[i];
+        const px=x-(foot.x*fz+foot.z*fx)*scale,pz=z+(foot.x*fx-foot.z*fz)*scale;
+        const lift=(step?.y||0)+(i<2?.345*duel.rear:0);
+        const load=1-Math.min(1,lift/.116);
+        if(step?.trail>0)press(at.x+step.from.x,at.z+step.from.z,fx,fz,.319,.226,.78*step.trail,.114*step.trail);
+        if(load)press(px,pz,fx,fz,.353,.277,load,.97*load);
+      }
+    }
+    map.needsUpdate=true;
+  }
+  return {pose,origin,map};
+}
 function battleNature(T,ctx){
   'use strict';
   const {scene,asset,heightAt,riverX,riverLevel}=ctx,K=ctx.mesh;
@@ -11,7 +63,9 @@ function battleNature(T,ctx){
   const FULL=[0,0,1,1];
   const MASK={x:-490,z:-410,w:980,d:820,nx:393,nz:329};
   const TR={min:-320,size:640,px:1024};
+  const footing=duelFooting(T);
   const U={
+    uFooting:{value:footing.map},uRing:{value:footing.origin},
     uTime:{value:0},uWet:{value:0},uRoad:{value:1},uDeploy:{value:0},
     uMask:{value:null},uTrample:{value:null},uMeadow:{value:asset('meadow')},
     uPatch:{value:asset('grass_path_2')},uSoil:{value:asset('aerial_ground_rock')},
@@ -26,7 +80,8 @@ function battleNature(T,ctx){
 
   const COMMON=`
     uniform float uTime,uWet,uRoad,uDeploy;
-    uniform sampler2D uMask,uTrample,uMeadow;
+    uniform sampler2D uMask,uTrample,uMeadow,uFooting;
+    uniform vec3 uRing;
     uniform vec2 uMaskMin,uMaskSize,uMaskRes;
     uniform vec3 uSunView,uSunColor;
     float bfH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -34,8 +89,14 @@ function battleNature(T,ctx){
       return mix(mix(bfH(i),bfH(i+vec2(1.,0.)),f.x),mix(bfH(i+vec2(0.,1.)),bfH(i+vec2(1.,1.)),f.x),f.y);}
     float bfF(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*bfN(p);p=mat2(1.6,1.2,-1.2,1.6)*p+vec2(3.1,1.7);a*=.5;}return s*1.0667;}
     vec4 bfMask(vec2 w){return texture2D(uMask,((w-uMaskMin)/uMaskSize*(uMaskRes-1.)+.5)/uMaskRes);}
-    vec3 bfTrack(vec2 w){
-      return texture2D(uTrample,(w+320.)/640.).rgb*step(max(abs(w.x),abs(w.y)),319.);
+    vec4 bfTrack(vec2 w){
+      vec3 track=texture2D(uTrample,(w+320.)/640.).rgb*step(max(abs(w.x),abs(w.y)),319.);
+      vec2 local=(w-uRing.xy)/vec2(12.,6.);
+      if(uRing.z>.5&&max(abs(local.x),abs(local.y))<.5){
+        vec4 foot=texture2D(uFooting,local+.5);
+        return vec4(max(track.r,foot.r),mix(track.gb,foot.ba,foot.r),foot.g);
+      }
+      return vec4(track,0.);
     }
     vec3 bfTint(vec2 w){
       float m=bfF(w*.0031),d=bfF(w*.0094+7.3),p=bfF(w*.027+2.8);
@@ -244,7 +305,8 @@ function battleNature(T,ctx){
         .replace('#include <map_fragment>',`
           vec2 w=bfW.xz;
           vec4 mk=bfMask(w);
-          float tr=bfTrack(w).r;
+          vec4 track=bfTrack(w);
+          float tr=track.r;
           float nA=bfF(w*.043),nB=bfN(w*.21);
           vec2 warp=vec2(bfF(w*.011),bfF(w*.011+5.3))*1.35+vec2(bfN(w*.047),bfN(w*.041+2.2))*.38;
           vec3 gA=texture2D(uMeadow,w*.073+warp).rgb,gB=texture2D(uMeadow,mat2(.62,-.78,.78,.62)*w*.029+warp*.55+.41).rgb;
@@ -298,7 +360,7 @@ function battleNature(T,ctx){
           col*=mix(vec3(.68,.76,.85),vec3(1.09,1.06,1.),smoothstep(.26,.63,cloud));
           float damp=clamp(uWet*(.3+.7*max(soilW,tr))+mk.a*.85,0.,1.);
           col*=mix(1.,.56,damp*(1.-rockW*.5));
-          col*=.9+.16*bfHt;
+          col*=(.9+.16*bfHt)*(1.-.63*track.a);
           float bfRough=mix(mix(.96,.88,soilW),.82,rockW);
           bfRough=mix(bfRough,.36,damp*.85);
           bfHt*=mix(.16,.24,rockW)*(1.-smoothstep(28.,160.,length(vViewPosition)));
@@ -441,7 +503,7 @@ function battleNature(T,ctx){
           vec2 warp=(vec2(bfN(cw*.17+1.4),bfN(cw*.15+8.6))-.5)*3.4;
           vec2 base=(cw+vec2(bfH(cw+1.7),bfH(cw+19.19))+warp)*uCell;
           vec4 mk=bfMask(base);
-          vec3 track=bfTrack(base);
+          vec4 track=bfTrack(base);
           float tr=track.r,dry=bfDry(base,mk);
           float dens=(1.-smoothstep(.28,.72,mk.g))*(1.-smoothstep(.12,.4,mk.b))*(1.-smoothstep(.08,.32,mk.a))*(1.-bfRoad(base))*(1.-.32*dry);
           dens*=.7+.3*smoothstep(.06,.62,bfF(base*.016+11.))*(.82+.18*bfN(base*.05+3.));
@@ -459,7 +521,7 @@ function battleNature(T,ctx){
           vec2 travel=(track.gb-vec2(.502))*2.;
           vec2 bend=wind*.56*(1.-.81*tr)+travel*(.64+.33*bfH(cw+14.));
           gp.xz+=bend*bt*gp.y;
-          gp.y*=1.-(.38+.17*bt)*tr-.12*length(wind)*bt;
+          gp.y*=1.-(.38+.17*bt)*tr-.12*length(wind)*bt-.26*track.a;
           // Anchor each root to the sampled slope, even on a muddy bank.
           float root=bfMask(base+gp.xz).r;
           vec3 bfPos=vec3(base.x,root-.014,base.y)+gp;
@@ -473,7 +535,7 @@ function battleNature(T,ctx){
           col=mix(col,col*vec3(1.14,1.04,.7),smoothstep(.62,1.,bt)*bfH(cw+6.1)*.35);
           float fl=bfH(cw+31.7);
           if(fl<.024&&bt>.84&&position.y>.45)col=vec3(.53,.38,.14);
-          bfCol=col;bfT=bt;`)
+          bfCol=col*(1.-.61*track.a);bfT=bt;`)
         .replace('#include <begin_vertex>','vec3 transformed=bfPos;');
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 bfCol;varying float bfT;uniform vec3 uSunView,uSunColor;')
         .replace('#include <color_fragment>','diffuseColor.rgb*=bfCol;')
@@ -1061,6 +1123,7 @@ function battleNature(T,ctx){
     air:{uMask:U.uMask,uMaskMin:U.uMaskMin,uMaskSize:U.uMaskSize,uMaskRes:U.uMaskRes,
       uTrample:U.uTrample,uWet:U.uWet,uSunView:U.uSunView},
     get terrain(){return terrain},
+    footing:footing.pose,
     get trees(){return mapTrees},
     deployment(side){U.uDeploy.value=side},
     rebuild,
@@ -1086,4 +1149,4 @@ function battleNature(T,ctx){
     }
   };
 }
-if(typeof module!=='undefined')module.exports={battleNature};
+if(typeof module!=='undefined')module.exports={battleNature,duelFooting};

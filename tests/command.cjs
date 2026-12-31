@@ -43,8 +43,12 @@ async function campaign(browser,mobile){
     await p.goto(gameURL);await p.waitForSelector('body.playing #world.is3d');
     await attack('天水',mobile?6000:8000);
     assert.equal(await p.inputValue('#commander'),String(fei));
+    assert.match(await p.innerText('#estimate'),/98（突刺）对 90（架枪）/);
+    assert.match(await p.innerText('#estimate'),/断喝 对 巧变/);
     assert.match(await p.innerText('#r-guard'),/守城校尉/);
     await p.selectOption('#commander','-1');
+    assert.match(await p.innerText('#estimate'),/65（架枪）对 90（架枪）/);
+    assert.match(await p.innerText('#estimate'),/回马刀 对 巧变/);
     assert.match(await p.innerText('#r-guard'),/张飞/);
     const deputy=await p.innerText('.r-odds b');
     await p.selectOption('#commander',String(fei));
@@ -66,6 +70,14 @@ async function campaign(browser,mobile){
     assert.equal(save.armies[0].hero,fei);assert.equal(save.cities[7].hero,-1);
     await p.reload();await p.waitForSelector('body.playing #world.is3d');
     await click('menu','.h-actions');await click('governors','#dialog');
+    await p.selectOption('#r-order','duel');
+    const ratings=await p.locator('.r-officers .l-candidates small').allTextContents();
+    const values=ratings.map(t=>Number(t.match(/武 (\d+)/)[1]));
+    assert.ok(values.length>1&&values.every((n,i)=>!i||values[i-1]>=n));
+    await p.fill('#r-officer','蛇矛');
+    assert.match(await p.innerText('.r-officers .l-candidates'),/蛇矛 · 断喝 · 擅长突刺/);
+    await layout();
+    await p.fill('#r-officer','');
     await p.selectOption('#r-order','marching');
     const button=p.locator('[data-live="governor:'+fei+'"]');
     assert.equal(await button.isDisabled(),true);assert.match(await button.innerText(),/汉中.*天水/);

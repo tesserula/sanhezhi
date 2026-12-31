@@ -1425,7 +1425,9 @@ function chengduSimulation(send,options){
     const elapsed=Math.min(2000,now-last);last=now;
     if(!active||hidden)return;
     if(world.battle){
-      if(!waitingForField&&battleEngine.tick(elapsed/1000)){
+      // Dropping a frame must not skip the player's entire timing window.
+      const step=world.battle.duel?.stage==='clash'?Math.min(150,elapsed):elapsed;
+      if(!waitingForField&&battleEngine.tick(step/1000)){
         // The strategic clock is frozen. Keep the autosave current
         // without rebuilding every city's UI on each simulation tick.
         if(world.battle)send({battleOnly:true,epoch,battle:world.battle,save:movingSave()});

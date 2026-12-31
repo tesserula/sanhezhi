@@ -257,15 +257,21 @@ function battleRig(T){
     const pulse=w*mix(.012*Math.cos(2*t),.066*Math.cos(t-.42),gallop);
     const stop=.113*a.stagger+.061*a.press;
     const bank=clamp(-a.bank*w*.028,-.068,.068);
-    const pitch=pulse-stop;
-    const root=v(0,1.05,0),seat=v(0,1.05+bounce-.034*a.stagger,0);
+    // A short collection onto the hindquarters before the first step.
+    // Rotate about the haunches, lifting the saddle with the barrel.
+    const duel=a.duel,rear=duel?.rear||0;
+    const check=duel?.checked||0,knock=duel?.knock||0;
+    const breath=(duel?.winded||0)*Math.sin(time*3.31+5*a.seed);
+    const pitch=pulse-stop+.235*rear;
+    const root=v(0,1.05,0),seat=v(0,1.05+bounce-.034*a.stagger+.104*rear,.016*rear);
     const saddle=rot(pitch,0,bank);
-    const nose=rot(pitch+(.052*w*Math.sin(t*2+.3)-.107*a.charge+.032*Math.sin(time*1.6+a.seed*6)+.178*a.stagger),
-      clamp(-.11*a.bank,-.19,.19),bank);
+    const nose=rot(pitch+(.052*w*Math.sin(t*2+.3)-.107*a.charge+.032*Math.sin(time*1.6+a.seed*6)+.178*a.stagger-.12*rear)+
+      .17*check-.055*knock+.041*breath,clamp(-.11*a.bank,-.19,.19)-.129*check+.102*knock,bank-.052*check);
     const throat=point(nape,root,saddle,seat);
     write(0,root,saddle,seat);
     write(5,nape,nose,throat);
-    write(6,tail,rot(-.48*w+.15*Math.sin(time*2+a.seed*9),.114*Math.sin(time*3+a.seed*5)),point(tail,root,saddle,seat));
+    write(6,tail,rot(-.48*w+.15*Math.sin(time*2+a.seed*9)-.197*check,
+      .114*Math.sin(time*3+a.seed*5)+.239*check-.17*knock),point(tail,root,saddle,seat));
     world(a,point(v(0,1.44,-1.035),nape,nose,throat),r.muzzle);
     world(a,point(v(0,1.39,-.64),nape,nose,throat),r.neck);
     world(a,point(v(0,1.058,-.424),root,saddle,seat),r.shoulder);
@@ -283,10 +289,24 @@ function battleRig(T){
       const step=(c-.5*duty-ease(0,1,u))*a.stride;
       const h=point(hip,root,saddle,seat);
       const foot=r.feet[i].copy(toe);
-      foot.x-=step*a.sideStep*.67;
-      foot.z+=step*a.travel;
-      foot.y+=w*lift*(.128+.073*trot+.114*gallop);
-      plant(a,r,i,foot,c,duty,floor);
+      const curl=fore?rear*(i===0?1:.87):0;
+      const path=a.duel?.feet?.[i];
+      if(path){
+        foot.set(path.x,toe.y+path.y+.345*curl,path.z+.108*curl);
+        foot.y+=ground(a,foot,floor);
+        const mask=1<<i;
+        if(path.planted&&!curl){
+          world(a,foot,r.anchors[i]);
+          if(r.ready&&!(r.planted&mask))r.down|=mask;
+          r.planted|=mask;
+        }else r.planted&=~mask;
+      }else{
+        foot.x-=step*a.sideStep*.67;
+        foot.z+=step*a.travel;
+        foot.y+=w*lift*(.128+.073*trot+.114*gallop)+.345*curl;
+        foot.z+=.108*curl;
+        plant(a,r,i,foot,curl>.02?1:c,duty,floor);
+      }
       // The scapula slides as the foreleg reaches out. Let the hock
       // trail the hip a little, especially in the suspension phase.
       h.z+=clamp((foot.z-h.z)*(fore?.238:.17),-.143,.143);
@@ -294,16 +314,17 @@ function battleRig(T){
       // Yield at the shoulder while loaded. Clamping the foot here
       // would drag a planted hoof forward on every fast stride.
       const reach=Math.sqrt(Math.max(.08,extent*extent-(h.y-foot.y-.12)**2));
-      if(u>0)foot.z=h.z+clamp(foot.z-h.z,-reach,reach);
+      if(!path&&u>0)foot.z=h.z+clamp(foot.z-h.z,-reach,reach);
       h.y=Math.min(h.y,foot.y+Math.sqrt(Math.max(.25,extent*extent-(foot.z-h.z)**2)));
       const joint=hinge(h,foot,v(Math.sign(toe.x)*.043,0,fore?-1:1),fore?.46:.468,fore?.494:.536);
       // Loaded forelegs form a nearly straight column. Reserve the
       // full knee fold for the swing, keeping both ends anchored.
       const support=v().lerpVectors(h,foot,fore?.475:.445);
       support.z+=fore?-.012:.108;
-      joint.lerp(support,(fore?.98:.77)*(1-ease(.005,.68,w*lift)));
+      joint.lerp(support,(fore?.98:.77)*(1-ease(.005,.68,(path?path.lift:w*lift)+curl)));
       bone(i+1,hip,knee,h,joint);bone(i+7,knee,toe,joint,foot);
-      write(i+11,toe,rot(-lift*w*(.37+.55*gallop)*Math.sin((u+.28)*Math.PI)),foot);
+      const tilt=path?path.tilt:-lift*w*(.37+.55*gallop)*Math.sin((u+.28)*Math.PI);
+      write(i+11,toe,rot(tilt-.46*curl),foot);
     }
     // The thighs wrap around the saddle, boots stay in the irons.
     // Only the torso absorbs the high-frequency part of the trot.
@@ -327,6 +348,15 @@ function battleRig(T){
     write(right?21:20,sh,plate,anchor.add(v(.014*side,.008,0)));
     bone(L+6,elbow,hand,joint,grip);
     write(L+10,hand,wrist,grip);
+  }
+  // Leave a slight bend at full reach. Constrain the requested hand
+  // before aiming the pole or the reins so both still meet the palm.
+  function reachGrip(r,shoulder,grip){
+    const from=point(shoulder,r.P.base,r.chest,r.root),length=grip.distanceTo(from);
+    if(length>.552){
+      const allowed=.552+.045*Math.tanh((length-.552)/.045);
+      grip.lerp(from,1-allowed/length);
+    }
   }
   const straps=[-1,1].map(s=>[new Vec(s*.089,1.401,-1.043),new Vec(s*.155,1.4,-.867),
     new Vec(s*.233,1.439,-.653),new Vec(s*.216,1.53,-.449),new Vec(s*.03-.14,1.622,-.29)]);
@@ -362,6 +392,26 @@ function battleRig(T){
       g.set(-.147-.011*a.bank,1.628+.103*a.stagger-.024*a.charge,
         -.307+.084*a.stagger-.043*a.charge).add(r.pelvis);
       wrist=rot(-.51,.07,.26);
+      if(a.duel){
+        const d=a.duel;
+        const pull=.76*d.rear+.35*d.fake+.27*d.chamber+.46*d.secondHit+.4*d.wheel+.4*d.retire+.636*d.checked;
+        const give=.62*d.cut+.35*d.riposte;
+        g.y+=.103*pull-.025*give;
+        g.z+=.118*pull-.083*give;
+        g.x+=.077*d.fake-.068*d.roll-.077*d.rear-.135*d.wheel+.081*d.knock-.048*d.overreach;
+        wrist=rot(-.51-.13*pull,.07+.21*d.fake,.26-.16*give);
+        const hold=d.stroke?.grasp;
+        if(hold){
+          // Keep the rein loop in the palm as the left hand comes up
+          // under the staff. Solve from the final, collision-safe haft.
+          const brace=v().copy(r.right).addScaledVector(r.dir,.362);
+          g.lerp(brace,hold);
+          g.z-=.031*Math.sin(Math.PI*hold);
+          const fore=q().setFromUnitVectors(Y,r.dir).multiply(rot(0,-.72,0));
+          wrist.slerp(fore,hold);
+        }
+        reachGrip(r,P.shL,g);
+      }
       rein(a,r,g,time);
     }else{
       const block=clamp(.38*brace+.19*a.charge+.61*low+.16*a.wind+.51*a.flinch-.14*r.cut,0,1)*(1-.73*r.ward);
@@ -454,8 +504,31 @@ function battleRig(T){
     const deferred=!horse&&!floor&&batch;
     const attack=a.melee*a.open*(1-.48*hit);
     const wind=a.wind*attack,cut=r.cut=a.cut*attack*(1-.71*a.rebound);
-    const lean=.071*w+.084*a.charge+.157*cut-.088*wind-.172*hit-.126*a.stagger-.094*a.rebound;
+    let lean=.071*w+.084*a.charge+.157*cut-.088*wind-.172*hit-.126*a.stagger-.094*a.rebound;
     let twist=.242*cut-.257*wind-.091*walk-.12*hit+.096*a.follow*attack;
+    if(a.duel){
+      const d=a.duel;
+      lean+=(d.guard?-.115:.081)*cut-.11*d.lift+.185*d.riposte;
+      twist+=.36*d.fake+(d.hint===2?.31*d.tell:0)-.22*d.follow*hit+d.roll;
+      lean+=(d.guard?-.086:.096)*d.force+.067*d.miss;
+      twist+=(d.move===2?-.196:.137)*d.force-.163*d.miss;
+      lean+=d.crush*(d.crush>0?.16:.096);
+      lean+=.17*d.nod-.07*d.salute;
+      twist+=.156*d.retire-.174*d.salute;
+      lean+=.149*d.overreach-.092*d.checked-.105*d.knock+.093*d.winded;
+      twist+=.236*d.knock-.085*d.cover-.261*d.overreach+.177*d.checked;
+      if(d.stroke){
+        lean+=d.stroke.lean;
+        twist+=d.stroke.twist;
+      }
+      if(d.form){
+        lean+=d.form.lean*d.windup;
+        twist+=d.form.twist*d.windup;
+      }
+      lean+=(d.counter?.lean??-.09)*d.chamber+(d.move===2?-.155:.045)*d.chain;
+      twist+=(d.counter?.turn??.11)*d.chamber-(d.counter?.turn||0)*d.riposte*.49+
+        (d.guard?.347:d.move===0?-.302:.17)*d.chain;
+    }
     if(a.kind==='archer'){
       const c=fract(a.draw);
       r.lift=a.shoot*(.12+.88*ease(0,.255,c)*(1-ease(.76,1,c)));
@@ -473,7 +546,7 @@ function battleRig(T){
       if(deferred)queueLegs(a,r);
       else legs(a,r,floor);
     }
-    const breath=.005*Math.sin(time*2+a.seed*TAU);
+    const breath=.005*Math.sin(time*2+a.seed*TAU)+.015*(a.duel?.winded||0)*Math.sin(time*3.465+a.seed*TAU);
     r.root.copy(P.base).add(r.pelvis);
     r.root.x+=.009*walk-.023*hit*a.hitSide;
     r.root.y+=breath;
@@ -481,9 +554,26 @@ function battleRig(T){
     r.chest.copy(rot(-lean,twist,bank));
     write(0,P.base,r.chest,r.root);
     const glance=(.058*Math.sin(time*1.44+a.seed*TAU)+.132*(variant-.5))*(1-.86*a.melee);
-    const head=rot(-lean*.3+.072*hit+breath,.19*twist+glance,.41*bank-.061*hit*a.hitSide);
+    // Counter-rotate at the neck so the eyes keep tracking the opposite
+    // rider while the shoulder winds back for the second stroke.
+    const look=a.duel?Math.atan2(foe.z-a.z,foe.x-a.x)-a.h:0;
+    const gaze=a.duel?-.79*Math.atan2(Math.sin(look),Math.cos(look))+.13*twist:.19*twist;
+    const nod=a.duel?a.duel.nod+.27*a.duel.winded+.17*a.duel.overreach-.105*a.duel.checked:0;
+    const head=rot(-lean*.3+.072*hit+breath+(a.duel?.lift||0)*.13-.349*nod,gaze+glance,.41*bank-.061*hit*a.hitSide);
     const neck=point(P.neck,P.base,r.chest,r.root);
     write(11,P.neck,head,neck);
+    if(horse&&a.leader){
+      // The clasp follows the shoulders exactly, the hem hangs under
+      // gravity. A full torso rotation would drive it through the mount.
+      const pin=v(0,1.947,.135),pinAt=point(pin,P.base,r.chest,r.root);
+      const d=a.duel;
+      const cloth=rot(lean*.055-.043*a.gait+.085*hit,
+        .196*twist-.196*a.bank+.179*(d?.wheel||0),.21*bank);
+      write(17,pin,cloth,pinAt);
+      const crest=v(0,2.352,.038),base=point(crest,P.neck,head,neck);
+      const flex=rot(.076*hit-.106*a.gait+.08*(d?.flutter||0),-.22*a.bank-.094*twist,.054*walk);
+      write(22,crest,q().copy(head).multiply(flex),base);
+    }
     world(a,point(v(0,.122,-.03),O,head,neck),r.head);
     world(a,point(v(0,.354,0),O,r.chest,r.root),r.breast);
     world(a,r.root,r.belt);
@@ -497,7 +587,7 @@ function battleRig(T){
     }
     r.ward+=(ward-r.ward)*(1-Math.exp(-dt*26));
     if(a.kind==='archer')archery(a,r);
-    else if(!deferred)guard(a,r,time);
+    else if(!deferred&&!a.duel?.stroke?.grasp)guard(a,r,time);
   }
 
   // Ray parameters are in [0,1] on the current segment. Test the shield
@@ -693,14 +783,14 @@ function battleRig(T){
     grip.lerp(v(.481,2.138,-.182),show);
     grip.add(r.pelvis);
     const recover=(.39+.16*variant)*melee*(1-cut)*(1-.87*a.charge);
-    const high=a.leader?.style===0?1:fract(a.seed*9.3+a.serial*.391)>.62?.77:0;
+    const high=a.leader?.style===0||a.leader?.style===3?1:fract(a.seed*9.3+a.serial*.391)>.62?.77:0;
     const arc=high*wind*(1-a.charge);
     grip.y+=.219*arc;grip.x+=.047*arc;
     const lift=(horse?.137:.087)+recover+.297*arc;
     const idle=-.071+.064*variant+.017*Math.sin(time+a.seed*6)+.032*beat;
     const angle=mix(idle,-Math.PI/2+lift+.108*wind-.089*cut+.218*a.rebound,carry)-.44*show;
     const dir=r.dir.set(.017-.034*a.inward+.058*show+.179*arc,Math.cos(angle),Math.sin(angle)).normalize();
-    const weapon=horse?(a.leader?.style===0?2.53:a.leader?2.58:2.57):2.77;
+    const weapon=horse?(a.leader?.reach??(a.leader?.style===0?2.53:a.leader?2.58:2.57)):2.77;
     let slide=0;
     if(b&&carry>.05){
       const target=b.rig.shield?b.rig.block:b.rig.breast;
@@ -728,7 +818,104 @@ function battleRig(T){
       grip.lerp(v(.414,1.89,-.302).add(r.pelvis),r.ward);
       dir.lerp(v(-.439,.013,-.899),r.ward).normalize();
     }
-    r.slide+=(slide-r.slide)*(1-Math.exp(-dt*22));
+    if(a.duel){
+      // Place both shafts on the same contact point. Solve the bracing
+      // hand afterwards, once the final line of the weapon is known.
+      const {guard,gather,lock,fake,cross,tell,hint,rest,form,windup,riposte,
+        chain,counter,chamber,second,lift,roll,stroke,force,miss}=a.duel;
+      // Lower the idle pole into view. Grip it nearer the head so the
+      // two points stay separated even before a cue has been revealed.
+      dir.lerp(v(.048,.54+.052*variant+.014*Math.sin(time*1.3+a.seed*6),-.84),rest*(1-show)).normalize();
+      slide+=.32*rest*(1-show);
+      if(a.duel.retire){
+        const lower=a.duel.retire;
+        grip.lerp(v(.437,1.688+.012*Math.sin(time*2),-.228).add(r.pelvis),lower);
+        dir.lerp(v(.126,.142-.085*a.duel.nod,-.982),lower);
+        slide+=.343*lower;
+      }
+      if(tell){
+        // Three distinct starting silhouettes. The weapon drops for a
+        // thrust, rises across the body for a block, or draws back.
+        const aim=hint===0?v(.04,.12,-.99):hint===1?v(-.34,.54,-.77):v(.12,.92,-.37);
+        dir.lerp(aim,tell).normalize();
+        grip.z+=(hint===2?.19:-.07)*tell;
+        grip.y+=(hint===1?.19:-.045)*tell;
+      }
+      if(guard){
+        const brace=wind*(1-lock);
+        dir.lerp(v(-.36,.45,-.81),brace).normalize();
+        grip.y+=.178*brace;grip.z-=.11*brace;
+      }
+      grip.y+=(guard?.17:-.095)*lock+.13*fake;
+      grip.x+=.065*fake;
+      dir.y-=.42*fake;dir.x+=.11*fake;
+      const rebound=a.duel.follow*(.34+.27*a.flinch);
+      dir.x+=.112*gather;dir.y+=rebound;
+      if(stroke){
+        grip.x+=stroke.x;grip.y+=stroke.y;grip.z+=stroke.z;
+        dir.lerp(v(...stroke.aim),stroke.set);
+        dir.x+=stroke.yaw;dir.y+=stroke.pitch;
+        if(stroke.cradle){
+          const rise=stroke.aim[1];
+          grip.lerp(v(.36,1.829+.118*rise,-.173).add(r.pelvis),stroke.cradle);
+          dir.lerp(v(-.75-.097*rise,.78*rise,-.526),stroke.cradle);
+        }
+      }
+      if(form){
+        grip.y+=form.lift*windup;
+        grip.z+=form.draw*windup;
+        if(windup)dir.lerp(v(...form.aim),windup);
+      }
+      if(chain){
+        const amount=chain*(1-.61*windup);
+        if(guard){
+          dir.lerp(v(.075,.06,-.994),amount*.71);
+          grip.y-=.169*amount;grip.z+=.125*amount;
+        }else if(a.duel.move===0){
+          dir.lerp(v(-.29,.689,-.66),amount);
+          grip.y+=.116*amount;grip.z+=.076*amount;
+        }else{
+          dir.lerp(v(.024,.29,-.95),amount*.76);
+          grip.z+=.218*amount;
+        }
+      }
+      // Drive a successful thrust from the shoulder, brace a block
+      // higher, or roll underneath the guard on a feint. A mistimed
+      // stroke checks short and has to be recovered before contact.
+      grip.y+=(guard?.094:-.051)*force-.098*miss;
+      grip.z-=(guard?.036:.107)*force-.088*miss;
+      dir.y+=((guard?.198:-.087)*force-.232*miss)*(1-lock);
+      dir.x+=.094*miss*(1-lock);
+      grip.y+=.142*lift;grip.x+=.114*roll;
+      dir.y+=lift;dir.x+=.35*roll;
+      if(chamber){
+        grip.y+=(counter?.lift??.15)*chamber;
+        grip.z+=(counter?.draw??.08)*chamber;
+        dir.lerp(counter?v(...counter.aim):v(-.177,.58,-.796),chamber);
+      }
+      grip.y+=.076*second-.161*riposte-.16*Math.abs(a.duel.crush);
+      grip.y+=.101*a.duel.cover+.08*a.duel.knock-.122*a.duel.overreach;
+      grip.z+=.047*a.duel.checked+.073*a.duel.secondHit;
+      dir.y+=(.235*a.duel.knock-.266*a.duel.overreach)*(1-lock);
+      dir.x-=.174*a.duel.secondHit*(1-lock);
+      grip.z-=.133*riposte;
+      reachGrip(r,r.P.shR,grip);
+      // Set the crossing on the steel beyond the tassels. Choke up on
+      // the shaft until both horses have separated on the release.
+      const target=local(a,cross).sub(grip);
+      const length=target.length()-.09+(guard?.47:.42)*lock;
+      dir.normalize().lerp(target.normalize(),lock).normalize();
+      slide=mix(slide,clamp(weapon-length,0,1.48),gather);
+      // Neither palm slides while both fists are closed on the haft.
+      if(stroke?.cradle)slide=mix(slide,.256,stroke.cradle);
+      if(a.duel.form?.overhead){
+        // Draw the butt down for leverage before extending into the cut.
+        slide=Math.max(slide,.72*windup);
+      }
+      // These curves already include gathering, bracing and release.
+      // A temporal filter here makes the blade creep past a paused bind.
+      r.slide=slide;
+    }else r.slide+=(slide-r.slide)*(1-Math.exp(-dt*22));
     r.length=weapon;r.exposed=weapon-r.slide;
   }
 
@@ -797,7 +984,7 @@ function battleRig(T){
     // permits. Otherwise a raised spear can stick through the terrain.
     return r.length-clamp((r.right.y-.029)/Math.max(.1,r.dir.y)-1.012,0,1.53);
   }
-  function propose(a,time,dt){
+  function propose(a,time,dt,floor){
     vi=qi=0;
     const r=a.rig;
     r.lastGrip.copy(r.grip);r.lastTip.copy(r.tip);r.lastDir.copy(r.dir);
@@ -807,7 +994,7 @@ function battleRig(T){
     // Bound the rotation in joint space, independent of the speed of
     // the mount. Retargeting across the ranks must not whip the point
     // across a neighbour in a single frame.
-    if(r.ready&&dt>0){
+    if(!a.duel&&r.ready&&dt>0){
       const rate=a.horse||a.kind==='spear'?6.83:a.kind==='archer'?12.6:17;
       const dot=clamp(r.lastDir.dot(r.dir),-1,1),angle=rate*dt;
       const speed=a.horse?3.8:a.kind==='archer'?6.45:5.64;
@@ -819,7 +1006,7 @@ function battleRig(T){
       }
       r.exposed=clamp(r.exposed,r.lastLength-6.5*dt,r.lastLength+6.5*dt);
     }
-    clearAllies(a,r,dt);
+    if(!a.duel)clearAllies(a,r,dt);
     if(r.held){
       const block=1-ease(.013,a.blocked?.186:.177,time-r.at);
       r.dir.lerp(r.lockedDir,block).normalize();
@@ -830,10 +1017,59 @@ function battleRig(T){
       // The hand and the butt pass outside the breastplate. Forbid
       // aiming back through the bearer when another rider cuts across.
       const cross=a.horse?ease(1.78,1.87,r.right.y+.63*r.dir.y):0;
-      r.dir.x=clamp(r.dir.x,-.222-.216*cross,.148);r.dir.normalize();
+      r.dir.x=clamp(r.dir.x,-.222-.216*cross-.49*(a.duel?.stroke?.cradle||0),.148);r.dir.normalize();
       r.right.x=Math.max(r.right.x,(a.horse?.353:.269)+Math.max(0,r.dir.x)*.46);
       r.right.y=Math.max(r.right.y,1.012*r.dir.y+.034);
+      if(a.duel){
+        // The ferrule clearance above may have shifted the hand further
+        // out. Preserve the new lateral offset and yield at the elbow.
+        const shoulder=point(r.P.shR,r.P.base,r.chest,r.root);
+        const dx=r.right.x-shoulder.x,dy=r.right.y-shoulder.y,dz=r.right.z-shoulder.z;
+        const span=dy*dy+dz*dz,limit=.602**2-dx*dx;
+        if(span>limit&&span>0){
+          const k=Math.sqrt(Math.max(0,limit)/span);
+          r.right.y=shoulder.y+k*dy;r.right.z=shoulder.z+k*dz;
+        }
+        // Resolve the final line from the constrained hand. A residual
+        // clearance offset from the backswing must not pull the edge off
+        // the bind, especially after a wheel on the hindquarters.
+        const settle=ease(.79,.995,a.duel.lock);
+        if(settle){
+          const target=local(a,a.duel.cross).sub(r.right).normalize();
+          r.dir.lerp(target,settle).normalize();
+        }
+        // The two duel lanes are clear of allies. On the backswing it
+        // is the rider's own haunches that can catch the long ferrule.
+        // Rotate the haft out around the palm without a last-frame bias.
+        if(r.dir.x>0){
+          const out=v().subVectors(r.right,local(a,r.croup));
+          const along=out.dot(r.dir);
+          if(along>.1){
+            const gap=.32-out.addScaledVector(r.dir,-along).length();
+            if(gap>0){
+              // While the edges are bound, yield at the elbow instead
+              // of pulling the tip away from the opposing blade.
+              if(settle){
+                const room=Math.sqrt(Math.max(0,.602**2-span))-dx;
+                const shift=Math.min(.9*gap*settle,Math.max(0,room));
+                const reach=local(a,a.duel.cross).distanceTo(r.right);
+                r.right.x+=shift;
+                r.dir.x-=shift/Math.max(.1,reach);
+              }
+              r.dir.x-=1.1*gap/along*(1-settle);
+              r.dir.normalize();
+            }
+          }
+        }
+      }
       r.exposed=Math.max(r.exposed,minPoint(r));
+      if(a.duel&&floor&&r.dir.y>.39){
+        // The actual ground under a raised pole can sit higher than
+        // the horse. Feed the shaft forward through the palm to clear it.
+        world(a,butt.copy(r.right).addScaledVector(r.dir,r.exposed-r.length-.95),butt);
+        const lift=floor(butt.x,butt.z)+.105-butt.y;
+        if(lift>0)r.exposed=Math.min(r.length,r.exposed+lift/(a.scale*r.dir.y));
+      }
     }
     world(a,r.right,r.grip);
     world(a,v().copy(r.right).addScaledVector(r.dir,r.exposed),r.tip);
@@ -909,6 +1145,28 @@ function battleRig(T){
     }
     world(a,v().copy(r.right).addScaledVector(r.dir,r.exposed),r.tip);
   }
+  // The rider has two free joints where the archer carries a bowstring.
+  // Run the knotted section along the pole, then let the loose ends hang
+  // from a second hinge. Both joints share the seam below the ferrule.
+  function silk(a,r,hand,at,time){
+    const stem=(a.leader.socket??1.97)-.061;
+    const root=v().copy(hand).addScaledVector(Y,stem);
+    const knot=v().copy(at).addScaledVector(r.dir,stem);
+    const angle=time*6.2+a.seed*5,gravity=v(.054*Math.sin(angle),1,-.06);
+    const d=a.duel;
+    if(d){
+      gravity.x+=.25*d.roll+.092*d.fake-.129*a.sideStep;
+      gravity.y+=d.flutter;
+      gravity.z-=.155*a.travel+.55*d.cut+.25*d.flutter-.34*d.chamber;
+    }else gravity.z-=.23*a.gait+.49*a.charge;
+    gravity.y=Math.max(.23,gravity.y);
+    const close=v().copy(r.dir).multiplyScalar(.88).addScaledVector(gravity,.37).normalize();
+    const end=v().copy(gravity).addScaledVector(close,.21).normalize();
+    const fixed=q().setFromUnitVectors(Y,close);
+    write(15,root,fixed,knot);
+    root.y-=.122;knot.addScaledVector(close,-.122);
+    write(16,root,q().setFromUnitVectors(Y,end),knot);
+  }
   function finish(a,time,dt,onImpact){
     vi=qi=0;row=a.row;
     const r=a.rig,b=a.foe,pole=a.horse||a.kind==='spear';
@@ -937,16 +1195,26 @@ function battleRig(T){
       }
     }
     const orientation=q().setFromUnitVectors(Y,r.dir);
+    if(a.duel){
+      if(a.duel.stroke?.grasp)guard(a,r,time);
+      // Roll the forearm to receive on the flat and turn the edge back
+      // into the cut. The weapon and the fingers use the same rotation.
+      const d=a.duel;
+      const roll=(d.guard?.61:-.31)*a.wind-.52*d.fake+.68*d.roll+.27*d.lift+
+        .74*d.chamber-.25*d.riposte-.48*(d.form?.twist||0)*d.windup;
+      orientation.multiply(rot(0,roll+(d.stroke?.roll??0)+.217*d.force-.31*d.miss+.35*d.cover-.314*d.knock,0));
+    }
     // The dao mesh is authored at a carrying angle. Undo that angle
     // for the weapon only. The fingers wrap the hilt in its local frame.
     const wrist=pole?orientation:q().copy(orientation).multiply(rot(.55));
     const at=v().copy(r.right).addScaledVector(r.dir,r.exposed-r.length);
     write(a.kind==='archer'?22:5,hand,wrist,at);
+    if(a.horse&&a.leader)silk(a,r,hand,at,time);
     if(a.kind==='archer'){
       const draw=ease(.022,.28,a.sidearm),lift=r.lift;
       const handAngle=rot(-.15*lift,.17*lift,-.86*lift).slerp(orientation,draw);
       arm(r,true,r.fingers.lerp(r.right,draw),handAngle,v(.77,-.81+1.09*lift,.81));
-    }else arm(r,true,r.right,orientation,v(.71+.4*a.wind,-.76+.58*a.wind,.62));
+    }else arm(r,true,r.right,orientation,v(.71+.4*a.wind,-.76+.58*a.wind+(a.duel?.stroke?.elbow??0),.62));
     r.ready=true;r.previous.copy(r.right);
   }
   function update(bodies,time,dt,floor,onImpact){
@@ -957,7 +1225,7 @@ function battleRig(T){
       if(batch&&queued===batch.capacity)finishLegs(time);
     }
     if(queued)finishLegs(time);
-    for(let i=0;i<bodies.length;i++)propose(bodies[i],time,dt);
+    for(let i=0;i<bodies.length;i++)propose(bodies[i],time,dt,floor);
     if(dt)for(let i=0;i<bodies.length;i++){
       const a=bodies[i],b=a.foe;
       if(a.striking&&b&&(!b.striking||a.row<b.row))parry(a,b,time,dt,onImpact);
@@ -965,7 +1233,7 @@ function battleRig(T){
     for(let i=0;i<bodies.length;i++)finish(bodies[i],time,dt,onImpact);
     texture.needsUpdate=true;
   }
-  return {texture,rest,update,trace,intercept,pinned,straps,slots,capture,useKernel,
+  return {texture,rest,update,trace,intercept,pinned,straps,slots,capture,useKernel,hooves:hocks.map(h=>h.toe),
     get backend(){return batch?'moonbit':'js'},reset(){recorded=0}};
 
 }

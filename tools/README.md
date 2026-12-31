@@ -45,6 +45,16 @@
 
 `node --test tests/battle-camera.test.js` 检查地形拾取、缩放落点、转向、视野范围和键盘速度。运行 `node tests/battle-camera.cjs` 在 Chrome 演武场检查鼠标、触控板事件、触屏、键盘、小地图和布阵指令。测试会记录演武页面发出的命令，确认转镜或双指操作没有误发军令。
 
+`node tests/duel.cjs` 会在独立存储中实测 `play.html?duel=1#演武` 和战役单挑，覆盖触屏、暂停画面、交锋音效、战中读档、自动结算和纪事。`node tests/duel-practice.cjs` 检查点将、换边、练招链接、亲试、动作定位、转镜复位、拆招试演、暂停绘制与小屏布局。两者都可加 `--flat` 检查无 WebGL 时的战术图，用 `GAME_URL` 指向本机服务、`dist/` 网址或离线文件。`node --test tests/duel*.test.js` 检查结算、存档、落蹄与交锋点，还会逐帧比较播放和直接定位的骨骼矩阵。
+
+`src/battle/duel.js` 在模拟中结算每合。第一击写入战意损失和气力，若有第二击，将出招方、类型和待扣点数写入 `reply`。时钟越过 `timing.reply` 时只结算一次。`duel-replay.js` 从实战记录还原交锋前、两击之间和交锋后的状态。`duel-study.js` 调用 `study()` 在独立副本上推演到第二击的时刻，`rehearse()` 只播放这一合。
+
+`duel-roster.js` 和 `duel-training.js` 只在演武中提供换将和练招。打开 `play.html?duel=1&hero=赵云&foe=张郃&train=skill#演武` 可直接检查回马枪。`train` 接受 `thrust`、`guard`、`feint`、`counter`、`yield`、`lure` 和 `skill`。练连招时会先用同一套规则执行铺垫的上一合。
+
+`duel-motion.js` 定义起手、交锋、马步、收势和动作定位。`duel-scene.js` 负责机位、火星和临时军阵。`rig.js` 约束手腕、杆尾与马蹄，`nature.js` 更新落蹄处的草地。兵器、单蹄、发力、马嘶和军阵音效合在 `assets/audio/duel-fx.mp3`。替换时一并核对 `src/audio.js` 的音效分段和战场预加载测试。
+
+改动武将数值、绝技或拆招算法后，可用 `node tests/duel-roster.cjs` 在三档难度下遍历全名册，每对武将交换双方各打一场，逐合比对实战与拆招结果。脚本采用固定策略和种子，便于重现差异。
+
 ## 战马与鞍具
 
 在项目根目录运行 `node tools/import-horse.cjs /path/to/Meshy_AI_Horse_Model_20261226_image-to-3d-texture.glb`，转换依赖 `meshoptimizer@0.24.0` 和 `sharp@0.35.6`。脚本读取这匹无骨骼的静态马，校准四蹄、膝关节、飞节、头颈和马尾，输出 `assets/battle_horse*`，保留原件。替换原件需要重新校准绑定和 `src/battle/equipment.js` 里的鞍具尺寸。

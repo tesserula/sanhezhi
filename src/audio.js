@@ -12,12 +12,23 @@
   };
   // One mono reel of 720 ms slots. Level, cooldown, detune, first slot, count.
   const reel='market-fx',slot=.72;
+  // The duel cues share one preloaded file. Start and duration in
+  // seconds, followed by the number of consecutive takes if varied.
+  const duelReel='duel-fx';
+  const passes={
+    thrust:[.47,.42,.086,0,.48],sweep:[.54,.42,.065,.48,.72],
+    cheer:[.29,3,.038,1.2,1.44],whinny:[.22,5,.047,2.64,2.24],
+    glance:[.41,.23,.073,4.88,.36],haft:[.51,.44,.059,5.24,.88],
+    cleave:[.62,.27,.052,6.12,.84],bridle:[.24,.93,.062,6.96,.88],
+    clop:[.35,.117,.075,7.84,.4,3],
+    bellow:[.48,.98,.047,9.04,.8],grunt:[.34,.83,.063,9.84,.56]
+  };
   const samples={
     coins:[.91,.49,.047,0,3],cloth:[.74,.42,.079,3,2],pot:[.82,.39,.064,5,2],
     basket:[.75,.37,.052,7,2],earth:[.46,.13,.093,9,4],boards:[.54,.13,.084,13,3]
   };
   const beds=['crowd','vendors','awning','quay'];
-  const files=Object.fromEntries([...Object.keys(tracks),...Object.keys(cues),...beds,reel]
+  const files=Object.fromEntries([...Object.keys(tracks),...Object.keys(cues),...beds,reel,duelReel]
     .map(k=>[k,'assets/audio/'+k+'.mp3']));
   if(typeof module!=='undefined'){module.exports={files};return}
 
@@ -84,7 +95,7 @@
   }
   function warmEffects(){
     if(muted||!level.effects)return [];
-    return (field?['piece','drums','gong','volley','hooves','steel']:['piece','build','drums']).map(load);
+    return (field?['piece','drums','gong','volley','hooves','steel',duelReel]:['piece','build','drums']).map(load);
   }
   function prepareBattle(){
     const work=warmEffects();
@@ -249,13 +260,14 @@
     }catch(error){console.warn('声音设备不可用',error)}
   }
   function play(name,levelAtSource=1,pan=0){
-    const spatial=name==='volley'||name==='hooves'||name==='steel';
-    const sample=samples[name];
-    if(!ctx||doc.hidden||muted||!level.effects||(spatial&&field!=='active')||(sample&&!neighborhood()))return;
-    const now=ctx.currentTime,buffer=buffers.get(sample?reel:name);
+    const cut=passes[name],sample=samples[name];
+    const spatial=!!cut||name==='volley'||name==='hooves'||name==='steel';
+    const muster=field==='deployment'&&(name==='whinny'||name==='cheer');
+    if(!ctx||doc.hidden||muted||!level.effects||(spatial&&!muster&&field!=='active')||(sample&&!neighborhood()))return;
+    const now=ctx.currentTime,buffer=buffers.get(cut?duelReel:sample?reel:name);
     const key=name==='earth'||name==='boards'?'step':name;
     if(!buffer||voices.size>=10||now<(recent.get(key)||0))return;
-    const [amount,interval,variation]=sample||cues[name];
+    const [amount,interval,variation]=cut||sample||cues[name];
     recent.set(key,now+interval);
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=buffer;
@@ -272,7 +284,8 @@
     source.onended=()=>{
       source.disconnect();gain.disconnect();stereo?.disconnect();voices.delete(voice);
     };
-    if(sample)source.start(now,(sample[3]+Math.floor(Math.random()*sample[4]))*slot,slot);
+    if(cut)source.start(now,cut[3]+(cut[5]?Math.floor(Math.random()*cut[5])*cut[4]:0),cut[4]);
+    else if(sample)source.start(now,(sample[3]+Math.floor(Math.random()*sample[4]))*slot,slot);
     else source.start();
   }
 

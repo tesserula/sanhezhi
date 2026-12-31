@@ -10,9 +10,10 @@ function createBattlefield(canvas){
   const UP=new T.Vector3(0,1,0),SUN=new T.Vector3(-56,61,-139).normalize();
   const shadowRight=new T.Vector3().crossVectors(UP,SUN).normalize();
   const shadowAxes=[shadowRight,new T.Vector3().crossVectors(SUN,shadowRight)];
-  let renderer,scene,camera,context,sky,sun,hemi,nature,troops,kit,post;
+  let renderer,scene,camera,context,sky,sun,hemi,bounce,nature,troops,kit,post;
   let rain,dust,arrows,marks,skyUniforms,glints,deploying=false;
-  let motion;
+  let motion,duelView,sparks;
+  const duels=battleDuel();
   const units=new Map(),dead=new Map(),focus=new T.Vector3();
   const {SCALE,toWorld,hash,seedFor,capture,gather}=battleActors(units,
     (view,u,i)=>cam.tracking===u.id&&view.spots.length&&i===trackedSlot(view),
@@ -280,7 +281,7 @@ function createBattlefield(canvas){
     hemi=new T.HemisphereLight(0xc8defd,0xa78f7a,1.38);
     // Broad cool bounce from the clear side of the sky, for the dark
     // side of helmets and shields. Only the sun casts a shadow map.
-    const bounce=new T.DirectionalLight(0xc6e2ff,.89);
+    bounce=new T.DirectionalLight(0xc6e2ff,.89);
     bounce.position.set(.98,.37,.46);scene.add(bounce);
     sun=new T.DirectionalLight(0xffdfae,3.12);sun.castShadow=true;
     sun.shadow.mapSize.set(4096,4096);sun.shadow.camera.near=20;sun.shadow.camera.far=760;
@@ -457,6 +458,7 @@ function createBattlefield(canvas){
     dust.userData={n:N,pos:new Float32Array(N*3),vel:new Float32Array(N*3),life:new Float32Array(N),max:new Float32Array(N).fill(1),size:new Float32Array(N),next:0};
 
     glints=makeGlints();
+    sparks=duelSparks(T);scene.add(sparks.mesh);
     arrows=new T.InstancedMesh(arrowGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:0,side:T.DoubleSide}),900);
     arrows.instanceMatrix.setUsage(T.DynamicDrawUsage);arrows.count=0;arrows.frustumCulled=false;scene.add(arrows);
 
@@ -528,6 +530,7 @@ function createBattlefield(canvas){
     const f=side==='a'?battle.attacker?.f:battle.defender?.f;
     const fac=typeof F!=='undefined'?F[f]:typeof G!=='undefined'?G.factions?.[f]:null;
     const ally=side===battle.playerSide;
+    if(battle.practiceFlags?.[side])return {hex:ally?'#2f6f58':'#9c3b30',glyph:battle.practiceFlags[side],ally};
     return {hex:fac?.color||(ally?'#2f6f58':'#9c3b30'),glyph:fac?.name||(side==='a'?'攻':'守'),ally};
   }
   const flagGeo=new T.PlaneGeometry(1.18,2.15,14,8).translate(.59,-1.08,0);
@@ -537,7 +540,7 @@ function createBattlefield(canvas){
   const poleMat=new T.MeshStandardMaterial({color:0x4a3222,roughness:.8});
   const tipMat=new T.MeshStandardMaterial({color:0xc8a65a,roughness:.35,metalness:.85});
   const tasselMat=new T.MeshStandardMaterial({color:0x9c1f18,roughness:.9});
-  function flagMaterial(look,type){
+  function flagMaterial(look,type,phase){
     const c=document.createElement('canvas');c.width=128;c.height=256;
     const draw=()=>{
       const g=c.getContext('2d');g.clearRect(0,0,128,256);
@@ -549,7 +552,9 @@ function createBattlefield(canvas){
       g.strokeStyle=dark;g.lineWidth=8;g.strokeRect(4,4,96,226);
       g.strokeStyle='#e7cd8a';g.lineWidth=2;g.strokeRect(12,12,80,210);
       g.fillStyle='#f3e4b4';g.textAlign='center';g.textBaseline='middle';
-      g.font='86px Brush, "Songti SC", "Noto Serif SC", serif';g.fillText(look.glyph,52,96);
+      const chars=Array.from(look.glyph),size=chars.length===1?86:Math.floor(135/chars.length);
+      g.font=size+'px Brush, "Songti SC", "Noto Serif SC", serif';
+      chars.forEach((glyph,i)=>g.fillText(glyph,52,91+(i-.5*(chars.length-1))*size,82));
       g.beginPath();g.arc(52,186,22,0,Math.PI*2);g.fillStyle=dark;g.fill();
       g.fillStyle='#f3e4b4';g.font='30px Brush, "Songti SC", serif';
       g.fillText({spear:'枪',sword:'刀',archer:'弓',cavalry:'骑'}[type]||'军',52,188);
@@ -563,7 +568,7 @@ function createBattlefield(canvas){
     };
     draw();
     const tex=new T.CanvasTexture(c);if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-    const seed={value:Math.random()*6};
+    const seed={value:phase};
     const m=new T.MeshStandardMaterial({map:tex,side:T.DoubleSide,roughness:.78,metalness:0,alphaTest:.5});
     m.onBeforeCompile=sh=>{
       sh.uniforms.uTime=troops.clock;sh.uniforms.uSeed=seed;
@@ -579,17 +584,9 @@ function createBattlefield(canvas){
     m.customProgramCacheKey=()=>'bf-flag';
     return m;
   }
-  function regalia(commander){
-    const id=commander.hero>=0?commander.hero:commander.unit==='a3'?302:303;
-    const style=(id*7+1)%3;
-    // These are stock faces with a consistent appearance across saves.
-    const face=[217,218,219,248].includes(id)?0:1+(id*5+2)%8;
-    const beard=face===3||face===7?2:face===2||face===4?1:0;
-    return {style,face,beard};
-  }
   function makeUnit(u,look,commander){
     const cav=u.type==='cavalry',kind=cav?'rider':u.type;
-    const ranks=battleRanks(u),shown=ranks.cap,leader=cav&&commander?regalia(commander):null;
+    const ranks=battleRanks(u),shown=ranks.cap,leader=cav&&commander?battleRegalia(commander):null;
     const seed=seedFor(u);
     const sphere=new T.Sphere(new T.Vector3(),1);
     // Pack by individual distance. Slot numbers, faces and gait stay
@@ -628,7 +625,7 @@ function createBattlefield(canvas){
       faces[i]=i===0&&leader?(leader.face+.18+.62*hash(commander.hero+13))/9:face;
       const v=.84+.22*hash(i*1.3+seed);
       colors.push([v*(1+(hash(i+seed)-.5)*.1),v*(1+(hash(i*2.1+seed)-.5)*.08),v*(1+(hash(i*3.7+seed)-.5)*.12)]);
-      if(cav)mounts.push(i===0&&leader?[[.33,.097,.038],[.084,.061,.052],[1,.97,.91]][leader.style]:
+      if(cav)mounts.push(i===0&&leader?leader.coat:
         coats[Math.floor(hash(i*4.1+seed)*coats.length)]);
     }
     const mark=new T.Group(),ringGeo=new T.BufferGeometry(),RING=72,ringIdx=[];
@@ -639,7 +636,7 @@ function createBattlefield(canvas){
       depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,fog:false}));
     ring.renderOrder=3;ring.frustumCulled=false;mark.add(ring);scene.add(mark);
     mark.userData.ring=ring;
-    const banner=new T.Group(),flag=new T.Mesh(flagGeo,flagMaterial(look,u.type));
+    const banner=new T.Group(),flag=new T.Mesh(flagGeo,flagMaterial(look,u.type,6*hash(seed+41)));
     flag.position.y=6.28;flag.scale.set(1.43,1.35,1);
     const pole=new T.Mesh(poleGeo,poleMat);pole.castShadow=true;
     banner.add(pole,new T.Mesh(tipGeo,tipMat),new T.Mesh(tasselGeo,tasselMat),flag);scene.add(banner);
@@ -694,7 +691,7 @@ function createBattlefield(canvas){
     const spots=view.spots,n=spots.length,cav=view.cav,rout=u.state==='rout';
     const fighting=u.engaged&&!rout,firing=u.firing&&!rout,walking=view.speed>.35;
     view.fight+=((firing?1:0)-view.fight)*Math.min(1,dt*8);
-    const tracked=n&&cam.tracking===u.id&&cam.dist<14?view.actors[trackedSlot(view)]:null;
+    const tracked=!view.ceremony&&n&&cam.tracking===u.id&&cam.dist<14?view.actors[trackedSlot(view)]:null;
     for(const group of view.batches)group.count=0;
     let extent=0;
     for(let i=0;i<n;i++){
@@ -714,7 +711,7 @@ function createBattlefield(canvas){
       const group=close?(view.close||view.mountClose):view.batches[lead?2:near?0:1],slot=group.count++;
       // Blend only during the crossing, never leave a stationary
       // fighter translucent at the edge of the view.
-      const hide=obstruction(a);
+      const hide=view.ceremony?0:obstruction(a);
       const mix=Math.min(1,dt*16);
       a.fade=hide?1:dt>0?Math.max(0,(a.fade||0)-mix):0;
       group.fade.setX(slot,a.fade);
@@ -723,7 +720,10 @@ function createBattlefield(canvas){
       if(cav)group.horse.instanceColor.array.set(view.mounts[index],3*slot);
       const pose=a.kind==='archer'?a.shoot-a.melee:a.melee;
       group.anim.setXYZW(slot,a.phase,a.gait,pose,a.seed);
-      group.action.setXYZW(slot,a.row,a.charge*a.open,a.kind==='archer'?a.draw:a.signal,a.beat);
+      // A normal strike is in [0,1]. The extra interval carries the
+      // jaw opening during a short effort without another attribute.
+      const beat=a.duel ? (a.duel.cry?1+a.duel.cry:.39*a.duel.strain) : a.beat;
+      group.action.setXYZW(slot,a.row,a.charge*a.open,a.kind==='archer'?a.draw:a.signal,beat);
     }
     for(const group of view.batches){
       const {man,horse,count}=group;
@@ -738,14 +738,14 @@ function createBattlefield(canvas){
     }
     const span=Math.max(6,spots.span||12),depth=Math.max(4,spots.depth||6);
     view.sphere.center.set(p.x,y+2,p.z);view.sphere.radius=Math.sqrt(extent)+5;
-    if(n>0&&(walking||fighting)){
+    if(!view.ceremony&&n>0&&(walking||fighting)){
       view.stampT+=dt;
       if(view.stampT>.18){nature.stamp(p.x,p.z,view.heading,spots,cav,fighting);view.stampT=0}
     }
     const ring=view.mark.userData.ring;
     const command=view.leader&&view.ally&&view.commander.present&&(selected||view.commander.active);
     ring.material.opacity=(command?.52:selected?.58:0)*Math.max(0,Math.min(1,(cam.dist-19)/46));
-    ring.visible=!cam.clean&&ring.material.opacity>0&&n>0;
+    ring.visible=!view.ceremony&&!cam.clean&&ring.material.opacity>0&&n>0;
     if(ring.visible){
       /* An ellipse band draped on the ground around the ranks. */
       const A=command?view.commander.radius*SCALE:Math.max(5.5,depth*.62+2.2),B=command?A:Math.max(8,span*.5+2.2),w=command?1.15:selected?.55:.4,arr=ring.geometry.attributes.position.array,segs=arr.length/6-1;
@@ -761,7 +761,7 @@ function createBattlefield(canvas){
     }
     view.banner.position.set(p.x-fx*(depth*.5-1),heightAt(p.x-fx*(depth*.5-1),p.z-fz*(depth*.5-1))-.1,p.z-fz*(depth*.5-1));
     view.flag.rotation.y=Math.atan2(-right.z,right.x);
-    view.banner.visible=u.count>0;
+    view.banner.visible=n>0;
     for(let i=0;i<view.wings.length;i++){
       const wing=view.wings[i];
       wing.visible=n>=60&&span>23&&!rout;
@@ -801,8 +801,9 @@ function createBattlefield(canvas){
   }
   // Distance is measured in world metres. Project onto the camera's right
   // axis, so turning around also swaps the apparent sides of the fighting.
-  const sounds=['volley','hooves','steel'].map(name=>({name,level:0,pan:0}));
+  const sounds=['volley','hooves','steel','clop','haft','glance','cleave'].map(name=>({name,level:0,pan:0}));
   const [volleySound,hoofSound,metalSound]=sounds;
+  const duelSound=Object.fromEntries(sounds.map(s=>[s.name,s]));
   function soundAt(cue,p,strength=1){
     const dx=p.x-camera.position.x,dz=p.z-camera.position.z;
     const dy=(p.y??0)-camera.position.y;
@@ -890,11 +891,15 @@ function createBattlefield(canvas){
       depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
     mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
     let next=0;
-    function hit(a,b,p,part,force){
+    function hit(a,b,p,part,force,foley){
+      if(foley){
+        for(const [cue,gain] of foley)soundAt(duelSound[cue],p,gain);
+        return;
+      }
       if(force<.43||part==='mount')return;
       const metal=part==='parry'||part==='armour';
       if(metal||part==='shield')soundAt(metalSound,p,Math.min(1,force)*(metal?1:.54));
-      if(a.tight>.69||camera.position.distanceToSquared(p)>55*55)return;
+      if(a.duel||a.tight>.69||camera.position.distanceToSquared(p)>55*55)return;
       const key=a.seed*375.61+a.serial*31.43;
       if(!metal&&hash(key)<.59)return;
       const count=part==='parry'?7:metal?4:2;
@@ -930,17 +935,24 @@ function createBattlefield(canvas){
   }
 
   function emitDust(view,info,dt){
-    if(!dt||!info.n||deploying)return;
+    if(!dt||!info.n||deploying&&!view.ceremony)return;
     const d=dust.userData;
     for(const a of view.actors){
       const r=a.rig;
-      if(!r.down||a.speed<.87)continue;
+      if(!r.down)continue;
+      const foot=31-Math.clz32(r.down),anchor=r.anchors[foot];
+      if(view.ceremony&&a.leader){
+        // Each step is a single clop. The long cavalry recording keeps
+        // playing through the bind if used for a one-horse start.
+        const touch=Math.min(.9,.33+.22*a.speed+.16*(foot<2));
+        soundAt(duelSound.clop,anchor,touch);
+      }
+      if(a.speed<.87)continue;
       // Fire on foot contact, including a sudden plant at the end of
       // a charge. Sample the background ranks to keep the fill cost low.
       const stride=Math.floor(fieldTime*7.83);
       const key=hash(stride+a.index*6.94+view.seed);
       if(!a.leader&&key>(a.near?.64:view.cav?.097:.029))continue;
-      const foot=31-Math.clz32(r.down),anchor=r.anchors[foot];
       const x=anchor.x,z=anchor.z;
       const wind=hash(stride*4.73+a.index),power=Math.min(1,a.speed/(a.horse?10:5));
       if(terrain==='riverbank'&&Math.abs(x-riverX(z))<19&&riverLevel(z)>heightAt(x,z)){
@@ -991,6 +1003,31 @@ function createBattlefield(canvas){
     pos.needsUpdate=alpha.needsUpdate=size.needsUpdate=dust.geometry.attributes.spray.needsUpdate=true;
   }
 
+  // Present the duel in the field's existing scene, shader programs and
+  // instance buffers. Preserve the tactical camera and formation clock.
+  function switchDuel(enabled){
+    if(!!duelView===enabled)return false;
+    if(enabled){
+      duelView=battleDuelScene(units,cam,camera,focus,heightAt,troops.rig,(v,u,time,dt)=>{
+        const info=placeUnit(v,u,time,dt,false);
+        if(v.cav)emitDust(v,info,dt);
+      },glints.hit,()=>{dust.userData.life.fill(0);glints.reset()},sparks,nature.footing);
+    }else{
+      duelView.close();duelView=null;
+    }
+    for(const {mesh,body} of dead.values()){
+      mesh.visible=!enabled;
+      if(body)body.visible=!enabled;
+    }
+    arrows.visible=!enabled;
+    // Fill the shaded side of the armour using the existing light rig,
+    // without creating a new shader program on entering a duel.
+    bounce.intensity=enabled?1.52:.89;
+    if(enabled)bounce.position.set(-.26,.49,.97);
+    else bounce.position.set(.98,.37,.46);
+    dust.userData.life.fill(0);glints.reset();
+    return true;
+  }
   function frameUnits(groups){
     if(!groups.length)return;
     // Work in camera axes so F fits the ranks at either end of a rotated
@@ -1014,6 +1051,56 @@ function createBattlefield(canvas){
     if(u.type&&cam.dist<19)return frameUnits([u]);
     const p=toWorld(u.x,u.y);
     cam.focusAt(p.x,p.z,null,!!u.type);
+  }
+
+  function renderArmy(dt,battle,selection,switched){
+    cam.step(dt);
+    if(!cam.tracking)dressCamera();
+    const speed=battle?.phase==='deployment'?1:(battle?.speed??1);
+    dt*=speed;
+    if(battle&&!deploying&&dt>0){
+      const elapsed=battle.elapsed||0,drift=elapsed-combatTime-.102*speed;
+      const last=combatTime;
+      if(drift>1.1*speed)combatTime=elapsed-.102*speed;
+      else if(combatTime>0||drift>0)combatTime=Math.min(elapsed,combatTime+dt*(1+Math.max(-.14,Math.min(.14,drift*3))));
+      // After a long tab suspension sample the current army once.
+      // Never run seconds of collision passes on the first frame back.
+      dt=Math.min(.1*speed,Math.max(0,combatTime-last));
+    }
+    fieldTime+=dt;
+    const time=fieldTime;troops.clock.value=time;
+    if(battle){
+      motion.begin();
+      for(const view of units.values())gather(view,motion,dt,combatTime,deploying);
+      motion.step(dt,combatTime,deploying);
+      for(const a of motion.bodies){
+        a.y=heightAt(a.x,a.z);
+        a.signal=a.leader&&a.castAt!=null?Math.min(1,Math.max(0,(combatTime-a.castAt)/1.6)):0;
+        a.near=!!a.leader||(a.x-camera.position.x)**2+(a.z-camera.position.z)**2<24*24;
+      }
+      if(dt)for(const view of units.values())if(view.kind==='archer')sight(view,dt);
+      if(switched||dt||!motion.bodies[0]?.rig)troops.rig.update(motion.bodies,time,dt,heightAt,glints.hit);
+      subject=null;
+      if(cam.tracking)trackFront(dt);
+      for(const view of units.values()){
+        const u=view.state;
+        const info=placeUnit(view,u,time,dt,selection?.has(u.id));
+        view.span=info.span;view.depth=info.depth;
+        if(dt&&!deploying&&view.cav&&info.n&&info.walking)
+          soundAt(hoofSound,info.p,Math.min(1,view.speed/6));
+        emitDust(view,info,dt);
+        if(u.firing&&u.type==='archer')launch(view,info,time,dt);
+      }
+      stepArrows(time,dt);
+      if(dt&&!cam.user&&!cam.held&&battle.phase==='battle'){
+        const live=battle.groups.filter(u=>u.side===battle.playerSide&&u.count>0);
+        if(live.length){
+          const cx=live.reduce((n,u)=>n+u.x,0)/live.length,cy=live.reduce((n,u)=>n+u.y,0)/live.length;
+          const p=toWorld(cx,cy);focus.x+=(p.x-focus.x)*.012;focus.z+=(p.z-focus.z)*.012;
+        }
+      }
+    }
+    return dt;
   }
 
   return {
@@ -1074,7 +1161,7 @@ function createBattlefield(canvas){
       post?.setSize();
       dust.material.uniforms.scale.value=h*renderer.getPixelRatio()/(2*Math.tan(camera.fov*Math.PI/360));
     },
-    visible(value){canvas.style.display=value?'block':'none';if(!value){cam.cancel();cam.clean=false;cam.tracking=null}},
+    visible(value){canvas.style.display=value?'block':'none';if(!value){switchDuel(false);cam.cancel();cam.clean=false;cam.tracking=null}},
     point:groundPoint,
     home(battle){cam.home(battle?.playerSide,battle?.phase==='deployment')},
     reorient(battle){
@@ -1095,6 +1182,7 @@ function createBattlefield(canvas){
     sync(battle,selection,preview){
       if(!ready||!battle)return;
       if(battle.id!==battleId){
+        switchDuel(false);
         battleId=battle.id;fieldTime=combatTime=battle.elapsed||0;nature.reset();dust.userData.life.fill(0);flights.length=0;
         troops.rig.reset();glints.reset();
         for(const {mesh,body} of dead.values())for(const m of [mesh,body]){
@@ -1114,10 +1202,10 @@ function createBattlefield(canvas){
       const rainRange=525+Math.min(255,Math.max(0,cam.dist-60));
       scene.fog.far=(wet?rainRange:1200)+pullback;
       sun.color.setHex(wet?0xd2dfef:0xffd59a);sun.intensity=wet?.84:4.36;
-      hemi.intensity=wet?1.24:1.38;
+      hemi.intensity=duels.active(battle)?1.62:wet?1.24:1.38;
       if(post){post.grade.uSat.value=wet?.81:.96;post.grade.uWarm.value=wet?.06:.52}
       deploying=battle.phase==='deployment';
-      nature.deployment(deploying&&!cam.clean&&cam.dist>22?(battle.playerSide==='a'?1:-1):0);
+      nature.deployment(deploying&&!duels.active(battle)&&!cam.clean&&cam.dist>22?(battle.playerSide==='a'?1:-1):0);
       const seen=new Set(),looks={a:sideLook(battle,'a'),d:sideLook(battle,'d')};
       for(const u of battle.groups){
         seen.add(u.id);
@@ -1127,63 +1215,26 @@ function createBattlefield(canvas){
         capture(view,u,battle.elapsed||0,deploying);view.unit=u;
       }
       for(const [id,view] of units)if(!seen.has(id)){dropUnit(view);units.delete(id)}
-      previewOrder(preview,selection);
+      previewOrder(duels.active(battle)?null:preview,selection);
       this.selection=selection;
     },
     render(time,dt,battle,prime=false){
       if(!ready)return;
       dt=Math.min(.1,dt||.016);
-      cam.step(dt);
-      if(!cam.tracking)dressCamera();
-      const speed=battle?.phase==='deployment'?1:(battle?.speed??1);
-      dt*=speed;
-      if(battle&&!deploying&&dt>0){
-        const elapsed=battle.elapsed||0,drift=elapsed-combatTime-.102*speed;
-        const last=combatTime;
-        if(drift>1.1*speed)combatTime=elapsed-.102*speed;
-        else if(combatTime>0||drift>0)combatTime=Math.min(elapsed,combatTime+dt*(1+Math.max(-.14,Math.min(.14,drift*3))));
-        // After a long tab suspension sample the current army once.
-        // Never run seconds of collision passes on the first frame back.
-        dt=Math.min(.1*speed,Math.max(0,combatTime-last));
+      const switched=switchDuel(duels.active(battle));
+      if(duelView){
+        if(battle.duel.paused)dt=0;
+        else if(battle.duel.replay)dt*=battle.duel.rate;
+        time=duelView.update(battle.duel,dt,dressCamera,prime);
+        troops.clock.value=time;
+      }else{
+        dt=renderArmy(dt,battle,this.selection,switched);time=fieldTime;
       }
-      fieldTime+=dt;
-      time=fieldTime;troops.clock.value=time;
-      if(battle){
-        motion.begin();
-        for(const view of units.values())gather(view,motion,dt,combatTime,deploying);
-        motion.step(dt,combatTime,deploying);
-        for(const a of motion.bodies){
-          a.y=heightAt(a.x,a.z);
-          a.signal=a.leader&&a.castAt!=null?Math.min(1,Math.max(0,(combatTime-a.castAt)/1.6)):0;
-          a.near=!!a.leader||(a.x-camera.position.x)**2+(a.z-camera.position.z)**2<24*24;
-        }
-        if(dt)for(const view of units.values())if(view.kind==='archer')sight(view,dt);
-        if(dt||!motion.bodies[0]?.rig)troops.rig.update(motion.bodies,time,dt,heightAt,glints.hit);
-        subject=null;
-        if(cam.tracking)trackFront(dt);
-        for(const view of units.values()){
-          const u=view.state;
-          const info=placeUnit(view,u,time,dt,this.selection?.has(u.id));
-          view.span=info.span;view.depth=info.depth;
-          if(dt&&!deploying&&view.cav&&info.n&&info.walking)
-            soundAt(hoofSound,info.p,Math.min(1,view.speed/6));
-          emitDust(view,info,dt);
-          if(u.firing&&u.type==='archer')launch(view,info,time,dt);
-        }
-        for(const cue of sounds)if(cue.level>0){
-          if(!prime&&dt)HanAudio.play(cue.name,cue.level,cue.pan);
-          cue.level=0;
-        }
-        stepArrows(time,dt);
-        stepDust(dt);glints.step(dt);
-        if(dt&&!cam.user&&!cam.held&&battle.phase==='battle'){
-          const live=battle.groups.filter(u=>u.side===battle.playerSide&&u.count>0);
-          if(live.length){
-            const cx=live.reduce((n,u)=>n+u.x,0)/live.length,cy=live.reduce((n,u)=>n+u.y,0)/live.length;
-            const p=toWorld(cx,cy);focus.x+=(p.x-focus.x)*.012;focus.z+=(p.z-focus.z)*.012;
-          }
-        }
+      for(const cue of sounds)if(cue.level>0){
+        if(!prime&&dt)HanAudio.play(cue.name,cue.level,cue.pan);
+        cue.level=0;
       }
+      stepDust(dt);glints.step(dt);
       if(post)post.grade.uFocus.value=cam.dist;
       sky.position.copy(camera.position);skyUniforms.time.value=time;
       nature.frame(time,camera,focus,SUN,weather==='细雨'?1:0);
@@ -1203,7 +1254,7 @@ function createBattlefield(canvas){
       disposed=true;ready=false;
       for(const ranks of [models.infantry,models.archers])if(ranks)for(const level of Object.values(ranks))level.dispose();
       for(const t of Object.values(maps))t.dispose();
-      models.horse?.dispose();models.arms?.dispose();post?.dispose();troops.rig.texture.dispose();troops.rig.rest.dispose();renderer.dispose();
+      sparks?.dispose();models.horse?.dispose();models.arms?.dispose();post?.dispose();troops.rig.texture.dispose();troops.rig.rest.dispose();renderer.dispose();
     }
   };
 }
